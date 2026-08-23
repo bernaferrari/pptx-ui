@@ -1,0 +1,37 @@
+# ADR 0010: React 18 synchronous evaluator
+
+- Status: accepted
+- Date: 2026-08-23
+
+## Context
+
+Calling function components directly cannot support React hooks or context and
+produces invalid-hook failures. `react-test-renderer` is deprecated and is not a
+production runtime contract. PPTX UI still needs React-authored decks to resolve
+to the same JSON-safe semantic tree as the zero-dependency JSX runtime.
+
+## Decision
+
+`@pptx-ui/react` uses a private, synchronous, in-memory host renderer built on
+`react-reconciler`. The package contract is React `^18.3.1` with reconciler
+`0.29.2`; the exact compatibility pair is tested and must move together.
+
+The evaluator supports pure function components, fragments, memo, forwardRef,
+context, `useContext`, render-time `useState`, and `useMemo`. It requires a
+synchronous commit. Effects, class components, Suspense, and asynchronous
+components fail explicitly. The host tree is never exposed as a public API and
+is disposed after every evaluation.
+
+Plain element-like objects retain the lightweight expansion path. They are not
+real React elements and therefore cannot run hooks or context.
+
+## Consequences
+
+- React-authored decks can use the documented synchronous hooks and context
+  while producing the same semantic `RawElement`/DeckSpec model.
+- React 19 is not claimed. Expanding the peer range requires a matched
+  reconciler, evaluator fixtures, clean-consumer packaging evidence, and an
+  update to this ADR.
+- Effects and async data loading stay outside presentation evaluation. Authors
+  resolve I/O before calling `renderReactTree`.
+- `tests/react-authoring.test.mjs` is the executable capability contract.

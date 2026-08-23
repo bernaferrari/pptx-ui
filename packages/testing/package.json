@@ -1,0 +1,26 @@
+{
+  "name": "@pptx-ui/testing",
+  "version": "0.0.0-alpha.3",
+  "description": "Structural assertions, deterministic layout snapshots and semantic diffs for PPTX UI presentation CI.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

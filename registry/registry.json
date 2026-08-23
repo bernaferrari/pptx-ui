@@ -1,0 +1,38 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "name": "pptx-ui-alpha",
+  "homepage": "https://pptx-ui.dev",
+  "items": [
+    {
+      "name": "base-primitives",
+      "path": "items/base-primitives.json",
+      "description": "Source-owned surfaces, headers, footers, marks and content-budget helpers."
+    },
+    {
+      "name": "research-theme",
+      "path": "items/research-theme.json",
+      "description": "A complete semantic research theme and brand-theme factory."
+    },
+    {
+      "name": "metric-grid",
+      "path": "items/metric-grid.json",
+      "description": "A polished metric-grid slide pattern with explicit content budgets."
+    },
+    {
+      "name": "evidence-gap-contribution",
+      "path": "items/evidence-gap-contribution.json",
+      "description": "A dark synthesis pattern designed for evidence, research gaps and contribution."
+    },
+    {
+      "name": "agent-rules",
+      "path": "items/agent-rules.json",
+      "description": "Coding-agent rules for stable ids, deterministic compilation and reviewable patches."
+    },
+    {
+      "name": "research-deck",
+      "path": "items/research-deck.json",
+      "description": "The eight-slide alpha showcase, including optional presentation-safe Tailwind authoring."
+    }
+  ]
+}

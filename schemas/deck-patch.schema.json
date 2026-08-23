@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pptx-ui.dev/schema/deck-patch-v1.json",
+  "title": "PPTX UI deck patch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "operations"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseRevision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rawNode": {
+      "type": "object",
+      "description": "Serialized semantic RawElement. Runtime values additionally carry the PPTX UI element symbol.",
+      "required": [
+        "type",
+        "props",
+        "children"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "deck",
+            "slide",
+            "theme",
+            "box",
+            "text",
+            "shape",
+            "line",
+            "image",
+            "notes",
+            "table",
+            "chart"
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "props": {
+          "type": "object"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rawChild"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "operation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "targetId",
+            "text"
+          ],
+          "properties": {
+            "type": {
+              "const": "set-text"
+            },
+            "targetId": {
+              "$ref": "#/$defs/id"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "targetId"
+          ],
+          "properties": {
+            "type": {
+              "const": "set-props"
+            },
+            "targetId": {
+              "$ref": "#/$defs/id"
+            },
+            "props": {
+              "type": "object"
+            },
+            "unset": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "targetId",
+            "node"
+          ],
+          "properties": {
+            "type": {
+              "const": "replace-node"
+            },
+            "targetId": {
+              "$ref": "#/$defs/id"
+            },
+            "node": {
+              "$ref": "#/$defs/rawNode"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "targetId"
+          ],
+          "properties": {
+            "type": {
+              "const": "remove-node"
+            },
+            "targetId": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "parentId",
+            "node"
+          ],
+          "properties": {
+            "type": {
+              "const": "insert-child"
+            },
+            "parentId": {
+              "$ref": "#/$defs/id"
+            },
+            "node": {
+              "$ref": "#/$defs/rawNode"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "rawChild": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/rawNode"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rawChild"
+          }
+        }
+      ]
+    }
+  }
+}

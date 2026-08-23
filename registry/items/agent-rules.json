@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "agent-rules",
+  "title": "PPTX UI agent rules",
+  "description": "Copies a deterministic coding-agent contract for editing presentation source and applying semantic deck patches.",
+  "type": "registry:agent",
+  "files": [
+    {
+      "path": "../../AGENTS.md",
+      "target": "AGENTS.md",
+      "type": "registry:agent"
+    }
+  ],
+  "metadata": {
+    "requiresStableIds": true,
+    "requiresCompileAfterPatch": true,
+    "requiresLintAfterPatch": true
+  }
+}

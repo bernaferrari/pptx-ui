@@ -1,0 +1,30 @@
+{
+  "name": "@pptx-ui/render-pptx",
+  "version": "0.0.0-alpha.3",
+  "description": "Native editable PowerPoint renderer for PPTX UI, powered by PptxGenJS with safe asset conversion.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*",
+    "fast-xml-parser": "5.7.0",
+    "jszip": "3.10.1",
+    "pptxgenjs": "^4.0.0",
+    "sharp": "0.35.3"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

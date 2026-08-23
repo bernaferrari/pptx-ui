@@ -1,0 +1,43 @@
+{
+  "name": "@pptx-ui/components",
+  "version": "0.0.0-alpha.3",
+  "description": "Source-owned presentation primitives, semantic themes, and polished slide patterns for PPTX UI.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./themes": {
+      "types": "./dist/themes.d.ts",
+      "import": "./dist/themes.js"
+    },
+    "./blocks": {
+      "types": "./dist/blocks.d.ts",
+      "import": "./dist/blocks.js"
+    },
+    "./target-composition": {
+      "types": "./dist/target-composition.d.ts",
+      "import": "./dist/target-composition.js"
+    },
+    "./studio-starter": {
+      "types": "./dist/studio-starter.d.ts",
+      "import": "./dist/studio-starter.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/jsx": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

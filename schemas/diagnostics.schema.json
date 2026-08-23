@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pptx-ui.dev/schema/diagnostics-v0.1.json",
+  "title": "PPTX UI diagnostics artifact",
+  "type": "object",
+  "required": ["stats", "diagnostics", "convertedAssets"],
+  "properties": {
+    "stats": {
+      "type": "object",
+      "required": ["slideCount", "nodeCount", "textNodeCount", "overflowCount", "durationMs", "layoutEngine", "textMeasurer"],
+      "properties": {
+        "slideCount": { "type": "integer", "minimum": 0 },
+        "nodeCount": { "type": "integer", "minimum": 0 },
+        "textNodeCount": { "type": "integer", "minimum": 0 },
+        "overflowCount": { "type": "integer", "minimum": 0 },
+        "durationMs": { "type": "number", "minimum": 0 },
+        "layoutEngine": { "type": "string" },
+        "textMeasurer": { "type": "string" }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "severity", "message"],
+        "properties": {
+          "code": { "type": "string" },
+          "severity": { "enum": ["error", "warning", "info"] },
+          "message": { "type": "string" },
+          "slideId": { "type": "string" },
+          "nodeId": { "type": "string" },
+          "element": { "type": "string" },
+          "suggestion": { "type": "string" },
+          "source": {
+            "type": "object",
+            "properties": {
+              "file": { "type": "string" },
+              "line": { "type": "integer" },
+              "column": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "convertedAssets": { "type": "array" }
+  }
+}

@@ -1,0 +1,57 @@
+# Contributing
+
+PPTX UI is currently an architecture alpha. Contributions should strengthen the compiler and compatibility contract rather than expand scope toward a visual editor.
+
+## Setup
+
+Preferred:
+
+```bash
+corepack enable
+pnpm install
+pnpm verify
+```
+
+Offline artifact environment:
+
+```bash
+npm run bootstrap:local
+npm run verify
+```
+
+## Quality gate
+
+Every change must preserve:
+
+```bash
+pnpm build
+pnpm test
+pnpm example
+```
+
+Changes to rendering should also regenerate the sample PPTX, convert it to PDF through LibreOffice and inspect the slide montage.
+
+## API changes
+
+- Keep package boundaries narrow.
+- Avoid public `any`.
+- Add typed errors or diagnostics for unsupported behavior.
+- Preserve source compatibility when practical.
+- Add an ADR for architectural changes.
+- Add a fixture for every layout or compatibility edge case.
+
+## Components
+
+A new reusable slide pattern should include:
+
+- a meaningful semantic API;
+- content budgets;
+- theme-token usage;
+- stable IDs for meaningful subregions;
+- an example slide;
+- a no-overflow regression test;
+- compatibility notes.
+
+## Dependencies
+
+Do not add a dependency merely to save a few lines. New runtime dependencies need a documented reason, license review, bundle/runtime impact and an exit strategy behind an interface where appropriate.

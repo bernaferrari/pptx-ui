@@ -1,0 +1,34 @@
+{
+  "name": "@pptx-ui/layout",
+  "version": "0.0.0-alpha.3",
+  "description": "Deterministic layout engines for PPTX UI, including a production Yoga adapter and a zero-dependency static fallback.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "yoga-layout": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "yoga-layout": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

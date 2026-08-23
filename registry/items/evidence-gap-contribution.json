@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "evidence-gap-contribution",
+  "title": "Evidence → gap → contribution",
+  "description": "Copies the synthesis slide pattern used to replace the fragile final slide in the LGPD/GDPR case study.",
+  "type": "registry:component",
+  "registryDependencies": ["base-primitives", "research-theme"],
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "files": [
+    {
+      "path": "../../packages/components/src/blocks.tsx",
+      "target": "components/presentation/blocks.tsx",
+      "type": "registry:component"
+    }
+  ],
+  "metadata": {
+    "component": "EvidenceGapContributionSlide",
+    "contentBudget": {
+      "title": { "maxCharacters": 70, "maxWords": 11 },
+      "items": { "min": 2, "max": 4 }
+    },
+    "recommendedUses": ["academic synthesis", "research conclusion", "strategy recommendation"]
+  }
+}

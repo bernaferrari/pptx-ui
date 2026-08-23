@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "base-primitives",
+  "title": "Presentation primitives",
+  "description": "Copies the polished source-owned presentation primitives and content-budget utilities into the consumer project.",
+  "type": "registry:component",
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "files": [
+    {
+      "path": "../../packages/components/src/primitives.tsx",
+      "target": "components/presentation/primitives.tsx",
+      "type": "registry:component"
+    },
+    {
+      "path": "../../packages/components/src/budget.ts",
+      "target": "components/presentation/budget.ts",
+      "type": "registry:lib"
+    }
+  ],
+  "metadata": {
+    "ownership": "source",
+    "compatibility": ["native", "powerpoint-safe", "google-slides-safe", "portable"]
+  }
+}

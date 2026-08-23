@@ -1,0 +1,24 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "metric-grid",
+  "title": "Metric grid slide",
+  "description": "Copies the slide-pattern collection containing a polished metric grid and its dependencies.",
+  "type": "registry:component",
+  "registryDependencies": ["base-primitives", "research-theme"],
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "files": [
+    {
+      "path": "../../packages/components/src/blocks.tsx",
+      "target": "components/presentation/blocks.tsx",
+      "type": "registry:component"
+    }
+  ],
+  "metadata": {
+    "component": "MetricGridSlide",
+    "contentBudget": {
+      "title": { "maxCharacters": 70, "maxWords": 11 },
+      "items": { "min": 2, "max": 4 }
+    }
+  }
+}

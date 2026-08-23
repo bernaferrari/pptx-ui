@@ -1,0 +1,121 @@
+import {
+  type ComputedText,
+  type Frame,
+  type LayoutNode,
+  type NormalizedNode,
+  type TextMeasurer,
+} from "@pptx-ui/core";
+import {
+  resolveChart,
+  resolveColor,
+  resolveComputedStyle,
+  resolveTable,
+  resolveTextVisuals,
+  transformText,
+} from "./style.js";
+
+function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasurer): ComputedText {
+  const visuals = resolveTextVisuals(node);
+  const text = transformText(node.text ?? "", visuals.textTransform);
+  const measured = textMeasurer.measure({
+    text,
+    width: Math.max(0, frame.width),
+    height: Math.max(0, frame.height),
+    ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
+    style: {
+      fontFamily: visuals.fontFamily,
+      fontSize: visuals.fontSize,
+      minFontSize: visuals.minFontSize,
+      fontWeight: visuals.fontWeight,
+      italic: visuals.italic,
+      lineHeight: visuals.lineHeight,
+      letterSpacing: visuals.letterSpacing,
+      overflow: visuals.overflow,
+      horizontalSafety: node.theme.textMetrics.horizontalSafety,
+      verticalSafety: node.theme.textMetrics.verticalSafety,
+    },
+  });
+  return {
+    text,
+    lines: measured.lines,
+    fontFamily: visuals.fontFamily,
+    fontSize: measured.fontSize,
+    fontWeight: visuals.fontWeight,
+    italic: visuals.italic,
+    lineHeight: visuals.lineHeight,
+    letterSpacing: visuals.letterSpacing,
+    color: visuals.color,
+    textAlign: visuals.textAlign,
+    verticalAlign: visuals.verticalAlign,
+    overflowed: measured.overflowed,
+    truncated: measured.truncated,
+    naturalWidth: measured.width,
+    naturalHeight: measured.height,
+    fontFamilyRequested: visuals.fontFamily,
+    ...(measured.fontFamilyUsed === undefined ? {} : { fontFamilyUsed: measured.fontFamilyUsed }),
+    ...(measured.fontSubstituted === undefined ? {} : { fontSubstituted: measured.fontSubstituted }),
+    ...(measured.fontMissing === undefined ? {} : { fontMissing: measured.fontMissing }),
+  };
+}
+
+/**
+ * Complete the non-geometric LayoutNode contract shared by every layout engine.
+ * Engines own frames and child geometry; this module owns resolved semantics.
+ */
+export function decorateLayoutNode(
+  node: NormalizedNode,
+  frame: Frame,
+  children: LayoutNode[],
+  textMeasurer: TextMeasurer,
+): LayoutNode {
+  const computedStyle = resolveComputedStyle(node.style, node.theme);
+  const result: LayoutNode = {
+    id: node.id,
+    type: node.type,
+    ...(node.role === undefined ? {} : { role: node.role }),
+    ...(node.source === undefined ? {} : { source: node.source }),
+    frame,
+    style: computedStyle,
+    children,
+  };
+
+  if (node.type === "text") {
+    result.text = computeText(node, frame, textMeasurer);
+  } else if (node.type === "shape") {
+    result.shape = {
+      kind: node.shape?.kind ?? "rect",
+      ...(node.shape?.fill === undefined
+        ? computedStyle.backgroundColor === undefined
+          ? {}
+          : { fill: computedStyle.backgroundColor }
+        : { fill: resolveColor(node.theme, node.shape.fill, node.theme.colors.primary) }),
+      ...(node.shape?.stroke === undefined
+        ? computedStyle.borderColor === undefined
+          ? {}
+          : { stroke: computedStyle.borderColor }
+        : { stroke: resolveColor(node.theme, node.shape.stroke, node.theme.colors.border) }),
+      strokeWidth: node.shape?.strokeWidth ?? computedStyle.borderWidth ?? 0,
+    };
+  } else if (node.type === "line") {
+    result.line = {
+      color: resolveColor(node.theme, node.line?.color, node.theme.colors.foreground),
+      width: node.line?.width ?? 1,
+      dash: node.line?.dash ?? "solid",
+      beginArrow: node.line?.beginArrow ?? "none",
+      endArrow: node.line?.endArrow ?? "none",
+    };
+  } else if (node.type === "image" && node.image) {
+    result.image = {
+      src: node.image.src,
+      alt: node.image.alt,
+      fit: node.image.fit ?? "cover",
+      exportAs: node.image.exportAs ?? "safe-raster",
+    };
+  } else if (node.type === "table" && node.table) {
+    result.table = resolveTable(node);
+  } else if (node.type === "chart" && node.chart) {
+    result.chart = resolveChart(node);
+  }
+
+  return result;
+}

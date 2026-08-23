@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "research-theme",
+  "title": "Research theme",
+  "description": "Copies the semantic brand-theme factory plus the Research Teal and Midnight themes.",
+  "type": "registry:theme",
+  "dependencies": ["@pptx-ui/core"],
+  "files": [
+    {
+      "path": "../../packages/components/src/themes.ts",
+      "target": "components/presentation/themes.ts",
+      "type": "registry:theme"
+    }
+  ],
+  "metadata": {
+    "tokenModel": "semantic-pairs",
+    "fonts": ["Arial", "Courier New"],
+    "safeForPortableProfile": true
+  }
+}

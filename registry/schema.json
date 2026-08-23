@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pptx-ui.dev/schema/registry-v1.json",
+  "title": "PPTX UI source registry",
+  "oneOf": [
+    { "$ref": "#/$defs/index" },
+    { "$ref": "#/$defs/item" }
+  ],
+  "$defs": {
+    "schemaVersion": { "const": 1 },
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "target", "type"],
+      "properties": {
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "target": {
+          "$ref": "#/$defs/nonEmptyString",
+          "not": { "pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)" }
+        },
+        "type": {
+          "enum": [
+            "registry:component",
+            "registry:theme",
+            "registry:lib",
+            "registry:agent",
+            "registry:example"
+          ]
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "name", "title", "description", "type", "files"],
+      "properties": {
+        "$schema": { "type": "string" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "description": { "$ref": "#/$defs/nonEmptyString" },
+        "type": {
+          "enum": [
+            "registry:component",
+            "registry:theme",
+            "registry:lib",
+            "registry:agent",
+            "registry:example"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyString" },
+          "uniqueItems": true
+        },
+        "devDependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyString" },
+          "uniqueItems": true
+        },
+        "registryDependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/nonEmptyString" },
+          "uniqueItems": true
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/file" }
+        },
+        "metadata": { "type": "object" }
+      }
+    },
+    "indexEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "path"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "path": { "$ref": "#/$defs/nonEmptyString" },
+        "description": { "type": "string" }
+      }
+    },
+    "index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "name", "items"],
+      "properties": {
+        "$schema": { "type": "string" },
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "homepage": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/indexEntry" }
+        }
+      }
+    }
+  }
+}

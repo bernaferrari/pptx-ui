@@ -1,0 +1,41 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "research-deck",
+  "title": "Research deck starter",
+  "description": "Copies the complete eight-slide alpha showcase, optional Tailwind authoring example and compatibility asset as an editable starter.",
+  "type": "registry:example",
+  "registryDependencies": [
+    "base-primitives",
+    "research-theme",
+    "evidence-gap-contribution",
+    "agent-rules"
+  ],
+  "dependencies": [
+    "@pptx-ui/core",
+    "@pptx-ui/jsx",
+    "@pptx-ui/components",
+    "@pptx-ui/layout",
+    "@pptx-ui/text",
+    "@pptx-ui/render-pptx",
+    "@pptx-ui/render-html",
+    "@pptx-ui/tailwind"
+  ],
+  "files": [
+    {
+      "path": "../../examples/research-deck/src/deck.tsx",
+      "target": "src/presentation/deck.tsx",
+      "type": "registry:example"
+    },
+    {
+      "path": "../../examples/research-deck/assets/compatibility-mark.svg",
+      "target": "src/presentation/assets/compatibility-mark.svg",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "slides": 8,
+    "strictDiagnostics": 0,
+    "profile": "portable"
+  }
+}

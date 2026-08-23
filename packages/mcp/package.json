@@ -1,0 +1,30 @@
+{
+  "name": "@pptx-ui/mcp",
+  "version": "0.0.0-alpha.3",
+  "description": "MCP tools over PPTX UI compile, lint, patch, render and export APIs.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/layout": "workspace:*",
+    "@pptx-ui/node": "workspace:*",
+    "@pptx-ui/testing": "workspace:*",
+    "@pptx-ui/text": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

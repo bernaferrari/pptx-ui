@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pptx-ui.dev/schema/manifest-v0.1.json",
+  "title": "PPTX UI render manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "deckId", "sourceRevision", "compatibility", "size", "convertedAssets", "slides"],
+  "properties": {
+    "format": { "const": "pptx-ui-manifest/v0.1" },
+    "deckId": { "type": "string" },
+    "sourceRevision": { "type": "string" },
+    "compatibility": {
+      "enum": ["native", "powerpoint-safe", "google-slides-safe", "portable"]
+    },
+    "size": { "$ref": "#/$defs/size" },
+    "convertedAssets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["nodeId", "source", "mediaType"],
+        "properties": {
+          "nodeId": { "type": "string" },
+          "source": { "type": "string" },
+          "mediaType": { "type": "string" }
+        }
+      }
+    },
+    "slides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "nodes"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "nodes": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/node" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "size": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type", "frame"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "role": { "type": "string" },
+        "frame": { "$ref": "#/$defs/frame" }
+      }
+    }
+  }
+}

@@ -1,0 +1,177 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const temporary = await mkdtemp(resolve(tmpdir(), "pptx-ui-package-smoke-"));
+const packedDirectory = resolve(temporary, "packed");
+const consumerDirectory = resolve(temporary, "consumer");
+const supportedReactVersions = ["18.3.1"];
+
+function invariant(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+try {
+  await mkdir(packedDirectory, { recursive: true });
+  const packageDirectories = (await readdir(resolve(root, "packages"), { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => resolve(root, "packages", entry.name))
+    .sort();
+  const tarballs = [];
+  const dependencies = {};
+
+  for (const directory of packageDirectories) {
+    const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
+    if (packageJson.private === true) continue;
+    invariant(typeof packageJson.name === "string" && packageJson.name.startsWith("@pptx-ui/"), `Unexpected package name in ${directory}.`);
+    invariant(Array.isArray(packageJson.files) && packageJson.files.includes("dist"), `${packageJson.name} does not publish dist.`);
+    const packed = await run("pnpm", ["--dir", directory, "pack", "--pack-destination", packedDirectory], { cwd: root, maxBuffer: 4 * 1024 * 1024 });
+    const tarballName = packed.stdout.trim().split(/\r?\n/u).at(-1);
+    invariant(tarballName, `${packageJson.name} did not report a packed tarball.`);
+    const tarball = resolve(packedDirectory, basename(tarballName));
+    await stat(tarball);
+
+    const listing = (await run("tar", ["-tzf", tarball], { maxBuffer: 8 * 1024 * 1024 })).stdout;
+    invariant(listing.includes("package/package.json"), `${packageJson.name} tarball has no package.json.`);
+    invariant(listing.includes("package/dist/index.js"), `${packageJson.name} tarball has no dist/index.js.`);
+    invariant(listing.includes("package/dist/index.d.ts"), `${packageJson.name} tarball has no dist/index.d.ts.`);
+    if (packageJson.name === "@pptx-ui/react") invariant(listing.includes("package/README.md"), "@pptx-ui/react tarball has no runtime contract README.");
+    invariant(!listing.includes("node_modules") && !listing.includes(".tsbuildinfo"), `${packageJson.name} tarball contains build-only files.`);
+
+    const packedManifestText = (await run("tar", ["-xOzf", tarball, "package/package.json"])).stdout;
+    const packedManifest = JSON.parse(packedManifestText);
+    const manifestText = JSON.stringify(packedManifest);
+    invariant(!manifestText.includes("workspace:") && !manifestText.includes(root), `${packageJson.name} packed manifest contains a workspace or local path.`);
+
+    tarballs.push({ name: packageJson.name, file: tarball, bytes: (await stat(tarball)).size });
+    dependencies[packageJson.name] = `file:${tarball}`;
+  }
+
+  await mkdir(consumerDirectory, { recursive: true });
+  await writeFile(resolve(consumerDirectory, "package.json"), `${JSON.stringify({
+    name: "pptx-ui-clean-consumer-smoke",
+    private: true,
+    type: "module",
+    dependencies: { ...dependencies, react: supportedReactVersions[0] },
+  }, null, 2)}\n`, "utf8");
+  await writeFile(resolve(consumerDirectory, "smoke.mjs"), `
+import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { renderPresentation } from "@pptx-ui/node";
+import { createLayoutEngine } from "@pptx-ui/cli";
+import { createContext, createElement, forwardRef, memo, useContext, useMemo, useState } from "react";
+import {
+  Deck as ReactDeck,
+  Slide as ReactSlide,
+  Text as ReactText,
+  renderReactDeck,
+} from "@pptx-ui/react";
+
+const LabelContext = createContext("missing");
+const PackedTitle = memo(forwardRef(function PackedTitle(_props, _ref) {
+  const label = useContext(LabelContext);
+  const [status] = useState(() => "stable");
+  return createElement(ReactText, { id: "packed-react-title", role: "title" }, useMemo(() => label + " · " + status, [label, status]));
+}));
+
+const reactDocument = renderReactDeck(createElement(
+  ReactDeck,
+  { id: "packed-react-deck", title: "Packed React", layout: "wide" },
+  createElement(
+    ReactSlide,
+    { id: "packed-react-slide", title: "Packed React" },
+    createElement(LabelContext.Provider, { value: "React consumer works" }, createElement(PackedTitle, { key: "title" })),
+  ),
+));
+if (reactDocument.data["packed-react-title"] !== "React consumer works · stable") throw new Error("Packed React hooks/context evaluation changed.");
+
+const deck = Deck({
+  id: "clean-consumer",
+  title: "Clean consumer",
+  layout: "wide",
+  children: Slide({
+    id: "hello",
+    title: "Hello",
+    children: Text({ id: "headline", role: "title", children: "Packed packages work." }),
+  }),
+});
+const result = await renderPresentation(deck, {
+  outputPath: "consumer.pptx",
+  text: "heuristic",
+  strict: true,
+});
+if (result.compile.diagnostics.some((item) => item.severity === "error")) throw new Error("Consumer compile has blocking diagnostics.");
+if (result.compile.stats.layoutEngine !== "yoga-flex") throw new Error("Clean consumer default did not use Yoga.");
+
+const reactResult = await renderPresentation(reactDocument, {
+  outputPath: "react-consumer.pptx",
+  text: "heuristic",
+  strict: true,
+});
+if (reactResult.compile.diagnostics.some((item) => item.severity === "error")) throw new Error("Packed React consumer has blocking diagnostics.");
+
+const explicitYoga = await renderPresentation(deck, {
+  outputPath: "consumer-yoga.pptx",
+  layout: "yoga",
+  text: "heuristic",
+  strict: true,
+});
+if (explicitYoga.compile.stats.layoutEngine !== "yoga-flex") throw new Error("Explicit Yoga selection changed engines.");
+
+const explicitStatic = await renderPresentation(deck, {
+  outputPath: "consumer-static.pptx",
+  layout: "static",
+  text: "heuristic",
+  strict: true,
+});
+if (explicitStatic.compile.stats.layoutEngine !== "static-flex-alpha") throw new Error("Explicit static selection changed engines.");
+
+if ((await createLayoutEngine()).name !== "yoga-flex") throw new Error("CLI default did not use Yoga.");
+if ((await createLayoutEngine("yoga")).name !== "yoga-flex") throw new Error("CLI explicit Yoga selection changed engines.");
+if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new Error("CLI explicit static selection changed engines.");
+`, "utf8");
+  const installed = await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: consumerDirectory, maxBuffer: 16 * 1024 * 1024 });
+  invariant(!/deprecated.*react-test-renderer|invalid hook call|more than one copy of react/iu.test(`${installed.stdout}\n${installed.stderr}`), "Packed React install emitted an evaluator compatibility warning.");
+  const reactTree = JSON.parse((await run("npm", ["ls", "react", "--all", "--json"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 })).stdout);
+  const installedReactVersions = new Set();
+  function collectReactVersions(node) {
+    if (!node || typeof node !== "object") return;
+    const react = node.dependencies?.react;
+    if (react?.version) installedReactVersions.add(react.version);
+    for (const dependency of Object.values(node.dependencies ?? {})) collectReactVersions(dependency);
+  }
+  collectReactVersions(reactTree);
+  invariant(installedReactVersions.size === 1 && installedReactVersions.has(supportedReactVersions[0]), `Packed consumer resolved unexpected React versions: ${[...installedReactVersions].join(", ")}.`);
+  await run(process.execPath, ["smoke.mjs"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 });
+  for (const name of ["consumer.pptx", "consumer.html", "consumer.manifest.json", "consumer.diagnostics.json", "consumer.layout.json"]) {
+    invariant((await stat(resolve(consumerDirectory, name))).size > 0, `Clean consumer did not create ${name}.`);
+  }
+  for (const name of ["react-consumer.pptx", "react-consumer.html", "react-consumer.manifest.json", "react-consumer.diagnostics.json", "react-consumer.layout.json"]) {
+    invariant((await stat(resolve(consumerDirectory, name))).size > 0, `Packed React consumer did not create ${name}.`);
+  }
+
+  await mkdir(resolve(root, "artifacts"), { recursive: true });
+  const evidence = {
+    schemaVersion: 1,
+    ok: true,
+    packageCount: tarballs.length,
+    packages: tarballs.map((item) => ({ name: item.name, bytes: item.bytes })),
+    consumerArtifacts: ["pptx", "html", "manifest", "diagnostics", "layout", "react-pptx", "react-html"],
+    layoutEngines: ["yoga-flex", "static-flex-alpha"],
+    react: {
+      versions: supportedReactVersions,
+      features: ["function-components", "context", "useState-initial", "useMemo", "memo", "forwardRef", "keys"],
+    },
+    runtime: { node: process.version, platform: process.platform, arch: process.arch },
+  };
+  const output = resolve(root, "artifacts/package-smoke.json");
+  await writeFile(output, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
+  console.log(`Package smoke passed for ${tarballs.length} public packages and a clean local consumer.`);
+  console.log(`Evidence: ${output}`);
+} finally {
+  await rm(temporary, { recursive: true, force: true });
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@pptx-ui/node",
+  "version": "0.0.0-alpha.3",
+  "description": "React Email-style build API for compiling semantic decks to PPTX, HTML previews, manifests and diagnostics in Node.js.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/jsx": "workspace:*",
+    "@pptx-ui/layout": "workspace:*",
+    "@pptx-ui/render-html": "workspace:*",
+    "@pptx-ui/render-pptx": "workspace:*",
+    "@pptx-ui/testing": "workspace:*",
+    "@pptx-ui/text": "workspace:*",
+    "fast-xml-parser": "5.7.0",
+    "jszip": "3.10.1",
+    "typescript": "^5.8.3",
+    "yoga-layout": "^3.2.1"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "optionalDependencies": {
+    "@office-kit/pptx": "0.12.0"
+  }
+}

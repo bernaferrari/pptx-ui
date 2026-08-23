@@ -1,0 +1,266 @@
+import { colorContrastRatio, compositeHexColor } from "./color.js";
+import { DiagnosticCollector, pascalType } from "./diagnostics.js";
+import type { Diagnostic, Frame, LayoutDeck, LayoutNode, ShapeKind } from "./types.js";
+
+function outside(inner: Frame, outer: Frame, tolerance = 0.5): boolean {
+  return (
+    inner.x < outer.x - tolerance ||
+    inner.y < outer.y - tolerance ||
+    inner.x + inner.width > outer.x + outer.width + tolerance ||
+    inner.y + inner.height > outer.y + outer.height + tolerance
+  );
+}
+
+function intersects(a: Frame, b: Frame, tolerance = 0.5): boolean {
+  return !(
+    a.x + a.width <= b.x + tolerance ||
+    b.x + b.width <= a.x + tolerance ||
+    a.y + a.height <= b.y + tolerance ||
+    b.y + b.height <= a.y + tolerance
+  );
+}
+
+function walk(nodes: readonly LayoutNode[], visitor: (node: LayoutNode, parent?: LayoutNode) => void, parent?: LayoutNode): void {
+  for (const node of nodes) {
+    visitor(node, parent);
+    walk(node.children, visitor, node);
+  }
+}
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface PaintLayer {
+  readonly frame: Frame;
+  readonly opacity: number;
+  readonly color?: string;
+  readonly unknown?: boolean;
+  readonly shape?: ShapeKind | "rect";
+}
+
+function containsPoint(layer: PaintLayer, point: Point): boolean {
+  const { frame } = layer;
+  if (
+    point.x < frame.x ||
+    point.x > frame.x + frame.width ||
+    point.y < frame.y ||
+    point.y > frame.y + frame.height
+  ) return false;
+
+  if (layer.shape === "ellipse" && frame.width > 0 && frame.height > 0) {
+    const dx = (point.x - (frame.x + frame.width / 2)) / (frame.width / 2);
+    const dy = (point.y - (frame.y + frame.height / 2)) / (frame.height / 2);
+    return dx * dx + dy * dy <= 1;
+  }
+  if (layer.shape === "diamond" && frame.width > 0 && frame.height > 0) {
+    const dx = Math.abs(point.x - (frame.x + frame.width / 2)) / (frame.width / 2);
+    const dy = Math.abs(point.y - (frame.y + frame.height / 2)) / (frame.height / 2);
+    return dx + dy <= 1;
+  }
+  return true;
+}
+
+function textSamplePoints(frame: Frame): readonly Point[] {
+  const centerX = frame.x + frame.width / 2;
+  const centerY = frame.y + frame.height / 2;
+  const quarterX = frame.width / 4;
+  const quarterY = frame.height / 4;
+  return [
+    { x: centerX, y: centerY },
+    { x: centerX - quarterX, y: centerY },
+    { x: centerX + quarterX, y: centerY },
+    { x: centerX, y: centerY - quarterY },
+    { x: centerX, y: centerY + quarterY },
+  ];
+}
+
+function backgroundAtPoint(
+  slideBackground: string,
+  layers: readonly PaintLayer[],
+  point: Point,
+): { readonly color: string; readonly reliable: boolean } {
+  let color = slideBackground;
+  let reliable = true;
+  for (const layer of layers) {
+    if (!containsPoint(layer, point) || layer.opacity <= 0) continue;
+    if (layer.unknown || !layer.color) {
+      reliable = false;
+      continue;
+    }
+    color = compositeHexColor(layer.color, color, layer.opacity);
+    if (layer.opacity >= 0.999) reliable = true;
+  }
+  return { color, reliable };
+}
+
+function appendPaintLayers(layers: PaintLayer[], node: LayoutNode): void {
+  const opacity = node.style.opacity ?? 1;
+  if (node.style.backgroundColor) {
+    layers.push({
+      frame: node.frame,
+      color: node.style.backgroundColor,
+      opacity,
+      shape: node.style.borderRadius && node.style.borderRadius > 0 ? "roundRect" : "rect",
+    });
+  }
+  if (node.shape?.fill) {
+    layers.push({ frame: node.frame, color: node.shape.fill, opacity, shape: node.shape.kind });
+  }
+  if (node.image) {
+    layers.push({ frame: node.frame, opacity, unknown: true, shape: "rect" });
+  }
+}
+
+function visitInPaintOrder(
+  nodes: readonly LayoutNode[],
+  layers: PaintLayer[],
+  visitor: (node: LayoutNode, layers: readonly PaintLayer[]) => void,
+): void {
+  for (const node of nodes) {
+    appendPaintLayers(layers, node);
+    visitor(node, layers);
+    visitInPaintOrder(node.children, layers, visitor);
+  }
+}
+
+function locate(slide: LayoutDeck["slides"][number], node: LayoutNode) {
+  return {
+    slideId: slide.id,
+    nodeId: node.id,
+    element: pascalType(node.type),
+    ...(node.source === undefined ? {} : { source: node.source }),
+  };
+}
+
+export function lintDeck(deck: LayoutDeck): Diagnostic[] {
+  const diagnostics = new DiagnosticCollector();
+  for (const slide of deck.slides) {
+    const slideFrame: Frame = { x: 0, y: 0, width: slide.size.width, height: slide.size.height };
+    const seenMissingFonts = new Set<string>();
+    const seenSubstitutedFonts = new Set<string>();
+    walk(slide.nodes, (node, parent) => {
+      if (outside(node.frame, slideFrame) && node.style.allowOutside !== true) {
+        diagnostics.error("layout/out-of-bounds", "Element extends outside the slide canvas.", {
+          ...locate(slide, node),
+          frame: node.frame,
+          suggestion: "Reduce its size, move it inward, or use an overflow-aware layout component.",
+        });
+      }
+      if (node.frame.width < 0 || node.frame.height < 0) {
+        diagnostics.error("layout/negative-size", "Element has a negative computed size.", {
+          ...locate(slide, node),
+          frame: node.frame,
+        });
+      }
+      if (node.text?.overflowed) {
+        diagnostics.error("text/overflow", `Text does not fit at ${node.text.fontSize.toFixed(1)}pt.`, {
+          ...locate(slide, node),
+          frame: node.frame,
+          suggestion: "Shorten the copy, increase the box, choose a different slide pattern, or allow controlled shrinking.",
+        });
+      }
+      const requestedFont = node.text?.fontFamilyRequested ?? node.text?.fontFamily;
+      if (node.text?.fontMissing && requestedFont && !seenMissingFonts.has(requestedFont)) {
+        seenMissingFonts.add(requestedFont);
+        diagnostics.warning(
+          "font/missing",
+          `Font "${requestedFont}" is not available and was substituted with "${node.text.fontFamilyUsed ?? node.text.fontFamily}".`,
+          {
+            ...locate(slide, node),
+            suggestion: `Install or license "${requestedFont}", or set an explicit fallback on the theme.`,
+          },
+        );
+      } else if (node.text?.fontSubstituted && requestedFont && !seenSubstitutedFonts.has(requestedFont)) {
+        seenSubstitutedFonts.add(requestedFont);
+        diagnostics.warning(
+          "font/substituted",
+          `Font "${requestedFont}" was substituted with "${node.text.fontFamilyUsed ?? node.text.fontFamily}".`,
+          {
+            ...locate(slide, node),
+            suggestion: `Use "${node.text.fontFamilyUsed ?? node.text.fontFamily}" explicitly if the substitution is intended.`,
+          },
+        );
+      }
+      if (node.text) {
+        const threshold = node.role === "display"
+          ? 22
+          : node.role === "title"
+            ? 20
+            : node.role === "heading"
+              ? 14
+              : node.role === "body"
+                ? 11
+                : node.role === "mono" || node.role === "caption" || node.role === "label"
+                  ? 8
+                  : 11;
+        if (node.text.fontSize < threshold) {
+          diagnostics.warning("text/small-font", `Text is only ${node.text.fontSize.toFixed(1)}pt for role ${node.role ?? "text"}.`, {
+            ...locate(slide, node),
+            frame: node.frame,
+            suggestion: `Keep ${node.role ?? "text"} at ${threshold}pt or larger, or choose a less dense pattern.`,
+          });
+        }
+      }
+      if (node.type === "image" && !node.image?.alt.trim()) {
+        diagnostics.warning("a11y/missing-alt", "Image is missing useful alternative text.", {
+          ...locate(slide, node),
+        });
+      }
+      if (parent && outside(node.frame, parent.frame, 1.25) && parent.style.allowOverlap !== true && node.style.allowOutside !== true) {
+        diagnostics.warning("layout/parent-overflow", "Child extends outside its parent frame.", {
+          ...locate(slide, node),
+          frame: node.frame,
+        });
+      }
+    });
+
+    const layers: PaintLayer[] = [];
+    visitInPaintOrder(slide.nodes, layers, (node, currentLayers) => {
+      if (!node.text) return;
+      const backgrounds = textSamplePoints(node.frame).map((point) =>
+        backgroundAtPoint(slide.background, currentLayers, point),
+      );
+      if (backgrounds.some((background) => !background.reliable)) return;
+
+      const opacity = node.style.opacity ?? 1;
+      const ratios = backgrounds.map((background) => {
+        const foreground = opacity >= 0.999
+          ? node.text?.color ?? "000000"
+          : compositeHexColor(node.text?.color ?? "000000", background.color, opacity);
+        return colorContrastRatio(foreground, background.color);
+      });
+      const ratio = Math.min(...ratios);
+      // WCAG's large-text boundary is 18pt regular or 14pt bold. PPTX UI
+      // geometry and font sizes are point-based, so no px conversion is needed.
+      const large = node.text.fontSize >= 18 || (node.text.fontSize >= 14 && node.text.fontWeight >= 700);
+      const minimum = large ? 3 : 4.5;
+      if (ratio + 0.01 < minimum) {
+        diagnostics.warning("a11y/low-contrast", `Text contrast is ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`, {
+          ...locate(slide, node),
+          frame: node.frame,
+          suggestion: "Use a paired semantic foreground token or a readable *Ink token for text on neutral surfaces.",
+        });
+      }
+    });
+
+    const topLevel = slide.nodes.filter((node) => node.style.position !== "absolute");
+    for (let index = 0; index < topLevel.length; index += 1) {
+      const a = topLevel[index];
+      if (!a || a.style.allowOverlap) continue;
+      for (let otherIndex = index + 1; otherIndex < topLevel.length; otherIndex += 1) {
+        const b = topLevel[otherIndex];
+        if (!b || b.style.allowOverlap) continue;
+        if (intersects(a.frame, b.frame)) {
+          diagnostics.warning("layout/top-level-overlap", "Two top-level elements overlap.", {
+            ...locate(slide, b),
+            frame: b.frame,
+            suggestion: "Use a shared flex container or explicitly allow intentional overlap.",
+          });
+        }
+      }
+    }
+  }
+  return diagnostics.items;
+}

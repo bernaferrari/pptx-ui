@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pptx-ui.dev/schema/deck-document-v1.json",
+  "title": "PPTX UI DeckSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "format", "structure", "data", "assets", "provenance"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "format": { "const": "pptx-ui-deckspec/v1" },
+    "structure": {
+      "type": "object",
+      "required": ["rootId", "nodes"],
+      "properties": {
+        "rootId": { "type": "string", "minLength": 1 },
+        "nodes": { "type": "object" }
+      }
+    },
+    "data": { "type": "object" },
+    "assets": { "type": "object" },
+    "provenance": {
+      "type": "object",
+      "required": ["revision"],
+      "properties": {
+        "revision": { "type": "string", "minLength": 1 },
+        "source": { "type": "string" }
+      }
+    }
+  }
+}

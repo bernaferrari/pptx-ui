@@ -1,0 +1,50 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/jsx"
+    },
+    {
+      "path": "packages/text"
+    },
+    {
+      "path": "packages/layout"
+    },
+    {
+      "path": "packages/render-pptx"
+    },
+    {
+      "path": "packages/render-html"
+    },
+    {
+      "path": "packages/components"
+    },
+    {
+      "path": "packages/tailwind"
+    },
+    {
+      "path": "packages/react"
+    },
+    {
+      "path": "packages/registry"
+    },
+    {
+      "path": "packages/node"
+    },
+    {
+      "path": "packages/testing"
+    },
+    {
+      "path": "packages/cli"
+    },
+    {
+      "path": "packages/mcp"
+    },
+    {
+      "path": "examples/research-deck"
+    }
+  ]
+}

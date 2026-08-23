@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "examples/*"
+  - "website"
+
+onlyBuiltDependencies:
+  - sharp
+  - skia-canvas

@@ -1,0 +1,192 @@
+# Compatibility model
+
+Presentation compatibility is a build target. PPTX UI does not assume that a file that opens in one viewer will render identically everywhere.
+
+## Profiles
+
+| Profile | Intent | Current asset policy |
+|---|---|---|
+| `native` | Maximum native fidelity for the primary PowerPoint path | Preserve supported image sources |
+| `powerpoint-safe` | Conservative PowerPoint interoperability | Normalize risky modern image formats |
+| `google-slides-safe` | Reduce failures after Google Slides import | Normalize SVG, WebP and AVIF to PNG |
+| `portable` | Lowest-common-denominator interchange | Normalize SVG, WebP and AVIF to PNG |
+
+The profile is stored in the layout deck and manifest.
+
+## Native editability
+
+The current PPTX renderer writes:
+
+- text as PowerPoint text boxes;
+- surfaces and marks as shapes;
+- connectors as lines;
+- media as images;
+- notes as slide notes;
+- semantic IDs as object names.
+
+A container background may be emitted as a native surface shape. Child content remains separate and editable.
+
+## Asset conversion
+
+Safe conversion is explicit:
+
+1. resolve the local or data-URL source;
+2. inspect the media type;
+3. convert risky formats through Sharp;
+4. emit PNG bytes;
+5. record the node ID, source and output media type in the manifest.
+
+The manifest records the author-provided file reference, not the build
+machine's resolved absolute path. Data-URL payloads are represented by their
+authored media metadata plus a `[redacted]` marker so encoded asset bytes are
+not copied into JSON sidecars. This keeps artifacts portable and avoids
+leaking local filesystem structure or embedded image contents.
+
+The alpha does not silently fetch arbitrary remote assets during compilation. Remote asset policy and caching need a separate security design.
+
+## Text risk
+
+A successful local measurement does not guarantee identical viewer line breaks. Risks include:
+
+- missing fonts;
+- font substitution;
+- different shaping engines;
+- PowerPoint versus Google Slides text margins;
+- line-spacing interpretation;
+- platform-specific glyph metrics.
+
+Mitigations already present:
+
+- conservative safety factors;
+- explicit maximum lines;
+- minimum font sizes;
+- overflow diagnostics;
+- paint-order-aware contrast checks for native fills and transparent surfaces;
+- broad-availability fonts in the showcase.
+
+Contrast checks do not inspect image pixels. When an image is the effective
+background, the alpha marks the result as unverifiable rather than inferring a
+color from a parent surface. A future render-matrix service should perform
+pixel-aware contrast and legibility checks on target screenshots.
+
+Planned mitigations:
+
+- target-aware font registries;
+- fallback metric simulation;
+- viewer screenshot comparison;
+- calibration by font, role and viewer;
+- per-target text-margin policies.
+
+## Current validation status
+
+The machine-readable [renderer conformance matrix](renderer-conformance.v1.json)
+classifies every current primitive and public visual property. Both renderers
+consume the same `LayoutDeck`, so resolved frames and compiler-selected text
+lines are exact layout evidence. Browser-native equivalents cover ordinary
+fills, borders, shapes, lines, and alignment. PowerPoint-native tables and
+charts, viewer typography, shadows, corner geometry, and image fitting are
+explicitly `native-approximate`; the HTML output labels native tables and charts
+with `data-preview-fidelity="native-approximate"`. The same metadata covers
+viewer text metrics, surface effects, image fitting, and native slide state.
+Hidden slides remain visible but labeled and visually muted in the inspection
+preview; notes are preserved in inert hidden markup. The PPTX manifest repeats
+the fidelity and reason codes for each slide and node, so downstream tools do
+not need to infer confidence from HTML styling.
+
+The matrix is a coverage contract, not proprietary-viewer evidence. New visual
+properties must be classified and tested in the same change.
+
+`npm run visual:example` writes a dedicated renderer-conformance HTML, PPTX,
+PDF, and first-slide PNG under `artifacts/render/` through LibreOffice in
+addition to the showcase montage.
+
+`exact-layout` is deliberately narrow: HTML and PPTX receive the same resolved
+point frame or compiler-selected line data. `preview-equivalent` means the HTML
+renderer expresses the same intent with browser-native markup.
+`native-approximate` means the editable PPTX object delegates behavior to the
+viewer and the HTML is schematic. None of these classifications assert
+pixel-identical output from PowerPoint, Google Slides, or Keynote.
+
+The alpha has been validated in this environment by:
+
+- TypeScript compilation;
+- semantic and layout tests;
+- real Yoga execution, supported-subset differential fixtures, and complete
+  non-geometric `LayoutNode` parity with the explicitly selected static engine;
+- renderer conformance coverage and HTML/PPTX structural fixtures;
+- PptxGenJS package creation;
+- ZIP media inspection;
+- LibreOffice headless conversion to PDF;
+- image rendering and montage inspection.
+
+It has **not** yet run an automated proprietary-viewer matrix. PowerPoint Windows/macOS, Google Slides desktop/Android and Keynote must be treated as unverified until those fixtures run.
+
+## PPTX UI-owned source recovery
+
+Studio-owned exports embed a canonical, hashed DeckSpec in a namespaced OOXML
+custom XML part. This supports the exact promise **“PPTX UI-owned PPTX — lossless
+source round trip”** for unchanged files produced by PPTX UI. It does not imply
+semantic reconstruction of arbitrary PPTX objects.
+
+The reader distinguishes three tiers:
+
+- `owned`: registered source relationship, content type, envelope, hash, graph,
+  and semantic revision all validate;
+- `no-source`: a valid foreign or legacy PPTX has no PPTX UI source part;
+- `invalid`: a claimed owned source is missing, malformed, too large, unsupported,
+  or altered. The importer refuses it rather than reconstructing objects.
+
+LibreOfficeDev 26.8.0.0.alpha0 produced a structurally valid PPTX in the automated
+save probe but stripped the custom XML source item. PowerPoint 14.5 was detected
+on this macOS host but save preservation was not automated; Keynote and Google
+Slides remain unverified. Keep the separate DeckSpec JSON export as the durable
+escape hatch whenever a deck will pass through another viewer. Full spike details
+are in [`research/007-owned-pptx-package-spike.md`](research/007-owned-pptx-package-spike.md).
+
+## Foreign PowerPoint template bridge
+
+The distinct **template bridge** accepts a bounded foreign `.pptx` and exposes
+slide size, theme colors, declared/embedded font metadata, masters, layouts, and
+placeholder geometry/type/name. Users explicitly map current DeckSpec text or
+embedded images to supported placeholders before exporting a new copy.
+
+It does not reconstruct arbitrary objects, SmartArt, animations, charts, OLE,
+media, or unknown extensions as DeckSpec nodes. Those parts remain opaque and
+must be byte-identical unless they are named package infrastructure changed by
+adding the bound slide. Every export includes a part-hash preservation report;
+the original upload remains unchanged and downloadable until the local session
+expires.
+
+`@office-kit/pptx` 0.12.0 is exact-pinned behind a Node >=22.18 runtime check.
+The main PPTX UI runtime remains Node >=20. LibreOfficeDev 26.8 produced a copy
+that remained inspectable in the automated probe. PowerPoint 14.5 was detected
+but not automated; Keynote and Google Slides remain unverified. Dependency,
+license, performance, preservation, and viewer evidence is recorded in
+[`research/008-foreign-template-dependency-spike.md`](research/008-foreign-template-dependency-spike.md).
+
+## Planned render matrix
+
+A compatibility CI service should capture:
+
+- source revision;
+- compiler version;
+- compatibility profile;
+- viewer and platform version;
+- imported/exported file hash;
+- slide screenshots;
+- object-count and missing-media checks;
+- visual diff score;
+- text-wrap and clipping detections.
+
+The service should retain the original PPTX and any viewer-exported round-trip file to diagnose dropped features.
+
+## Failure policy
+
+A renderer feature must choose one behavior:
+
+1. emit a native object;
+2. emit a documented hybrid/raster fallback;
+3. emit a diagnostic and continue when allowed;
+4. fail under strict mode.
+
+“Looks fine in the HTML preview” is never sufficient evidence for PPTX compatibility.

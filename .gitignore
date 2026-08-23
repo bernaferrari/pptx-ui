@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+artifacts/*
+!artifacts/.gitkeep
+.DS_Store
+website/test-results/
+website/playwright-report/
+website/blob-report/

@@ -1,0 +1,40 @@
+{
+  "name": "@pptx-ui/cli",
+  "version": "0.0.0-alpha.3",
+  "description": "Preview, build, lint and inspect semantic presentation modules.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pptx-ui": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/components": "workspace:*",
+    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/layout": "workspace:*",
+    "@pptx-ui/text": "workspace:*",
+    "@pptx-ui/render-pptx": "workspace:*",
+    "@pptx-ui/render-html": "workspace:*",
+    "@pptx-ui/mcp": "workspace:*",
+    "@pptx-ui/node": "workspace:*",
+    "@pptx-ui/registry": "workspace:*",
+    "@pptx-ui/testing": "workspace:*",
+    "typescript": "^5.8.3",
+    "yoga-layout": "^3.2.1"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}
