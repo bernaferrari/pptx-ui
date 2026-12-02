@@ -321,33 +321,34 @@ export function MetricCard({ id, value, label, detail, tone = "primary" }: Metri
   return (
     <Surface
       id={id}
-      style={{ flexGrow: 1, flexBasis: 0, padding: [24, 22, 22, 22], gap: 8, shadow: token("shadows.sm") }}
+      style={{ flexGrow: 1, flexBasis: 0, padding: [22, 22, 20, 22], gap: 6, shadow: token("shadows.sm") }}
     >
       <Shape
         id={`${id}--accent`}
         kind="roundRect"
         fill={colors.surface}
-        style={{ width: 28, height: 4, borderRadius: token("radii.full"), margin: [0, 0, 10, 0] }}
+        style={{ width: 24, height: 4, borderRadius: token("radii.full"), margin: [0, 0, 14, 0] }}
       />
       <Text
         id={`${id}--value`}
         role="display"
         style={{
-          height: 54,
+          height: 62,
           color: token("colors.cardForeground"),
-          fontSize: 46,
+          fontSize: 54,
           minFontSize: 30,
           maxLines: 1,
-          letterSpacing: -1,
+          letterSpacing: -1.5,
           verticalAlign: "bottom",
         }}
       >
         {value}
       </Text>
+      {/* The label takes the spare height, so every card's detail sits on the same baseline. */}
       <Text
         id={`${id}--label`}
         role="heading"
-        style={{ fontSize: 17, minFontSize: 14, maxLines: 2, lineHeight: 1.2, textWrap: "balance" }}
+        style={{ flexGrow: 1, fontSize: 16, minFontSize: 13, maxLines: 2, lineHeight: 1.25, textWrap: "balance" }}
       >
         {label}
       </Text>
@@ -356,12 +357,12 @@ export function MetricCard({ id, value, label, detail, tone = "primary" }: Metri
           id={`${id}--detail`}
           role="body"
           style={{
-            margin: [8, 0, 0, 0],
+            height: 60,
             color: token("colors.mutedForeground"),
-            fontSize: 13,
+            fontSize: 14,
             minFontSize: 12,
             lineHeight: 1.4,
-            maxLines: 4,
+            maxLines: 3,
             overflow: "shrink",
           }}
         >

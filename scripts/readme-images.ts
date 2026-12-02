@@ -4,10 +4,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Canvas, loadImage, type CanvasRenderingContext2D, type Image } from "skia-canvas";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { compilePresentation, type LayoutDeck } from "@pptx-ui/node";
+import { compilePresentation } from "@pptx-ui/node";
 import { renderSlideImage } from "@pptx-ui/render-image";
 
 const out = "docs/images/readme";
+type LayoutDeck = Awaited<ReturnType<typeof compilePresentation>>["deck"];
 const decks = new Map<string, LayoutDeck>();
 
 async function slideImage(source: string, slideId: string | null, scale: number): Promise<Uint8Array> {
@@ -40,32 +41,36 @@ for (const [source, slideId, name] of shots) {
 }
 
 // The banner: a tilted wall of gallery slides on a dark field.
-const slides: readonly (readonly [string, string])[] = [
-  ["title-deck", "title-deck--cover"],
-  ["data-deck", "data-deck--charts"],
-  ["quote-deck", "quote-deck--pull-one"],
-  ["metrics-deck", "metrics-deck--adoption"],
-  ["timeline-deck", "timeline-deck--pipeline"],
-  ["quarterly-review", "overview"],
-  ["data-deck", "data-deck--table"],
-  ["quote-deck", "quote-deck--pull-two"],
-  ["title-deck", "title-deck--divider"],
-  ["metrics-deck", "metrics-deck--quarterly"],
-  ["timeline-deck", "timeline-deck--sprint"],
-  ["hero-deck", "results"],
-  ["quarterly-review", "distribution"],
-].map(([deck, slide]) => [`examples/gallery/${deck}/deck.tsx`, slide] as const);
-// Each row starts five slides further along, so no slide sits next to or above itself.
-const columns = 6;
-const wall = Array.from({ length: 5 }, (_, row) =>
-  Array.from({ length: columns }, (_, column) => slides[(row * 5 + column) % slides.length]!),
-);
+// Twelve different slides, three rows of four, each shown once.
+const rows: readonly (readonly [deck: string, slide: string])[][] = [
+  [
+    ["data-deck", "data-deck--table"],
+    ["title-deck", "title-deck--divider"],
+    ["quote-deck", "quote-deck--pull-two"],
+    ["metrics-deck", "metrics-deck--adoption"],
+  ],
+  [
+    ["timeline-deck", "timeline-deck--pipeline"],
+    ["title-deck", "title-deck--cover"],
+    ["data-deck", "data-deck--charts"],
+    ["quarterly-review", "overview"],
+  ],
+  [
+    ["metrics-deck", "metrics-deck--quarterly"],
+    ["quote-deck", "quote-deck--pull-one"],
+    ["hero-deck", "results"],
+    ["timeline-deck", "timeline-deck--sprint"],
+  ],
+];
+const wall = rows.map((row) => row.map(([deck, slide]) => [`examples/gallery/${deck}/deck.tsx`, slide] as const));
+const shown = wall.flat().map(([, slide]) => slide);
+if (new Set(shown).size !== shown.length) throw new Error("The banner repeats a slide.");
 
 const width = 2400;
 const height = 960;
-const tileW = 560;
-const tileH = 315;
-const spacing = 36;
+const tileW = 640;
+const tileH = 360;
+const spacing = 40;
 const background = "#09090b";
 
 const images = new Map<string, Image>();

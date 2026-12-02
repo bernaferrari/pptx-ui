@@ -463,7 +463,7 @@ function chartGeometry(
 type Chart = NonNullable<LayoutNode["chart"]>;
 
 function cartesianPlot(width: number, height: number, chart: Chart) {
-  const pad = chartGeometry(width, chart, { l: 28, r: 10, b: 20 });
+  const pad = chartGeometry(width, chart, { l: 34, r: 8, b: 22 });
   const plotW = Math.max(1, width - pad.l - pad.r);
   const plotH = Math.max(1, height - pad.t - pad.b);
   const positive = chart.categories.map(() => 0);
@@ -481,38 +481,94 @@ function cartesianPlot(width: number, height: number, chart: Chart) {
       return { start, end };
     }),
   );
+  const step = niceStep((max - min) / 4);
+  max = Math.ceil(max / step) * step;
+  min = Math.floor(min / step) * step;
+  const ticks: number[] = [];
+  for (let value = min; value <= max + step / 2; value += step) ticks.push(Number(value.toPrecision(10)));
   const y = (value: number) => pad.t + (1 - (value - min) / (max - min || 1)) * plotH;
   const x = (index: number) => pad.l + (index * plotW) / Math.max(1, chart.categories.length - 1);
-  return { pad, plotW, plotH, series, y, x };
+  return { pad, plotW, plotH, series, y, x, ticks };
+}
+
+/**
+ * A bar rounded only at its free end; the end on the baseline stays square so bars sit flat on the axis.
+ * Negative bars grow downward, so their free end is the bottom.
+ */
+function barPath(x: number, top: number, width: number, height: number, radius: number, downward: boolean): string {
+  const r = Math.max(0, radius);
+  const right = x + width;
+  const bottom = top + height;
+  const f = (value: number) => value.toFixed(2);
+  if (r === 0) return `M ${f(x)} ${f(top)} H ${f(right)} V ${f(bottom)} H ${f(x)} Z`;
+  return downward
+    ? `M ${f(x)} ${f(top)} H ${f(right)} V ${f(bottom - r)} Q ${f(right)} ${f(bottom)} ${f(right - r)} ${f(bottom)} H ${f(x + r)} Q ${f(x)} ${f(bottom)} ${f(x)} ${f(bottom - r)} Z`
+    : `M ${f(x)} ${f(bottom)} V ${f(top + r)} Q ${f(x)} ${f(top)} ${f(x + r)} ${f(top)} H ${f(right - r)} Q ${f(right)} ${f(top)} ${f(right)} ${f(top + r)} V ${f(bottom)} Z`;
+}
+
+/** A 1, 2 or 5 × 10ⁿ step, so gridlines land on round numbers. */
+function niceStep(rough: number): number {
+  if (!(rough > 0)) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const fraction = rough / magnitude;
+  return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * magnitude;
+}
+
+const AXIS_TEXT = "71717A";
+const GRID_LINE = "E4E4E7";
+
+function formatTick(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${Number((value / 1_000_000).toPrecision(3))}M`;
+  if (abs >= 10_000) return `${Number((value / 1_000).toPrecision(3))}k`;
+  return String(Number(value.toPrecision(6)));
+}
+
+/** Horizontal gridlines with their value labels, drawn under the marks. */
+function gridLines(width: number, pad: ChartGeometry, ticks: readonly number[], y: (value: number) => number): string {
+  return ticks
+    .map((tick) => {
+      const at = y(tick).toFixed(2);
+      const stroke = tick === 0 ? "D4D4D8" : GRID_LINE;
+      return `<rect class="chart-grid" x="${pad.l}" y="${Math.round(y(tick) - 0.5)}" width="${(width - pad.r - pad.l).toFixed(2)}" height="1" fill="#${stroke}"/><text x="${pad.l - 6}" y="${at}" dy="3.5" text-anchor="end" fill="#${AXIS_TEXT}" font-size="10">${formatTick(tick)}</text>`;
+    })
+    .join("");
 }
 
 function renderBarChart(width: number, height: number, node: LayoutNode): string {
   const chart = node.chart;
   if (!chart) return "";
   const colors = chartPalette(node);
-  const { pad, plotW, plotH, series, y } = cartesianPlot(width, height, chart);
+  const { pad, plotW, plotH, series, y, ticks } = cartesianPlot(width, height, chart);
   const groupW = plotW / Math.max(1, chart.categories.length);
   const barsPerGroup = chart.stacked ? 1 : Math.max(1, chart.series.length);
-  const barW = (groupW * 0.64) / barsPerGroup;
+  // Clustered bars keep a hairline gap between series; groups breathe at ~45% of their slot.
+  const seriesGap = chart.stacked ? 0 : Math.min(4, groupW * 0.02);
+  const barW = Math.min(44, (groupW * 0.55 - seriesGap * (barsPerGroup - 1)) / barsPerGroup);
+  const clusterW = barW * barsPerGroup + seriesGap * (barsPerGroup - 1);
   const groupCenter = (index: number) => pad.l + (index + 0.5) * groupW;
   const bars = series.flatMap((points, seriesIndex) =>
     points.map(({ start, end }, index) => {
-      const x = groupCenter(index) - (barW * barsPerGroup) / 2 + (chart.stacked ? 0 : seriesIndex * barW);
+      const x = groupCenter(index) - clusterW / 2 + (chart.stacked ? 0 : seriesIndex * (barW + seriesGap));
       const top = Math.min(y(start), y(end));
       const barH = Math.abs(y(start) - y(end));
       const stack = chart.stacked ? ` data-stack-offset="${start}"` : "";
-      return `<rect class="chart-bar${chart.stacked ? " chart-bar-stacked" : ""}" data-series="${escapeHtml(chart.series[seriesIndex]?.name ?? "")}"${stack} x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="2" fill="#${colors[seriesIndex] ?? "176B68"}"/>`;
+      const radius = chart.stacked ? 0 : Math.min(3, barW / 6, barH);
+      if (radius === 0) {
+        return `<rect class="chart-bar${chart.stacked ? " chart-bar-stacked" : ""}" data-series="${escapeHtml(chart.series[seriesIndex]?.name ?? "")}"${stack} x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" fill="#${colors[seriesIndex] ?? "176B68"}"/>`;
+      }
+      return `<path class="chart-bar${chart.stacked ? " chart-bar-stacked" : ""}" data-series="${escapeHtml(chart.series[seriesIndex]?.name ?? "")}"${stack} d="${barPath(x, top, barW, barH, radius, end < start)}" fill="#${colors[seriesIndex] ?? "176B68"}"/>`;
     }),
   );
   const labels = categoryLabels(pad, plotH, node, groupCenter);
-  return `${chartChrome(width, height, pad, chart, colors)}${bars.join("")}${labels}`;
+  return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${bars.join("")}${labels}`;
 }
 
 function renderLineChart(width: number, height: number, node: LayoutNode): string {
   const chart = node.chart;
   if (!chart) return "";
   const colors = chartPalette(node);
-  const { pad, plotH, series, x, y } = cartesianPlot(width, height, chart);
+  const { pad, plotH, series, x, y, ticks } = cartesianPlot(width, height, chart);
   const polylines = series.map((values, index) => {
     const color = colors[index] ?? "176B68";
     const points = values.map(({ end }, i) => `${x(i).toFixed(2)},${y(end).toFixed(2)}`).join(" ");
@@ -521,7 +577,7 @@ function renderLineChart(width: number, height: number, node: LayoutNode): strin
       .join("");
     return `<polyline fill="none" stroke="#${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="${points}"/>${dots}`;
   });
-  return `${chartChrome(width, height, pad, chart, colors)}${polylines.join("")}${categoryLabels(pad, plotH, node, x)}`;
+  return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${polylines.join("")}${categoryLabels(pad, plotH, node, x)}`;
 }
 
 function renderPieChart(width: number, height: number, node: LayoutNode, palette: readonly string[]): string {
@@ -559,7 +615,7 @@ function categoryLabels(pad: ChartGeometry, plotH: number, node: LayoutNode, xAt
   return chart.categories
     .map(
       (category, index) =>
-        `<text x="${xAt(index).toFixed(2)}" y="${(pad.t + plotH + 14).toFixed(2)}" text-anchor="middle" fill="#5B6B7C" font-size="10">${escapeHtml(category)}</text>`,
+        `<text x="${xAt(index).toFixed(2)}" y="${(pad.t + plotH + 15).toFixed(2)}" text-anchor="middle" fill="#${AXIS_TEXT}" font-size="11">${escapeHtml(category)}</text>`,
     )
     .join("");
 }
@@ -568,7 +624,7 @@ function renderAreaChart(width: number, height: number, node: LayoutNode): strin
   const chart = node.chart;
   if (!chart) return "";
   const colors = chartPalette(node);
-  const { pad, plotH, series, x, y } = cartesianPlot(width, height, chart);
+  const { pad, plotH, series, x, y, ticks } = cartesianPlot(width, height, chart);
   const areas = series.map((values, index) => {
     const upper = values.map(({ end }, i) => `${x(i).toFixed(2)},${y(end).toFixed(2)}`);
     const lower = values.map(({ start }, i) => `${x(i).toFixed(2)},${y(start).toFixed(2)}`).reverse();
@@ -576,7 +632,7 @@ function renderAreaChart(width: number, height: number, node: LayoutNode): strin
     const color = colors[index] ?? "176B68";
     return `<polygon class="chart-area" data-series="${escapeHtml(chart.series[index]?.name ?? "")}" points="${points}" fill="#${color}" fill-opacity="0.35" stroke="#${color}" stroke-width="2.25" stroke-linejoin="round"/>`;
   });
-  return `${chartChrome(width, height, pad, chart, colors)}${areas.join("")}${categoryLabels(pad, plotH, node, x)}`;
+  return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${areas.join("")}${categoryLabels(pad, plotH, node, x)}`;
 }
 
 function renderDoughnutChart(width: number, height: number, node: LayoutNode, palette: readonly string[]): string {
@@ -637,7 +693,7 @@ function renderScatterChart(width: number, height: number, node: LayoutNode): st
       ? Array.from({ length: tickCount }, (_, index) => {
           const value = min + ((max - min) * index) / Math.max(1, tickCount - 1);
           const label = Number(value.toPrecision(8));
-          return `<text class="chart-scatter-tick" data-value="${label}" x="${xValue(value).toFixed(2)}" y="${(pad.t + plotH + 14).toFixed(2)}" text-anchor="middle" fill="#5B6B7C" font-size="10">${label}</text>`;
+          return `<text class="chart-scatter-tick" data-value="${label}" x="${xValue(value).toFixed(2)}" y="${(pad.t + plotH + 14).toFixed(2)}" text-anchor="middle" fill="#${AXIS_TEXT}" font-size="11">${label}</text>`;
         }).join("")
       : categoryLabels(pad, plotH, node, x);
   return `${chartChrome(width, height, pad, chart, colors)}${dots}${labels}`;
@@ -657,11 +713,17 @@ function chartChrome(
   if (chart.showLegend === false) return title;
   const position = geometry.legendPos;
   const horizontal = position === "t" || position === "b";
-  const itemWidth = Math.max(72, Math.min(140, width / Math.max(1, labels.length)));
+  // Horizontal legends size each item to its label and center the row, like PowerPoint does.
+  const fontSize = 11;
+  const swatch = 8;
+  const itemWidths = labels.map((label) => swatch + 6 + label.length * fontSize * 0.55);
+  const rowWidth = itemWidths.reduce((sum, item) => sum + item, 0) + 18 * Math.max(0, labels.length - 1);
+  let cursor = Math.max(4, (width - rowWidth) / 2);
   const items = labels.map((label, index) => {
-    const x = horizontal ? 16 + index * itemWidth : position === "l" ? 6 : width - geometry.sideLegendWidth + 6;
-    const y = horizontal ? (position === "t" ? (chart.title ? 24 : 4) : height - 14) : geometry.t + index * 17;
-    return `<rect x="${x}" y="${y}" width="8" height="8" rx="2" fill="#${colors[index] ?? "176B68"}"/><text x="${x + 12}" y="${y + 8}" fill="#5B6B7C" font-size="9">${escapeHtml(label)}</text>`;
+    const x = horizontal ? cursor : position === "l" ? 6 : width - geometry.sideLegendWidth + 6;
+    if (horizontal) cursor += itemWidths[index]! + 18;
+    const y = horizontal ? (position === "t" ? (chart.title ? 24 : 4) : height - 13) : geometry.t + index * 18;
+    return `<rect x="${x.toFixed(2)}" y="${y}" width="${swatch}" height="${swatch}" rx="${swatch / 2}" fill="#${colors[index] ?? "176B68"}"/><text x="${(x + swatch + 6).toFixed(2)}" y="${y + 8}" fill="#${AXIS_TEXT}" font-size="${fontSize}">${escapeHtml(label)}</text>`;
   });
   return `${title}<g class="chart-legend" data-legend-position="${position}">${items.join("")}</g>`;
 }

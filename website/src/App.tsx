@@ -222,7 +222,7 @@ function HowItWorks() {
               { text: "pptx-ui build deck.tsx --out dist --strict", kind: "command" },
               { text: "PPTX UI compilation failed with 1 error(s):" },
               {
-                text: 'ERROR text/overflow (deck.tsx:21 <Text id="finding"> slide=results): Text does not fit at 25.0pt.',
+                text: 'ERROR text/overflow (deck.tsx:17 <Text id="finding"> slide=results): Text does not fit at 25.0pt.',
                 kind: "error",
               },
             ]}

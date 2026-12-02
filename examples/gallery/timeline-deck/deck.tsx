@@ -1,14 +1,39 @@
 /** @jsxImportSource @pptx-ui/jsx */
 import type { RawElement } from "@pptx-ui/core";
-import { Connector, Deck, Row, Shape, Slide } from "@pptx-ui/jsx";
-import { Badge, Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "@pptx-ui/components";
+import { token } from "@pptx-ui/core";
+import { Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/jsx";
+import { Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "@pptx-ui/components";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const rounds = [
-  { id: "spring", window: "Jan – Feb", name: "Spring round", detail: "Any community arts project.", fill: "2A9D90" },
-  { id: "summer", window: "Apr – May", name: "Summer round", detail: "Outdoor events and festivals.", fill: "E8C468" },
-  { id: "autumn", window: "Sep – Oct", name: "Autumn round", detail: "School partnerships only.", fill: "E76E50" },
+  {
+    id: "spring",
+    window: "Jan – Feb",
+    months: [0, 1],
+    name: "Spring round",
+    detail: "Any community arts project.",
+    fill: "2A9D90",
+  },
+  {
+    id: "summer",
+    window: "Apr – May",
+    months: [3, 4],
+    name: "Summer round",
+    detail: "Outdoor events and festivals.",
+    fill: "E8C468",
+  },
+  {
+    id: "autumn",
+    window: "Sep – Oct",
+    months: [8, 9],
+    name: "Autumn round",
+    detail: "School partnerships only.",
+    fill: "E76E50",
+  },
 ] as const;
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const roundIn = (month: number) => rounds.find((round) => (round.months as readonly number[]).includes(month));
 
 export const deck = (
   <Deck
@@ -49,46 +74,71 @@ export const deck = (
       />
     </Slide>
 
-    <Slide id="timeline-deck--sprint" title="Three rounds, one every season" style={{ padding: 44, gap: 36 }}>
+    <Slide id="timeline-deck--sprint" title="Three rounds, one every season" style={{ padding: 44, gap: 40 }}>
       <SlideHeader
         id="timeline-deck--sprint--header"
         eyebrow="2027 CALENDAR"
         title="Three rounds, one every season"
         description="Deadlines close at 5 pm on the last weekday of each window."
       />
-      <Row id="timeline-deck--rounds" style={{ flexGrow: 1, gap: 56, alignItems: "center" }}>
+      <Column id="timeline-deck--calendar" style={{ gap: 10 }}>
+        <Row id="timeline-deck--months" style={{ gap: 6 }}>
+          {months.map((month, index) => (
+            <Text
+              id={`timeline-deck--month-${index + 1}`}
+              role="caption"
+              style={{
+                flexGrow: 1,
+                flexBasis: 0,
+                fontSize: 13,
+                fontWeight: roundIn(index) ? "bold" : "normal",
+                color: roundIn(index) ? token("colors.foreground") : token("colors.mutedForeground"),
+              }}
+            >
+              {month}
+            </Text>
+          ))}
+        </Row>
+        <Row id="timeline-deck--track" style={{ gap: 6 }}>
+          {months.map((_, index) => (
+            <Shape
+              id={`timeline-deck--track-${index + 1}`}
+              kind="roundRect"
+              fill={roundIn(index)?.fill ?? "F4F4F5"}
+              style={{ flexGrow: 1, flexBasis: 0, height: 12, borderRadius: 6 }}
+            />
+          ))}
+        </Row>
+      </Column>
+      <Row id="timeline-deck--rounds" style={{ gap: 16 }}>
         {rounds.map((round) => (
-          <Card id={`timeline-deck--round-${round.id}`} style={{ flexGrow: 1, flexBasis: 0, height: 200, gap: 14 }}>
-            <Badge id={`timeline-deck--round-${round.id}--window`} variant="outline">
-              {round.window}
-            </Badge>
+          <Card id={`timeline-deck--round-${round.id}`} style={{ flexGrow: 1, flexBasis: 0, gap: 12 }}>
+            <Row id={`timeline-deck--round-${round.id}--when`} style={{ gap: 8, alignItems: "center" }}>
+              <Shape
+                id={`timeline-deck--round-${round.id}--dot`}
+                kind="ellipse"
+                fill={round.fill}
+                style={{ width: 10, height: 10 }}
+              />
+              <Text
+                id={`timeline-deck--round-${round.id}--window`}
+                role="caption"
+                style={{ fontSize: 13, color: token("colors.mutedForeground") }}
+              >
+                {round.window}
+              </Text>
+            </Row>
             <CardContent id={`timeline-deck--round-${round.id}--content`} style={{ gap: 6 }}>
               <CardTitle id={`timeline-deck--round-${round.id}--name`} style={{ fontSize: 22 }}>
                 {round.name}
               </CardTitle>
-              <CardDescription id={`timeline-deck--round-${round.id}--detail`} style={{ fontSize: 14 }}>
+              <CardDescription id={`timeline-deck--round-${round.id}--detail`} style={{ fontSize: 15 }}>
                 {round.detail}
               </CardDescription>
             </CardContent>
-            <Shape
-              id={`timeline-deck--round-${round.id}--bar`}
-              kind="roundRect"
-              fill={round.fill}
-              style={{ height: 4, alignSelf: "stretch", borderRadius: 2 }}
-            />
           </Card>
         ))}
       </Row>
-      <Connector
-        id="timeline-deck--round-link-1"
-        from={{ node: "timeline-deck--round-spring", point: "right" }}
-        to={{ node: "timeline-deck--round-summer", point: "left" }}
-      />
-      <Connector
-        id="timeline-deck--round-link-2"
-        from={{ node: "timeline-deck--round-summer", point: "right" }}
-        to={{ node: "timeline-deck--round-autumn", point: "left" }}
-      />
     </Slide>
   </Deck>
 ) as RawElement;

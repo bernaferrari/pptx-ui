@@ -553,6 +553,24 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
     // pptxgenjs emits <c:grouping val="stacked"/> + overlap 100 for bar AND area
     // when barGrouping is "stacked"; clustered remains the default otherwise.
     ...((chart.kind === "bar" || chart.kind === "area") && chart.stacked ? { barGrouping: "stacked" } : {}),
+    // Quiet chrome that matches the HTML preview: soft axis text, hairline gridlines,
+    // no axis lines, and clustered bars with a small gap between series.
+    ...(chart.kind === "bar"
+      ? { barGapWidthPct: chart.stacked ? 80 : 90, ...(chart.stacked ? {} : { barOverlapPct: -6 }) }
+      : {}),
+    ...(chart.kind === "pie" || chart.kind === "doughnut"
+      ? {}
+      : {
+          catAxisLabelColor: "71717A",
+          catAxisLabelFontSize: 11,
+          catAxisLineShow: false,
+          valAxisLabelColor: "71717A",
+          valAxisLabelFontSize: 10,
+          valAxisLineShow: false,
+          valGridLine: { color: "E4E4E7", size: 0.75 },
+        }),
+    legendColor: "71717A",
+    legendFontSize: 11,
     // PptxGenJS picks a random existing color when it runs out of slice colors.
     // Slices are categories, so they take the theme chart palette in order (the HTML preview matches).
     chartColors:

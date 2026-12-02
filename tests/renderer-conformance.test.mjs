@@ -168,10 +168,10 @@ test("HTML and PPTX preserve exact frames and the audited preview-equivalent str
       ),
     );
   }
-  assert.match(html, /data-node-id="legend-b"[\s\S]*?data-legend-position="b"><rect x="16" y="156"/u);
-  assert.match(html, /data-node-id="legend-t"[\s\S]*?data-legend-position="t"><rect x="16" y="24"/u);
-  assert.match(html, /data-node-id="legend-l"[\s\S]*?data-legend-position="l"><rect x="6" y="22"/u);
-  assert.match(html, /data-node-id="legend-r"[\s\S]*?data-legend-position="r"><rect x="139" y="22"/u);
+  assert.match(html, /data-node-id="legend-b"[\s\S]*?data-legend-position="b"><rect x="61.35" y="157"/u);
+  assert.match(html, /data-node-id="legend-t"[\s\S]*?data-legend-position="t"><rect x="61.35" y="24"/u);
+  assert.match(html, /data-node-id="legend-l"[\s\S]*?data-legend-position="l"><rect x="6.00" y="22"/u);
+  assert.match(html, /data-node-id="legend-r"[\s\S]*?data-legend-position="r"><rect x="139.00" y="22"/u);
 
   const pptxPath = join(directory, "conformance.pptx");
   const rendered = await renderPptx(compiled.deck, { outputPath: pptxPath, writeManifest: true });

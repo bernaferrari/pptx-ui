@@ -56,7 +56,7 @@ test("gallery decks exercise the headline primitives", async () => {
   const sources = await Promise.all(GALLERY_DECKS.map((name) => readFile(join(galleryRoot, name, "deck.tsx"), "utf8")));
   const all = sources.join("\n");
 
-  assert.match(all, /<Connector\b/u, "timeline deck must use Connector primitives");
+  assert.match(all, /<(Connector|Flowchart)\b/u, "timeline deck must draw connectors");
   assert.match(
     all,
     /kind:\s*"(area|doughnut|scatter)"|kind="(area|doughnut|scatter)"/u,
