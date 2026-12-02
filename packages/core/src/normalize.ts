@@ -1,3 +1,4 @@
+import { validateReveals } from "./reveals.js";
 import {
   CHART_KINDS,
   SHAPE_KINDS,
@@ -558,7 +559,9 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
       master && masterIdFactory && slideProps.placeholderContent
         ? placeholderNodesFor(master, slideId, slideProps.placeholderContent, slideTheme, masterIdFactory)
         : [];
+    if (slideProps.reveals !== undefined) validateReveals(slideProps.reveals, contentChildren, slideId);
     slides.push({
+      ...(slideProps.reveals?.length ? { reveals: slideProps.reveals } : {}),
       id: slideId,
       ...(slideProps.title === undefined ? {} : { title: slideProps.title }),
       ...(slideProps.section === undefined ? {} : { section: slideProps.section }),
@@ -583,7 +586,11 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
       nodes: [...chromeNodes, ...contentNodes, ...placeholderNodes],
     });
   }
-  const paginatedSlides = slides.flatMap((slide) => paginateTables(slide, nextId));
+  const paginatedSlides = slides.flatMap((slide) => {
+    const pages = paginateTables(slide, nextId);
+    if (slide.reveals?.length && pages.length > 1) throw new Error("Use explicit table pages on slides with reveals.");
+    return pages;
+  });
   validateConnectorEndpoints(paginatedSlides);
 
   return {

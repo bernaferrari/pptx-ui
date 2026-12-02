@@ -26,10 +26,12 @@ const PROBE_TIMEOUT_MS = 15_000;
 export function buildViewerFixtureDeck() {
   return Deck({
     id: "viewer-deck",
+    compatibility: "native",
     title: "Viewer matrix",
     layout: { width: 960, height: 540 },
     children: Slide({
       id: "viewer-slide",
+      reveals: [["viewer-title"]],
       style: { padding: 24, gap: 16 },
       children: [
         Text({

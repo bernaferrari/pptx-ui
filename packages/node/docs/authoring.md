@@ -121,3 +121,20 @@ pdftoppm -png -scale-to 960 review/deck.pdf review/slide
 ```
 
 Record a viewer as verified only after opening the deck in that viewer.
+
+## Reveal objects as the presenter advances
+
+Give the objects explicit IDs and list them on the slide in click order.
+
+```tsx
+<Slide id="forecast" reveals={[["forecast-number", "units"], ["decision"]]}>
+  <Text id="question">What should we budget?</Text>
+  <Text id="forecast-number">$720,000</Text>
+  <Text id="units">Forecast for Q4</Text>
+  <Text id="decision">Approve the hiring plan.</Text>
+</Slide>
+```
+
+The first click reveals the number and units together. The second reveals the decision. All objects occupy their final layout positions from the start. Target a container ID to reveal its contents together. Each ID may occur only once, and a step cannot target both a container and its descendant.
+
+Set the deck’s `compatibility="native"` for PowerPoint Appear effects on one slide. The default `portable`, `google-slides-safe` and `powerpoint-safe` profiles export a separate editable slide for each visible state. HTML previews show the states in order. Use explicit table pages if a slide needs both pagination and reveals. This API supports click-to-appear only.

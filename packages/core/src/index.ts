@@ -17,3 +17,5 @@ export * from "./deckspec.js";
 export * from "./source-map.js";
 export * from "./tsx-codegen.js";
 export * from "./pattern-writeback.js";
+
+export * from "./reveals.js";

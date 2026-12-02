@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./heuristic": {
+      "types": "./dist/heuristic.d.ts",
+      "import": "./dist/heuristic.js"
     }
   },
   "scripts": {

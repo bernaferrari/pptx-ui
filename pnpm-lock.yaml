@@ -591,6 +591,21 @@ importers:
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@pptx-ui/jsx':
+        specifier: workspace:*
+        version: link:../packages/jsx
+      '@pptx-ui/layout':
+        specifier: workspace:*
+        version: link:../packages/layout
+      '@pptx-ui/render-html':
+        specifier: workspace:*
+        version: link:../packages/render-html
+      '@pptx-ui/render-pptx':
+        specifier: workspace:*
+        version: link:../packages/render-pptx
+      '@pptx-ui/text':
+        specifier: workspace:*
+        version: link:../packages/text
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

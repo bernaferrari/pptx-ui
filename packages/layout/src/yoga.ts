@@ -139,6 +139,7 @@ export class YogaLayoutEngine implements LayoutEngine {
         background: slide.background,
         size: deck.size,
         hidden: slide.hidden,
+        ...(slide.reveals ? { reveals: slide.reveals } : {}),
         ...(slide.notes === undefined ? {} : { notes: slide.notes }),
         ...(slide.source === undefined ? {} : { source: slide.source }),
         nodes,

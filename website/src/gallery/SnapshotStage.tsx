@@ -2,11 +2,11 @@
 const SLIDE_WIDTH = 960;
 const SLIDE_HEIGHT = 540;
 
-export function SnapshotStage({ html }: { html: string }) {
+export function SnapshotStage({ html, accessible = false }: { html: string; accessible?: boolean }) {
   return (
     <div
       className="gallery-snapshot"
-      aria-hidden="true"
+      aria-hidden={accessible ? undefined : true}
       data-slide-width={SLIDE_WIDTH}
       data-slide-height={SLIDE_HEIGHT}
     >
@@ -20,7 +20,7 @@ export function SnapshotStage({ html }: { html: string }) {
           transform: `scale(calc(100cqi / ${SLIDE_WIDTH}px))`,
         }}
         // The markup is compiler output from our own build pipeline
-        // (examples/gallery/dist), not user input.
+        // including escaped text and data cells from the live review.
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </div>

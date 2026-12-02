@@ -79,4 +79,22 @@ const quoteDeck: GalleryDeck = {
 
 import { dataDeck } from "./data-deck";
 
-export const galleryDecks: readonly GalleryDeck[] = [titleDeck, metricsDeck, timelineDeck, quoteDeck, dataDeck];
+import reviewSlides from "../../../examples/gallery/dist/quarterly-review/quarterly-review.slides.json";
+import reviewSource from "../../../examples/gallery/quarterly-review/deck.tsx?raw";
+const reviewDeck: GalleryDeck = {
+  id: "quarterly-review",
+  name: "Quarterly business review",
+  blurb:
+    "Regional revenue, an editable ledger and two discussion reveals. Customize the customer, brand and data in the review playground.",
+  slides: reviewSlides,
+  source: reviewSource,
+  downloadUrl: "/gallery/quarterly-review/quarterly-review.pptx",
+};
+export const galleryDecks: readonly GalleryDeck[] = [
+  reviewDeck,
+  titleDeck,
+  metricsDeck,
+  timelineDeck,
+  quoteDeck,
+  dataDeck,
+];

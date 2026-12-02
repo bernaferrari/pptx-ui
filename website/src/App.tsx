@@ -76,6 +76,42 @@ function DeferredGallery() {
   return <section ref={boundary} id="gallery" className="gallery-loading section-frame" aria-label="Examples" />;
 }
 
+const QuarterlyReview = lazy(() => import("./gallery/QuarterlyReview"));
+
+function ReviewExample() {
+  const [open, setOpen] = useState(window.location.hash === "#quarterly-review");
+  useEffect(() => {
+    const followLink = () => {
+      if (window.location.hash === "#quarterly-review") setOpen(true);
+    };
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, []);
+  return (
+    <section id="quarterly-review" className="section-frame review-example" aria-labelledby="review-title">
+      <h2 id="review-title">Build your quarterly review</h2>
+      <p>
+        Turn regional sales into a branded deck with an editable revenue chart, a ledger and a click-through discussion.
+      </p>
+      <p>
+        <a href="/gallery/quarterly-review/starter.zip" download>
+          Download the quarterly review starter
+        </a>{" "}
+        · Unzip, run <code>npm install</code>, then <code>npm run build</code>.
+      </p>
+      {open ? (
+        <Suspense fallback={<p role="status">Loading review…</p>}>
+          <QuarterlyReview />
+        </Suspense>
+      ) : (
+        <button className="button button-primary" onClick={() => setOpen(true)}>
+          Edit review data
+        </button>
+      )}
+    </section>
+  );
+}
+
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
@@ -99,6 +135,9 @@ function Hero() {
           <div className="hero-actions">
             <a className="button button-primary" href="/docs/">
               Get started <ArrowRight aria-hidden="true" />
+            </a>
+            <a className="button button-secondary" href="#quarterly-review">
+              Try the quarterly review
             </a>
             <a className="button button-secondary" href={heroDeck.downloadUrl} download="hero-deck.pptx">
               <Download aria-hidden="true" /> Download this slide (.pptx)
@@ -402,6 +441,7 @@ export function App() {
         <Hero />
         <HowItWorks />
         <Agents />
+        <ReviewExample />
         <DeferredGallery />
         <StudioNote />
         <GetStarted onCopy={() => void copyCommands()} />

@@ -266,6 +266,15 @@ function isNodePropsValid(type: PrimitiveType, props: Record<string, unknown>): 
     return Array.isArray(props.masters) && props.masters.every(isValidMasterSpec);
   }
   if (type === "slide") {
+    if (
+      props.reveals !== undefined &&
+      (!Array.isArray(props.reveals) ||
+        !props.reveals.every(
+          (step) =>
+            Array.isArray(step) && step.length > 0 && step.every((id) => typeof id === "string" && id.length > 0),
+        ))
+    )
+      return false;
     if (props.master !== undefined && (typeof props.master !== "string" || props.master.length === 0)) return false;
     if (props.placeholderContent !== undefined) {
       if (!isRecord(props.placeholderContent)) return false;

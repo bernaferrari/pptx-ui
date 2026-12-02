@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const galleryRoot = join(repoRoot, "examples", "gallery");
 
-const GALLERY_DECKS = ["title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
+const GALLERY_DECKS = ["quarterly-review", "title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
 
 async function readJson(path: string) {
   return JSON.parse(await readFile(path, "utf8"));

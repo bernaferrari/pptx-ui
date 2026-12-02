@@ -20,6 +20,7 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
         <div>
           <h3>{deck.name}</h3>
           <p>{deck.blurb}</p>
+          {deck.id === "quarterly-review" && <a href="#quarterly-review">Customize this review</a>}
         </div>
         <a className="button button-secondary button-small" href={deck.downloadUrl} download={`${deck.id}.pptx`}>
           <Download aria-hidden="true" />

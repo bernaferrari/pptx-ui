@@ -198,6 +198,8 @@ export interface ClassNameProps {
 }
 
 export interface SlideProps extends ClassNameProps, SourceProps {
+  /** On each click reveal the named objects together. */
+  reveals?: readonly (readonly string[])[];
   id?: string;
   title?: string;
   section?: string;
@@ -690,6 +692,8 @@ export interface LayoutNode {
 }
 
 export interface LayoutSlide {
+  /** On each click reveal the named objects together. */
+  reveals?: readonly (readonly string[])[];
   id: string;
   title?: string;
   section?: string;
@@ -773,6 +777,8 @@ export interface NormalizedNode {
 }
 
 export interface NormalizedSlide {
+  /** On each click reveal the named objects together. */
+  reveals?: readonly (readonly string[])[];
   id: string;
   title?: string;
   section?: string;

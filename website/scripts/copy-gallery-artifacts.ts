@@ -40,6 +40,10 @@ for (const entry of entries) {
   const destination = join(publicDir, entry.name);
   await mkdir(destination, { recursive: true });
   await cp(pptx, join(destination, `${entry.name}.pptx`));
+  if (entry.name === "quarterly-review") {
+    await cp(join(deckDist, "quarterly-review-native.pptx"), join(destination, "quarterly-review-native.pptx"));
+    copied += 1;
+  }
   copied += 1;
 }
 

@@ -5,11 +5,21 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { revealFrames } from "@pptx-ui/core";
 import { loadDeckModule } from "@pptx-ui/cli";
+import { renderPptx } from "@pptx-ui/render-pptx";
 import { renderPresentation } from "@pptx-ui/node";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const decks = ["hero-deck", "title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
+const decks = [
+  "quarterly-review",
+  "hero-deck",
+  "title-deck",
+  "metrics-deck",
+  "timeline-deck",
+  "quote-deck",
+  "data-deck",
+];
 
 /**
  * Extract each slide's inner-canvas markup from the compiled HTML document the
@@ -63,6 +73,16 @@ for (const deck of decks) {
     writeManifest: true,
   });
 
+  if (deck === "quarterly-review") {
+    await renderPptx(
+      { ...result.compile.deck, compatibility: "native" },
+      {
+        outputPath: join(outDir, "quarterly-review-native.pptx"),
+        writeManifest: false,
+      },
+    );
+  }
+
   const errors = result.compile.diagnostics.filter((d) => d.severity === "error");
   const warnings = result.compile.diagnostics.filter((d) => d.severity === "warning");
 
@@ -80,7 +100,10 @@ for (const deck of decks) {
 
   const stats = result.compile.stats;
   const ok =
-    errors.length === 0 && warnings.length === 0 && stats.overflowCount === 0 && slides.length === stats.slideCount;
+    errors.length === 0 &&
+    warnings.length === 0 &&
+    stats.overflowCount === 0 &&
+    slides.length === revealFrames(result.compile.deck).slides.length;
   console.log(
     `${ok ? "OK  " : "FAIL"} ${deck}: ${stats.slideCount} slides / ${stats.nodeCount} nodes in ${stats.durationMs.toFixed(1)}ms — ` +
       `${errors.length} errors, ${warnings.length} warnings, ${stats.overflowCount} overflows, ${slides.length} snapshots`,

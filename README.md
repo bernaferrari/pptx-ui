@@ -7,6 +7,12 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
+## Try a quarterly review
+
+Open **Try the quarterly review** on the gallery homepage. Edit the customer, logo and sales CSV, preview the discussion step by step, and download the deck or its TSX. The default portable PPTX advances through editable slide states in Google Slides and PowerPoint. The PowerPoint animation download keeps each discussion on one slide with native Appear effects.
+
+For a local project, download the starter ZIP from the review, unzip it, then run `npm install` and `npm run build` with Node.js 24.15 or later. The starter includes the first-party packages and fetches their external dependencies during installation.
+
 ## Example
 
 ```tsx

@@ -1,3 +1,5 @@
+import type { LayoutSlide } from "@pptx-ui/core";
+import { applyRevealTiming } from "./reveal-timing.js";
 import JSZip from "jszip";
 
 // ZIP's DOS timestamp starts in 1980. DeckSpec has no creation or modification date.
@@ -72,13 +74,16 @@ export async function serializeGeneratedPackage(
   compression: boolean,
   roundLines: ReadonlySet<string> = new Set(),
   marker?: string,
+  slides?: readonly LayoutSlide[],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const zip = await JSZip.loadAsync(bytes);
   if (roundLines.size > 0 || marker) {
     for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
       const xml = await part.async("string");
       const rounded = roundLines.size ? roundLineEnds(xml, roundLines) : xml;
-      const updated = marker ? groupOpacity(rounded, marker) : rounded;
+      const grouped = marker ? groupOpacity(rounded, marker) : rounded;
+      const slide = slides?.[Number(/slide(\d+)\.xml$/u.exec(part.name)?.[1]) - 1];
+      const updated = slide ? applyRevealTiming(grouped, slide) : grouped;
       if (updated !== xml) zip.file(part.name, updated);
     }
   }

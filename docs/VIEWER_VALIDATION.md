@@ -92,3 +92,11 @@ Perform on a desktop browser signed into a Google account:
    `unzip -Z1 original.pptx | sort > /tmp/a && unzip -Z1 download.pptx | sort > /tmp/b && diff /tmp/a /tmp/b`.
 7. Attach both files plus your notes to the validation ticket so the
    finding can be reflected in `docs/COMPATIBILITY.md`.
+
+### Quarterly review reveal check, 2 December 2026
+
+Google Drive converted the portable quarterly review to six Google Slides pages. The Slides API returned two, three and four page elements on the three discussion pages. The first displayed the question, the second added the largest regional change, and the third added the account-owner action. The ledger remained a native table and the chart imported as an image. LibreOffice opened the native file and preserved both on-click Appear effects when saving as ODP. The portable file also rendered to PDF. Desktop PowerPoint playback needs a PowerPoint-equipped runner.
+
+### Paired first-use trial
+
+Recruit five consenting developer and account-manager pairs. Give each pair the sample revenue CSV and a customer name. Ask the developer to produce a branded review, change one number, and hand off the PPTX. Ask the account manager to edit a ledger cell and present the discussion one click at a time in their usual viewer. Observe without directing them. Record viewer/version, minutes to first usable export, whether each task succeeded unaided, the first point of confusion and any editing or playback defect. Report per-pair results before aggregating them. No participant sessions have been run.
