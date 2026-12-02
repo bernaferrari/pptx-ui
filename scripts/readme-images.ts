@@ -26,16 +26,39 @@ async function slideImage(source: string, slideId: string | null, scale: number)
 
 await mkdir(out, { recursive: true });
 
-// Single slides shown next to their source.
+// Single slides, framed with rounded corners and a hairline so they read as slides on
+// GitHub's light and dark themes alike.
+async function framed(bytes: Uint8Array): Promise<Buffer> {
+  const image = await loadImage(Buffer.from(bytes));
+  const inset = 2;
+  const radius = 18;
+  const canvas = new Canvas(image.width + inset * 2, image.height + inset * 2);
+  const ctx = canvas.getContext("2d");
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(inset, inset, image.width, image.height, radius);
+  ctx.clip();
+  ctx.drawImage(image, inset, inset);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(inset - 0.5, inset - 0.5, image.width + 1, image.height + 1, radius);
+  ctx.strokeStyle = "rgba(113, 113, 122, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  return canvas.toBuffer("png");
+}
+
 const shots: readonly [string, string | null, string][] = [
   ["examples/readme.tsx", null, "example"],
-  ["examples/gallery/timeline-deck/deck.tsx", "timeline-deck--pipeline", "timeline-deck-pipeline"],
   ["examples/gallery/data-deck/deck.tsx", "data-deck--table", "data-deck-table"],
+  ["examples/gallery/timeline-deck/deck.tsx", "timeline-deck--pipeline", "timeline-deck-pipeline"],
   ["examples/gallery/data-deck/deck.tsx", "data-deck--charts", "data-deck-charts"],
+  ["examples/gallery/metrics-deck/deck.tsx", "metrics-deck--quarterly", "metrics-deck-quarterly"],
   ["examples/gallery/quote-deck/deck.tsx", "quote-deck--pull-two", "quote-deck-pull-two"],
+  ["examples/gallery/title-deck/deck.tsx", "title-deck--divider", "title-deck-divider"],
 ];
 for (const [source, slideId, name] of shots) {
-  const bytes = await slideImage(source, slideId, 1.5);
+  const bytes = await framed(await slideImage(source, slideId, 1.5));
   await writeFile(`${out}/${name}.png`, bytes);
   console.log(`${out}/${name}.png`, `${Math.round(bytes.length / 1024)} KB`);
 }
