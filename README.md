@@ -7,11 +7,6 @@
 <p align="center">Write slides in React. Get PowerPoint files people can edit.</p>
 
 <p align="center">
-  <a href="https://github.com/bernaferrari/pptx-ui/actions/workflows/verify.yml"><img alt="Verify" src="https://github.com/bernaferrari/pptx-ui/actions/workflows/verify.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-</p>
-
-<p align="center">
   <a href="docs/GETTING_STARTED.md">Get started</a> ·
   <a href="examples/gallery">Gallery</a> ·
   <a href="packages/components/README.md">Components</a> ·
@@ -19,6 +14,13 @@
 </p>
 
 <br>
+
+## Install
+
+```sh
+npm install @pptx-ui/node @pptx-ui/cli
+npx pptx-ui add zinc-theme
+```
 
 ## Example
 
@@ -45,7 +47,7 @@ export default (
 ```
 
 ```sh
-pptx-ui build deck.tsx --out dist
+npx pptx-ui build deck.tsx --out dist
 ```
 
 <p align="center">
@@ -61,7 +63,7 @@ pptx-ui build deck.tsx --out dist
 - **Checked before export.** Text that overflows, shapes that overlap, low contrast and text below its minimum size come back as diagnostics, not surprises in the meeting.
 - **Safe for agents.** `pptx-ui mcp` gives an agent typed edits with revision checks and undo, and renders each slide so it can see its own work.
 
-## Getting started
+## Run the examples
 
 You need Node 24.15 or later and pnpm 12.
 
