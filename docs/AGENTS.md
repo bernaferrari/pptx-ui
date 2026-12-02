@@ -145,23 +145,11 @@ approve, revise or apply inverse
 
 An agent should never stop at “the PPTX file was written.” Success requires diagnostics and a render check.
 
-## Planned MCP surface
+## MCP surface
 
-A future MCP server should expose narrow tools:
+`pptx-ui mcp` starts a stdio server with narrow tools: `read_guide`, `open_deck`, `inspect_deck`, `check_deck`, `edit_deck`, `undo_edit`, `render_slide`, `save_deck` and `export_deck`. See the [MCP package README](../packages/mcp/README.md) for what each does and a typical loop.
 
-- `inspect_deck`;
-- `inspect_slide`;
-- `list_components`;
-- `list_registry_items`;
-- `propose_patch`;
-- `apply_patch`;
-- `compile_deck`;
-- `lint_deck`;
-- `render_slide`;
-- `diff_decks`;
-- `export_deck`.
-
-Tool results should return semantic IDs, revisions and diagnostics. They should not expose arbitrary filesystem write primitives or raw PowerPoint XML.
+Tool results return semantic IDs, revisions and diagnostics. The server writes only inside its workspace, refuses to overwrite an export unless asked, and never exposes raw PowerPoint XML.
 
 ## Policy layer
 
