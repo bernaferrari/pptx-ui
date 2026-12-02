@@ -157,7 +157,7 @@ function GetStarted({ onCopy }: { onCopy: () => void }) {
     <div>
       <p className="eyebrow eyebrow-on-dark">Get started</p>
       <h2 id="closing-title">Run the slide above on your machine.</h2>
-      <p>Packages aren’t on npm yet. Clone the repository with Node.js 22.22.2+ and pnpm 10.33, copy the seed-trial deck and open the preview URL it prints. Edit the TSX and the preview updates.</p>
+      <p>Packages aren’t on npm yet. Clone the repository with Node.js 24.15+ and pnpm 12, copy the seed-trial deck and open the preview URL it prints. Edit the TSX and the preview updates.</p>
       <a className="button button-light" href="/docs/">Read the guide <ArrowRight aria-hidden="true" /></a>
     </div>
     <div className="closing-commands">

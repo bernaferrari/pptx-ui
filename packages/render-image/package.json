@@ -3,7 +3,7 @@
   "version": "0.0.0-alpha.3",
   "description": "PNG slide previews for compiled PPTX UI decks, painted from layout IR with Skia.",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=24.15" },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

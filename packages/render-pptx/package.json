@@ -4,7 +4,7 @@
   "description": "Native editable PowerPoint renderer for PPTX UI, powered by PptxGenJS with safe asset conversion.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",

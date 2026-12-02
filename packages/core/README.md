@@ -19,7 +19,7 @@ function resultsDeck(total) {
 const document = resultsDeck(240);
 ```
 
-In a Node.js 22+ script, pass the document to the exporter. The same function works with typed slide constructors.
+In a Node.js 24+ script, pass the document to the exporter. The same function works with typed slide constructors.
 
 ```js
 import { writeFile } from "node:fs/promises";

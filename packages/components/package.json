@@ -4,7 +4,7 @@
   "description": "Source-owned presentation primitives, semantic themes, and polished slide patterns for PPTX UI.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",

@@ -17,7 +17,10 @@ function success(sourceRevision: string): StudioCompileSuccess {
   };
 }
 
+// Depending on the Node version, the client's Blob is either Node's own (which
+// jsdom's FileReader rejects) or jsdom's (which has no text() method).
 function blobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === "function") return blob.text();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(String(reader.result)), { once: true });

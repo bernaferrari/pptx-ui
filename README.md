@@ -7,21 +7,20 @@
 <p align="center">
   <a href="https://github.com/bernaferrari/pptx-ui/actions/workflows/verify.yml"><img alt="Verify" src="https://github.com/bernaferrari/pptx-ui/actions/workflows/verify.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-orange.svg">
 </p>
 
-PPTX UI compiles JSX into native PowerPoint. Every title, table cell, chart and arrow in the exported `.pptx` is a real PowerPoint object, so whoever receives the file can change it in PowerPoint, Keynote or Google Slides. They aren't stuck with a screenshot.
+PPTX UI compiles JSX into native PowerPoint. Every title, table cell, chart and arrow in the exported `.pptx` is a real PowerPoint object, so whoever receives the file can click into it and change it. They aren't stuck with a screenshot.
 
 ```tsx
 import { Deck, Slide, Table, Text, zincTheme } from "@pptx-ui/node";
 
 export const deck = (
-  <Deck id="seed-trial" title="Spring seed trial" theme={zincTheme}>
-    <Slide id="results" style={{ padding: 64, gap: 10, justifyContent: "center" }}>
-      <Text id="eyebrow" role="label">SPRING SEED TRIAL</Text>
-      <Text id="finding" role="title" style={{ fontSize: 36 }}>Every mix grew better under cover.</Text>
-      <Text id="units" role="body" style={{ margin: [0, 0, 24, 0] }}>Seedlings per 100 seeds sown, April to May.</Text>
-      <Table id="counts" header fontSize={20}
+  <Deck title="Spring seed trial" theme={zincTheme}>
+    <Slide style={{ padding: 64, gap: 10, justifyContent: "center" }}>
+      <Text role="label">SPRING SEED TRIAL</Text>
+      <Text role="title" style={{ fontSize: 36 }}>Every mix grew better under cover.</Text>
+      <Text role="body" style={{ margin: [0, 0, 24, 0] }}>Seedlings per 100 seeds sown, April to May.</Text>
+      <Table header fontSize={20}
         columns={[{ header: "Seed mix", width: 360 }, { header: "Open bench", align: "right" }, { header: "Covered", align: "right" }]}
         rows={[["Meadow mix", "57", "74"], ["Upland mix", "52", "68"], ["Coastal mix", "41", "63"]]} />
     </Slide>
@@ -39,7 +38,7 @@ export const deck = (
 - **One layout engine.** Flexbox layout with measured text runs once in points. The HTML preview, the PNG renderer and the PowerPoint export all draw the same geometry.
 - **Text that fits, honestly.** Text shrinks to fit only down to the `minFontSize` you declare. If it still doesn't fit, the build reports which node and which slide. A strict build fails instead of shipping overflowing text.
 - **Components you own.** Cards, badges, flowcharts and slide patterns work like [shadcn/ui](https://ui.shadcn.com): small parts on semantic theme tokens that you can [copy into your project](packages/components/README.md#own-the-source) and change.
-- **Built for agents.** Stable IDs, typed revision-checked patches with undo, and an [MCP server](packages/mcp/README.md) let an agent edit one value without rewriting your deck.
+- **Built for agents.** Typed, revision-checked patches with undo and an [MCP server](packages/mcp/README.md) let an agent change one value without rewriting your deck.
 
 ## Gallery
 
@@ -66,9 +65,10 @@ Every image above is rendered from the linked source by [`scripts/readme-images.
 
 ## Quick start
 
-PPTX UI is in alpha and not yet on npm. Run it from a checkout with **Node.js 22.22.2+ or 24.15+** and **pnpm 10.33**:
+You need **Node.js 24.15+**. Corepack picks up the pinned pnpm version. Clone and build:
 
 ```sh
+corepack enable
 git clone https://github.com/bernaferrari/pptx-ui.git
 cd pptx-ui
 pnpm install --frozen-lockfile
@@ -94,16 +94,16 @@ To start your own deck with scripts and agent instructions, run `pnpm exec pptx-
 Compose slides from small parts, the way you would with shadcn/ui:
 
 ```tsx
-<Card id="sales">
-  <CardHeader id="sales--header">
-    <CardTitle id="sales--title">Weekly sales by channel</CardTitle>
-    <CardDescription id="sales--description">Thousands of dollars</CardDescription>
+<Card>
+  <CardHeader>
+    <CardTitle>Weekly sales by channel</CardTitle>
+    <CardDescription>Thousands of dollars</CardDescription>
   </CardHeader>
-  <CardContent id="sales--content">
-    <Chart id="sales--chart" kind="bar" stacked categories={weeks} series={channels} />
+  <CardContent>
+    <Chart kind="bar" stacked categories={weeks} series={channels} />
   </CardContent>
-  <CardFooter id="sales--footer">
-    <Badge id="sales--trend" variant="success">Online +37%</Badge>
+  <CardFooter>
+    <Badge variant="success">Online +37%</Badge>
   </CardFooter>
 </Card>
 ```
@@ -161,9 +161,11 @@ This uses the plain-JavaScript API, so no JSX build step is needed. [App integra
 
 The authoring guide ships with the package, so its examples match the installed version. Run `pnpm exec pptx-ui guide` to read it.
 
+IDs are optional. Without one, a node gets a generated ID such as `text-2`, which changes when the slide changes. Give an `id` to anything you or an agent will edit by name, and it keeps that name through layout and content changes.
+
 Ask an agent for a specific edit, such as "Change Meadow's covered count to 76". It can:
 
-1. look up the table's stable ID;
+1. look up the table's ID;
 2. patch that value against the current revision;
 3. render the slide to check the result;
 4. keep the inverse patch for undo.

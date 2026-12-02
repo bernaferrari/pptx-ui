@@ -4,7 +4,7 @@
   "description": "MCP server for PPTX UI: open, inspect, check, edit, render, save and export decks inside one workspace.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",

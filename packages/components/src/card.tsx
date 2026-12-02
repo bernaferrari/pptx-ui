@@ -5,7 +5,8 @@ import { Box, Column, Row, Shape, Text } from "@pptx-ui/jsx";
 /**
  * Composable slide parts modelled on shadcn/ui: small pieces that read
  * semantic theme tokens, take a `variant` instead of literal colors, and
- * compose freely. Every editable leaf takes its own explicit `id`.
+ * compose freely. Every part takes an optional `id`; give one to anything an
+ * edit or patch must find by name.
  *
  *   <Card id="revenue">
  *     <CardHeader id="revenue--header">
@@ -67,14 +68,14 @@ export function CardFooter({ id, children, style }: CardPartProps): RawElement {
 }
 
 export interface CardTextProps {
-  id: string;
+  id?: string;
   children?: Children;
   style?: TextStyle;
 }
 
 export function CardTitle({ id, children, style }: CardTextProps): RawElement {
   return (
-    <Text id={id} role="heading" style={{ color: token("colors.cardForeground"), fontSize: 18, minFontSize: 14, lineHeight: 1.2, maxLines: 2, overflow: "shrink", ...style }}>
+    <Text {...withId(id)} role="heading" style={{ color: token("colors.cardForeground"), fontSize: 18, minFontSize: 14, lineHeight: 1.2, maxLines: 2, overflow: "shrink", ...style }}>
       {children}
     </Text>
   ) as RawElement;
@@ -82,14 +83,14 @@ export function CardTitle({ id, children, style }: CardTextProps): RawElement {
 
 export function CardDescription({ id, children, style }: CardTextProps): RawElement {
   return (
-    <Text id={id} role="body" style={{ color: token("colors.mutedForeground"), fontSize: 13, minFontSize: 11, lineHeight: 1.4, maxLines: 3, overflow: "shrink", ...style }}>
+    <Text {...withId(id)} role="body" style={{ color: token("colors.mutedForeground"), fontSize: 13, minFontSize: 11, lineHeight: 1.4, maxLines: 3, overflow: "shrink", ...style }}>
       {children}
     </Text>
   ) as RawElement;
 }
 
 export interface BadgeProps {
-  id: string;
+  id?: string;
   children: string | readonly string[];
   /** `default` is solid primary; `secondary` is a quiet tint; `outline` is a hairline border; the rest carry status. */
   variant?: "default" | "secondary" | "outline" | "success" | "warning" | "destructive";
@@ -116,8 +117,8 @@ export function Badge({ id, children, variant = "secondary", style }: BadgeProps
   const text = typeof children === "string" ? children : children.join("");
   const width = Math.round(text.length * 6.2 + 22);
   return (
-    <Box id={id} style={{ width, height: 22, flexShrink: 0, backgroundColor: colors.fill, borderColor: colors.border, borderWidth: 1, borderRadius: token("radii.full"), ...style }}>
-      <Text id={`${id}--label`} role="label" style={{ width: "100%", height: "100%", color: colors.ink, fontSize: 10.5, minFontSize: 9, fontWeight: 600, letterSpacing: 0.1, textAlign: "center", verticalAlign: "middle", maxLines: 1, overflow: "shrink" }}>
+    <Box {...withId(id)} style={{ width, height: 22, flexShrink: 0, backgroundColor: colors.fill, borderColor: colors.border, borderWidth: 1, borderRadius: token("radii.full"), ...style }}>
+      <Text {...withId(id === undefined ? undefined : `${id}--label`)} role="label" style={{ width: "100%", height: "100%", color: colors.ink, fontSize: 10.5, minFontSize: 9, fontWeight: 600, letterSpacing: 0.1, textAlign: "center", verticalAlign: "middle", maxLines: 1, overflow: "shrink" }}>
         {text}
       </Text>
     </Box>

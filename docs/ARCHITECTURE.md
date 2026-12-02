@@ -350,8 +350,7 @@ template session. A part-hash preservation report lists changed, added, removed,
 and byte-identical parts; an unexplained change to an original part refuses the
 export.
 
-The exact-pinned adapter requires Node 22.18 while the repository supports Node
-22, so it is optional and runtime-gated. Node 22 users below 22.18 retain the
+The exact-pinned adapter is an optional dependency. Without it, users keep the
 compiler and owned round-trip APIs and receive `TEMPLATE_RUNTIME_UNAVAILABLE`
 for this feature.
 Unknown objects remain opaque package parts. They are never rendered as if they

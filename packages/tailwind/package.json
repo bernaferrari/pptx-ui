@@ -4,7 +4,7 @@
   "description": "Optional presentation-safe Tailwind utility adapter for PPTX UI.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",

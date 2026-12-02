@@ -3,7 +3,7 @@
   "version": "0.0.0-alpha.3",
   "description": "Scaffold ready-to-edit PPTX UI deck projects.",
   "license": "MIT",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=24.15" },
   "type": "module",
   "bin": {
     "create-pptx-ui": "./bin.mjs"

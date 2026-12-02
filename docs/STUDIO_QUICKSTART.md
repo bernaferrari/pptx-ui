@@ -6,7 +6,7 @@ filesystem output path.
 
 ## 1. Start Studio
 
-Use Node.js 20 or newer and pnpm 10:
+Use Node.js 24.15 or newer and pnpm 12:
 
 ```bash
 pnpm install
@@ -17,9 +17,8 @@ Open the local URL printed by Vite. The launcher starts Vite and an authenticate
 loopback compiler together, prints no bearer token, and removes its temporary
 compile session when stopped with `Ctrl+C`.
 
-Node.js 22.18 or newer is required only for the optional foreign-template bridge.
-React/DeckSpec authoring, native export, and PPTX UI-owned round trip remain on
-the repository's Node.js 20 baseline.
+The foreign-template bridge additionally needs its optional
+`@office-kit/pptx` dependency.
 
 ## 2. Make one semantic edit
 
@@ -82,7 +81,7 @@ reopened with **Import owned PPTX**. That promise is specific to unchanged PPTX
 UI-owned files; it is not a claim that arbitrary PowerPoint content becomes
 lossless React source.
 
-With Node 22.18 or newer and the optional bridge installed, **Use PowerPoint
+With the optional bridge installed, **Use PowerPoint
 template** opens the narrower foreign-template workflow. Review the three support
 tiers, choose a supported layout, map compatible DeckSpec text or embedded images
 to placeholders, verify the schematic and diagnostics, then export a preserved

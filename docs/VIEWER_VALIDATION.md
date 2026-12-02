@@ -40,7 +40,7 @@ to control Keynote"). Grant it; if a run times out while the prompt was on
 screen, re-run after approving under System Settings → Privacy & Security →
 Automation.
 
-Other platforms: the same command works anywhere Node 22+ runs. Targets not
+Other platforms: the same command works anywhere Node 24.15+ runs. Targets not
 present on the host are reported as `"unavailable"` with the reason; they
 are never silently omitted from `report.json`.
 

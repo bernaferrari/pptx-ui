@@ -4,7 +4,7 @@
   "description": "Semantic presentation IR, themes, diagnostics, and compiler contracts for PPTX UI.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",

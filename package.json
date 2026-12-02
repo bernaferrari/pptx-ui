@@ -11,7 +11,7 @@
     "website"
   ],
   "engines": {
-    "node": "^22.22.2 || ^24.15.0 || >=26"
+    "node": "^24.15.0 || >=26"
   },
   "scripts": {
     "bootstrap:local": "node scripts/link-local-deps.mjs",
@@ -64,5 +64,5 @@
     "typescript": "^7.0.2",
     "yoga-layout": "^3.2.1"
   },
-  "packageManager": "pnpm@10.33.0"
+  "packageManager": "pnpm@12.25.1"
 }

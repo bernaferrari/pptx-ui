@@ -3,6 +3,13 @@ packages:
   - "examples/*"
   - "website"
 
+minimumReleaseAgeExclude:
+  - "@playwright/test@1.65.2"
+  - playwright-core@1.65.2
+  - playwright@1.65.2
+  - tailwind-merge@3.7.3
+
 onlyBuiltDependencies:
+  - esbuild
   - sharp
   - skia-canvas

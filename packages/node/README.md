@@ -93,8 +93,7 @@ if (inspected.status === "ok") {
 }
 ```
 
-The adapter exact-pins `@office-kit/pptx` 0.30.0 and requires Node >=22.18.
-It is optional so Node 22.0–22.17 retain the compiler and renderer without the
-template bridge. Encrypted, macro-enabled, malformed, unsafe, oversized, stale, or
+The adapter exact-pins `@office-kit/pptx` 0.30.0. It is optional, so the
+compiler and renderer work without the template bridge. Encrypted, macro-enabled, malformed, unsafe, oversized, stale, or
 incompatible inputs return named refusals. The API never overwrites the source
 bytes and never exposes raw XML or adapter objects.

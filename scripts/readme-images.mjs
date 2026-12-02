@@ -11,7 +11,6 @@ const shots = [
   ["timeline-deck", "timeline-deck--pipeline"],
   ["quote-deck", "quote-deck--pull-two"],
   ["data-deck", "data-deck--charts"],
-  ["title-deck", null],
 ];
 
 await mkdir("docs/images/readme", { recursive: true });

@@ -53,7 +53,7 @@ export const deck = (
 | `Badge` | A word or two of status, sized to its text | `variant`: `default`, `secondary`, `outline`, `success`, `warning`, `destructive` |
 | `Separator` | A hairline rule | `orientation`, `color` (theme border by default), `thickness` (1 pt) |
 
-Each part takes an explicit `id`. A `Badge` named `trend` has its text at `trend--label`.
+Every part takes an optional `id`. Give one to anything an edit must find by name. A `Badge` named `trend` has its text at `trend--label`.
 
 ## Draw a process
 

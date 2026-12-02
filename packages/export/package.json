@@ -4,7 +4,7 @@
   "description": "Generate editable PowerPoint downloads from application data in Node.js.",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.15"
   },
   "type": "module",
   "main": "./dist/index.js",
