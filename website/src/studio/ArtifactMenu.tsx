@@ -1,4 +1,4 @@
-import type { StudioArtifactKind, StudioCompileSuccess } from "@pptx-ui/core";
+import type { StudioArtifactKind, StudioCompileSuccess } from "@pptx-ui/core/studio";
 import { Download, PackageOpen, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { artifactLabels, formatArtifactBytes } from "./artifacts";

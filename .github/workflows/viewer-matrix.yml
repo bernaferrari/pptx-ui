@@ -1,0 +1,84 @@
+name: Viewer evidence matrix
+
+# Proprietary viewers (Keynote, PowerPoint) exist only on self-hosted runners.
+# Dispatch-only so forks and PRs never break on missing software.
+on:
+  workflow_dispatch:
+
+jobs:
+  keynotemacos:
+    runs-on: [self-hosted, macos]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Collect viewer evidence
+        run: node scripts/viewer-matrix.mjs
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-evidence-keynotemacos
+          path: artifacts/viewers/**
+          if-no-files-found: warn
+
+  powerpoint-windows:
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Collect viewer evidence
+        run: node scripts/viewer-matrix.mjs
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-evidence-powerpoint-windows
+          path: artifacts/viewers/**
+          if-no-files-found: warn
+
+  evidence-summary:
+    needs: [keynotemacos, powerpoint-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download keynote evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-evidence-keynotemacos
+          path: evidence/keynotemacos
+
+      - name: Download windows evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-evidence-powerpoint-windows
+          path: evidence/powerpoint-windows

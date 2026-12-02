@@ -90,6 +90,7 @@ export function resolveTailwindConfig(config: TailwindConfig = {}): ResolvedTail
   if (config.utilities) Object.assign(state.utilities, config.utilities);
   return {
     resolved: true,
+    ...(config.deckTheme === undefined ? {} : { deckTheme: config.deckTheme }),
     theme: state.theme,
     aliases: state.aliases,
     utilities: state.utilities,
@@ -399,6 +400,8 @@ function applyUtility(
     "self-center": () => { style.alignSelf = "center"; },
     "self-end": () => { style.alignSelf = "end"; },
     "self-stretch": () => { style.alignSelf = "stretch"; },
+    "text-balance": () => { style.textWrap = "balance"; },
+    "text-wrap": () => { style.textWrap = "wrap"; },
     "text-left": () => { style.textAlign = "left"; },
     "text-center": () => { style.textAlign = "center"; },
     "text-right": () => { style.textAlign = "right"; },

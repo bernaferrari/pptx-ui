@@ -1,4 +1,4 @@
-import { PPTX_UI_ELEMENT, type PrimitiveType, type RawChild, type RawElement } from "./types.js";
+import { PPTX_UI_ELEMENT, isPrimitiveType, type PrimitiveType, type RawChild, type RawElement } from "./types.js";
 import { computeDeckRevision } from "./revision.js";
 import { AuthoringError, pascalType } from "./diagnostics.js";
 
@@ -43,20 +43,6 @@ export interface DeckSpec {
   readonly assets: Readonly<Record<string, DeckSpecAsset>>;
   readonly provenance: DeckSpecProvenance;
 }
-
-const primitiveTypes = new Set<PrimitiveType>([
-  "deck",
-  "slide",
-  "theme",
-  "box",
-  "text",
-  "shape",
-  "line",
-  "image",
-  "notes",
-  "table",
-  "chart",
-]);
 
 function isRawElement(value: unknown): value is RawElement {
   return typeof value === "object"
@@ -134,6 +120,59 @@ function stripAuthoringKeys(props: Readonly<Record<string, unknown>>): Record<st
 }
 
 /**
+ * Marker wrapping a semantic element serialized inside another node's props
+ * (`DeckProps.masters[].children`, `SlideProps.placeholderContent`). The live
+ * form carries the `PPTX_UI_ELEMENT` symbol, which is not JSON-safe; the stanza
+ * form is, so DeckSpec documents survive JSON transport losslessly.
+ */
+const ENCODED_ELEMENT_KEY = "$$pptx-ui-element";
+
+function isEncodedElement(value: unknown): value is { readonly type: PrimitiveType; readonly props: unknown; readonly children: unknown } {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    && (value as Record<string, unknown>)[ENCODED_ELEMENT_KEY] === true;
+}
+
+function encodePropValue(value: unknown): unknown {
+  if (isRawElement(value)) {
+    return Object.freeze({
+      [ENCODED_ELEMENT_KEY]: true,
+      type: value.type,
+      // Nested semantic elements (masters and placeholder content) are not
+      // visited as top-level graph nodes, so their image sources must remain
+      // embedded in the JSON-safe stanza. Top-level image sources are removed
+      // by the caller and stored in `assets` instead.
+      props: encodePropValue(value.props as Record<string, unknown>),
+      children: Object.freeze(flattenChildren(value.children).map(encodePropValue)),
+    });
+  }
+  if (Array.isArray(value)) return Object.freeze(value.map(encodePropValue));
+  if (typeof value === "object" && value !== null) {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) result[key] = encodePropValue(entry);
+    return Object.freeze(result);
+  }
+  return value;
+}
+
+function decodePropValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decodePropValue);
+  if (isEncodedElement(value)) {
+    return {
+      $$typeof: PPTX_UI_ELEMENT,
+      type: value.type as PrimitiveType,
+      props: decodePropValue(value.props) as Record<string, unknown>,
+      children: decodePropValue(value.children) as readonly RawChild[],
+    } as unknown as RawElement;
+  }
+  if (typeof value === "object" && value !== null) {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) result[key] = decodePropValue(entry);
+    return result;
+  }
+  return value;
+}
+
+/**
  * Flattens a semantic tree into a JSON-safe DeckSpec. Text is stored under
  * `data[id]`, images under `assets[id]`, and every node gets a stable id.
  */
@@ -186,7 +225,7 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
     nodes[id] = Object.freeze({
       id,
       type: identified.type,
-      props: Object.freeze(stripAuthoringKeys(identified.props as Record<string, unknown>)),
+      props: Object.freeze(encodePropValue(stripAuthoringKeys(identified.props as Record<string, unknown>)) as Record<string, unknown>),
       childIds: Object.freeze(childIds),
       ...(identified.key === undefined ? {} : { key: identified.key }),
     });
@@ -224,18 +263,18 @@ function materializeDeckSpec(spec: DeckSpec): RawElement {
   const visiting = new Set<string>();
 
   function materialize(id: string): RawElement {
-    if (visiting.has(id)) throw new Error(`DeckSpec contains a cycle at ${id}.`);
     const node = nodes[id];
     if (!node) throw new Error(`DeckSpec is missing node ${id}.`);
+    if (visiting.has(id)) throw new Error(`DeckSpec contains a cycle at node ${id}.`);
     visiting.add(id);
 
-    const props: Record<string, unknown> = { ...node.props, id: node.id };
+    const mutableProps = decodePropValue({ ...node.props, id: node.id }) as Record<string, unknown>;
     const asset = spec.assets[id];
     if (asset) {
-      props.src = asset.src;
-      if (asset.alt !== undefined) props.alt = asset.alt;
-      if (asset.fit !== undefined) props.fit = asset.fit;
-      if (asset.exportAs !== undefined) props.exportAs = asset.exportAs;
+      mutableProps.src = asset.src;
+      if (asset.alt !== undefined) mutableProps.alt = asset.alt;
+      if (asset.fit !== undefined) mutableProps.fit = asset.fit;
+      if (asset.exportAs !== undefined) mutableProps.exportAs = asset.exportAs;
     }
 
     const children: RawChild[] = [];
@@ -249,7 +288,7 @@ function materializeDeckSpec(spec: DeckSpec): RawElement {
     return Object.freeze({
       $$typeof: PPTX_UI_ELEMENT,
       type: node.type,
-      props: Object.freeze(props),
+      props: Object.freeze(mutableProps),
       children: Object.freeze(children),
       ...(node.key === undefined ? {} : { key: node.key }),
     });
@@ -279,13 +318,62 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
   if (candidate.format !== DECK_SPEC_FORMAT) return false;
   if (typeof candidate.structure !== "object" || candidate.structure === null) return false;
   if (typeof candidate.structure.rootId !== "string") return false;
-  if (typeof candidate.structure.nodes !== "object" || candidate.structure.nodes === null) return false;
-  if (typeof candidate.data !== "object" || candidate.data === null) return false;
-  if (typeof candidate.assets !== "object" || candidate.assets === null) return false;
+  if (typeof candidate.structure.nodes !== "object" || candidate.structure.nodes === null || Array.isArray(candidate.structure.nodes)) return false;
+  if (typeof candidate.data !== "object" || candidate.data === null || Array.isArray(candidate.data)) return false;
+  if (typeof candidate.assets !== "object" || candidate.assets === null || Array.isArray(candidate.assets)) return false;
   if (typeof candidate.provenance !== "object" || candidate.provenance === null) return false;
   if (typeof candidate.provenance.revision !== "string") return false;
-  const root = candidate.structure.nodes[candidate.structure.rootId];
-  return !!root && primitiveTypes.has(root.type) && root.type === "deck";
+  if (typeof candidate.provenance.source !== "undefined" && typeof candidate.provenance.source !== "string") return false;
+
+  const nodes = candidate.structure.nodes as Record<string, unknown>;
+  const nodeIds = new Set(Object.keys(nodes));
+  if (!nodeIds.has(candidate.structure.rootId)) return false;
+  for (const [id, value] of Object.entries(nodes)) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const node = value as Partial<DeckSpecNode>;
+    if (node.id !== id || typeof node.id !== "string" || node.id.length === 0) return false;
+    if (typeof node.type !== "string" || !isPrimitiveType(node.type)) return false;
+    if (typeof node.props !== "object" || node.props === null || Array.isArray(node.props)) return false;
+    if (!Array.isArray(node.childIds) || node.childIds.some((childId) => typeof childId !== "string" || childId.length === 0 || !nodeIds.has(childId))) return false;
+    if (new Set(node.childIds).size !== node.childIds.length) return false;
+    if (node.key !== undefined && typeof node.key !== "string") return false;
+  }
+  const root = nodes[candidate.structure.rootId] as DeckSpecNode;
+  if (root.type !== "deck") return false;
+
+  // Validate the graph as a strict rooted tree. A dangling, orphaned, or
+  // cyclic node would otherwise fail much later during layout/materialization.
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (visiting.has(id)) return false;
+    if (visited.has(id)) return true;
+    const node = nodes[id] as DeckSpecNode | undefined;
+    if (!node) return false;
+    visiting.add(id);
+    for (const childId of node.childIds) if (!visit(childId)) return false;
+    visiting.delete(id);
+    visited.add(id);
+    return true;
+  };
+  if (!visit(candidate.structure.rootId) || visited.size !== nodeIds.size) return false;
+
+  const data = candidate.data as Record<string, unknown>;
+  for (const id of Object.keys(data)) {
+    const node = nodes[id] as DeckSpecNode | undefined;
+    if (!node || (node.type !== "text" && node.type !== "notes") || typeof data[id] !== "string") return false;
+  }
+  const assets = candidate.assets as Record<string, unknown>;
+  for (const [id, value] of Object.entries(assets)) {
+    const node = nodes[id] as DeckSpecNode | undefined;
+    if (!node || node.type !== "image" || typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    const asset = value as Partial<DeckSpecAsset>;
+    if (typeof asset.src !== "string" || asset.src.length === 0) return false;
+    for (const key of ["alt", "fit", "exportAs"] as const) {
+      if (asset[key] !== undefined && typeof asset[key] !== "string") return false;
+    }
+  }
+  return true;
 }
 
 export type CompileInput = RawElement | DeckSpec;

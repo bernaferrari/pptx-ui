@@ -1,30 +1,11 @@
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
-import {
-  isTemplateBindingSpec,
-  isTemplateSpec,
-  validateTemplateBindings,
-  TEMPLATE_BINDING_FORMAT,
-  TEMPLATE_BINDING_SCHEMA_VERSION,
-  TEMPLATE_SPEC_FORMAT,
-  TEMPLATE_SPEC_SCHEMA_VERSION,
-  type DeckSpec,
-  type TemplateBindingSpec,
-  type TemplateBounds,
-  type TemplateDiagnostic,
-  type TemplateDiagnosticCode,
-  type TemplateFontSpec,
-  type TemplateLayoutSpec,
-  type TemplateMasterSpec,
-  type TemplatePartReportEntry,
-  type TemplatePlaceholderSpec,
-  type TemplatePreservationReport,
-  type TemplateSpec,
-} from "@pptx-ui/core";
+import { type DeckSpec } from "@pptx-ui/core";
+import { isTemplateBindingSpec, isTemplateSpec, validateTemplateBindings, TEMPLATE_BINDING_FORMAT, TEMPLATE_BINDING_SCHEMA_VERSION, TEMPLATE_SPEC_FORMAT, TEMPLATE_SPEC_SCHEMA_VERSION, type TemplateBindingSpec, type TemplateBounds, type TemplateDiagnostic, type TemplateDiagnosticCode, type TemplateFontSpec, type TemplateLayoutSpec, type TemplateMasterSpec, type TemplatePartReportEntry, type TemplatePlaceholderSpec, type TemplatePreservationReport, type TemplateSpec } from "@pptx-ui/core/studio";
 import { inspectPptxZip, type OwnedPptxSafetyLimits } from "@pptx-ui/render-pptx";
 
-const OFFICE_KIT_VERSION = "0.12.0" as const;
+const OFFICE_KIT_VERSION = "0.30.0" as const;
 const EMU_PER_POINT = 12_700;
 const CFB_MAGIC = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const xmlParser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: "@_" });
@@ -107,7 +88,7 @@ async function officeKit(): Promise<OfficeKit | TemplateBridgeFailure> {
   try {
     return await import("@office-kit/pptx");
   } catch {
-    return failure("TEMPLATE_RUNTIME_UNAVAILABLE", "The optional @office-kit/pptx 0.12.0 adapter is not installed.");
+    return failure("TEMPLATE_RUNTIME_UNAVAILABLE", "The optional @office-kit/pptx 0.30.0 adapter is not installed.");
   }
 }
 

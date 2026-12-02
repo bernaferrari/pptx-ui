@@ -2,8 +2,10 @@ import {
   AuthoringError,
   type BaseStyle,
   type BoxProps,
+  type ConnectorProps,
   type DeckProps,
   type ChartProps,
+  type GroupProps,
   type ImageProps,
   type LineProps,
   type NotesProps,
@@ -37,6 +39,8 @@ export const Image = primitive<ImageProps>("image");
 export const Notes = primitive<NotesProps>("notes");
 export const Table = primitive<TableProps>("table");
 export const Chart = primitive<ChartProps>("chart");
+export const Group = primitive<GroupProps>("group");
+export const Connector = primitive<ConnectorProps>("connector");
 
 export function Row(props: WithChildren<BoxProps>): RawElement {
   return Box({

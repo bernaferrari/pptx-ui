@@ -1,10 +1,20 @@
 # @pptx-ui/node
 
-One-call compile and render for Node.js.
+React-first authoring and one-call compilation for Node.js.
 
-```ts
-import { renderPresentation } from "@pptx-ui/node";
-import { deck } from "./deck.js";
+For deck authoring, target discovery and patch examples, read the [installed agent guide](docs/llms.txt) or run `pptx-ui guide`.
+
+```tsx
+import { Deck, MetricCard, Slide, Text, renderPresentation } from "@pptx-ui/node";
+
+const deck = (
+  <Deck id="review" layout="wide">
+    <Slide id="summary">
+      <Text id="title" role="title">Quarterly review</Text>
+      <MetricCard id="growth" value="42%" label="growth" />
+    </Slide>
+  </Deck>
+);
 
 const result = await renderPresentation(deck, {
   outputPath: "review.pptx",
@@ -14,6 +24,8 @@ const result = await renderPresentation(deck, {
 });
 ```
 
+For an HTTP response or an attachment, call `renderToPptx(deck)` from the same import. It returns `{ bytes, mediaType, diagnostics, convertedAssets }` and rejects on compilation errors by default. A plain JavaScript template can use the same function from `@pptx-ui/export` without installing React.
+
 Sidecars are written next to the PPTX unless you disable them:
 
 - `review.html` — designed preview (frames stay toggleable)
@@ -21,7 +33,9 @@ Sidecars are written next to the PPTX unless you disable them:
 - `review.diagnostics.json`
 - `review.layout.json`
 
-Also re-exports `Deck`, `Slide`, `Text`, `Table`, `Chart`, `compile`, `applyDeckPatch` and `toDeckSpec`.
+The main entry point re-exports the real React primitives, first-party component
+patterns, React evaluator, compiler and patch APIs. The zero-dependency semantic
+JSX primitives remain available from `@pptx-ui/node/jsx`.
 
 ## PPTX UI-owned source recovery
 
@@ -79,8 +93,8 @@ if (inspected.status === "ok") {
 }
 ```
 
-The adapter exact-pins `@office-kit/pptx` 0.12.0 and requires Node >=22.18.
-It is optional so the package's existing Node >=20 compiler/renderer contract is
-unchanged. Encrypted, macro-enabled, malformed, unsafe, oversized, stale, or
+The adapter exact-pins `@office-kit/pptx` 0.30.0 and requires Node >=22.18.
+It is optional so Node 22.0–22.17 retain the compiler and renderer without the
+template bridge. Encrypted, macro-enabled, malformed, unsafe, oversized, stale, or
 incompatible inputs return named refusals. The API never overwrites the source
 bytes and never exposes raw XML or adapter objects.

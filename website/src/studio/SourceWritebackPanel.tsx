@@ -22,6 +22,11 @@ type CapabilityState =
   | Readonly<{ kind: "supported"; analysis: Extract<SourceWritebackAnalysis, { supported: true }>; location: string; canPreview: boolean }>
   | Readonly<{ kind: "unsupported"; reason: string; explanation: string }>;
 
+interface PreparedPreview {
+  readonly data: Extract<SourceWritebackPreview, { supported: true }>;
+  readonly semanticRevision: string;
+}
+
 function targetIds(patch: DeckPatch): ReadonlySet<string> {
   return new Set(patch.operations.map((operation) => operation.type === "insert-child" ? operation.parentId : operation.targetId));
 }
@@ -91,10 +96,12 @@ export function SourceWritebackPanel({
   readonly sourceMap?: SourceMapSpec;
 }) {
   const [capability, setCapability] = useState<CapabilityState>({ kind: "none" });
-  const [preview, setPreview] = useState<Extract<SourceWritebackPreview, { supported: true }>>();
+  const [preview, setPreview] = useState<PreparedPreview>();
   const [previewing, setPreviewing] = useState(false);
   const [applying, setApplying] = useState(false);
   const previewTrigger = useRef<HTMLButtonElement>(null);
+  const documentRevision = useRef(document.provenance.revision);
+  documentRevision.current = document.provenance.revision;
   const location = useMemo(
     () => sourceMap && selectionNodeId ? mappedLocation(sourceMap, selectionNodeId) : undefined,
     [selectionNodeId, sourceMap],
@@ -142,8 +149,13 @@ export function SourceWritebackPanel({
     return () => controller.abort();
   }, [client, input, location, selectionNodeId, sourceMap]);
 
+  useEffect(() => {
+    if (preview && preview.semanticRevision !== document.provenance.revision) setPreview(undefined);
+  }, [document.provenance.revision, preview]);
+
   const openPreview = async () => {
     if (!client || !input?.request || !input.canPreview || previewing) return;
+    const semanticRevision = document.provenance.revision;
     setPreviewing(true);
     try {
       const result = await client.previewSourceWriteback(input.request);
@@ -151,7 +163,7 @@ export function SourceWritebackPanel({
         setCapability({ kind: "unsupported", reason: result.reason, explanation: result.explanation });
         return;
       }
-      setPreview(result);
+      if (documentRevision.current === semanticRevision) setPreview({ data: result, semanticRevision });
     } catch (error) {
       setCapability({ kind: "unsupported", reason: "SOURCE_SERVICE_ERROR", explanation: error instanceof Error ? error.message : "Source diff could not be prepared." });
     } finally {
@@ -161,9 +173,14 @@ export function SourceWritebackPanel({
 
   const finish = async (confirmed: boolean) => {
     if (!client || !preview || applying) return;
+    if (preview.semanticRevision !== documentRevision.current) {
+      setPreview(undefined);
+      onToast("Source diff expired because the semantic revision changed. Preview the current edit again.");
+      return;
+    }
     setApplying(true);
     try {
-      const result = await client.applySourceWriteback(preview.token, confirmed);
+      const result = await client.applySourceWriteback(preview.data.token, confirmed);
       setPreview(undefined);
       if (!confirmed) {
         onToast("Source write-back cancelled. Your presentation edit is unchanged.");
@@ -201,7 +218,7 @@ export function SourceWritebackPanel({
       {capability.kind === "unsupported" ? <div className="source-capability is-unsupported" role="status"><ShieldAlert aria-hidden="true" /><span><strong>Generated TSX only — <code>{capability.reason}</code></strong><small>{capability.explanation}</small></span></div> : null}
       <button ref={previewTrigger} className="compact-action source-preview-button" type="button" disabled={capability.kind !== "supported" || !capability.canPreview || previewing} onClick={() => void openPreview()}><FileDiff aria-hidden="true" /> {previewing ? "Preparing diff…" : "Preview source diff"}</button>
     </section>
-    {preview ? <SourceDiffDialog applying={applying} preview={preview} returnFocusRef={previewTrigger} onCancel={() => void finish(false)} onConfirm={() => void finish(true)} /> : null}
+    {preview ? <SourceDiffDialog applying={applying} preview={preview.data} returnFocusRef={previewTrigger} onCancel={() => void finish(false)} onConfirm={() => void finish(true)} /> : null}
   </>;
 }
 
@@ -210,7 +227,7 @@ function SourceDiffDialog({ applying, onCancel, onConfirm, preview, returnFocusR
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
   readonly preview: Extract<SourceWritebackPreview, { supported: true }>;
-  readonly returnFocusRef: RefObject<HTMLElement>;
+  readonly returnFocusRef: RefObject<HTMLElement | null>;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLElement>(null);

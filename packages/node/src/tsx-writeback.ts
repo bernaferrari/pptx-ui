@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { chmod, lstat, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-import ts from "typescript";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import type TypeScript from "@typescript/typescript6";
 import {
   validateSourceMapSpec,
   type DeckOperation,
@@ -14,6 +15,10 @@ import {
   type SourceMapEntry,
   type SourceMapSpec,
 } from "@pptx-ui/core";
+
+// Rendering workers also import the Node entry point. Load the compiler only on a source edit.
+const require = createRequire(import.meta.url);
+let ts: typeof TypeScript;
 
 export type WritebackUnsupportedReason =
   | "NO_SOURCE_MAPPING"
@@ -67,8 +72,8 @@ export interface AnalyzeTsxWritebackInput {
 }
 
 interface TargetElement {
-  readonly node: ts.JsxElement | ts.JsxSelfClosingElement;
-  readonly opening: ts.JsxOpeningLikeElement;
+  readonly node: TypeScript.JsxElement | TypeScript.JsxSelfClosingElement;
+  readonly opening: TypeScript.JsxOpeningLikeElement;
   readonly idKind: "static" | "dynamic" | "missing";
   readonly id?: string;
   readonly primitive?: PrimitiveType;
@@ -86,6 +91,8 @@ const primitiveByImport = Object.freeze({
   Notes: "notes",
   Table: "table",
   Chart: "chart",
+  Group: "group",
+  Connector: "connector",
 } satisfies Readonly<Record<string, PrimitiveType>>);
 
 function sha256(text: string): string {
@@ -104,7 +111,7 @@ function targetIdOf(operation: DeckOperation): string {
   return operation.type === "insert-child" ? operation.parentId : operation.targetId;
 }
 
-function importedPrimitives(sourceFile: ts.SourceFile): Map<string, PrimitiveType> {
+function importedPrimitives(sourceFile: TypeScript.SourceFile): Map<string, PrimitiveType> {
   const imports = new Map<string, PrimitiveType>();
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)
@@ -121,8 +128,8 @@ function importedPrimitives(sourceFile: ts.SourceFile): Map<string, PrimitiveTyp
   return imports;
 }
 
-function staticId(opening: ts.JsxOpeningLikeElement): { kind: TargetElement["idKind"]; value?: string } {
-  const id = opening.attributes.properties.find((property): property is ts.JsxAttribute =>
+function staticId(opening: TypeScript.JsxOpeningLikeElement): { kind: TargetElement["idKind"]; value?: string } {
+  const id = opening.attributes.properties.find((property): property is TypeScript.JsxAttribute =>
     ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === "id");
   if (!id) return { kind: "missing" };
   if (!id.initializer) return { kind: "dynamic" };
@@ -133,10 +140,10 @@ function staticId(opening: ts.JsxOpeningLikeElement): { kind: TargetElement["idK
   return { kind: "dynamic" };
 }
 
-function collectTargets(sourceFile: ts.SourceFile): TargetElement[] {
+function collectTargets(sourceFile: TypeScript.SourceFile): TargetElement[] {
   const primitives = importedPrimitives(sourceFile);
   const targets: TargetElement[] = [];
-  function visit(node: ts.Node): void {
+  function visit(node: TypeScript.Node): void {
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
       const opening = ts.isJsxElement(node) ? node.openingElement : node;
       const id = staticId(opening);
@@ -157,7 +164,7 @@ function collectTargets(sourceFile: ts.SourceFile): TargetElement[] {
   return targets;
 }
 
-function mappedPosition(sourceFile: ts.SourceFile, entry: SourceMapEntry): number | undefined {
+function mappedPosition(sourceFile: TypeScript.SourceFile, entry: SourceMapEntry): number | undefined {
   const location = entry.invocation ?? entry.authored;
   if (!location) return undefined;
   try {
@@ -169,7 +176,7 @@ function mappedPosition(sourceFile: ts.SourceFile, entry: SourceMapEntry): numbe
 
 function findTarget(
   targets: readonly TargetElement[],
-  sourceFile: ts.SourceFile,
+  sourceFile: TypeScript.SourceFile,
   id: string,
   entry: SourceMapEntry,
 ): TargetElement | UnsupportedWritebackAnalysis {
@@ -188,7 +195,7 @@ function findTarget(
 
 type Literal = { readonly value: string | number | boolean; readonly start: number; readonly end: number; readonly oldText: string };
 
-function literalInitializer(attribute: ts.JsxAttribute, sourceFile: ts.SourceFile): Literal | undefined {
+function literalInitializer(attribute: TypeScript.JsxAttribute, sourceFile: TypeScript.SourceFile): Literal | undefined {
   const initializer = attribute.initializer;
   if (!initializer) {
     return { value: true, start: attribute.getStart(sourceFile), end: attribute.getEnd(), oldText: attribute.getText(sourceFile) };
@@ -227,7 +234,7 @@ function encodedLiteral(value: string | number | boolean): string {
   return `{${typeof value === "string" ? JSON.stringify(value) : String(value)}}`;
 }
 
-function importedComponentNames(sourceFile: ts.SourceFile, component: string): Set<string> {
+function importedComponentNames(sourceFile: TypeScript.SourceFile, component: string): Set<string> {
   const names = new Set<string>();
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)
@@ -240,7 +247,7 @@ function importedComponentNames(sourceFile: ts.SourceFile, component: string): S
   return names;
 }
 
-function literalExpressionValue(value: ts.Expression): PatternLiteralValue | undefined {
+function literalExpressionValue(value: TypeScript.Expression): PatternLiteralValue | undefined {
   if (ts.isStringLiteral(value)) return value.text;
   if (ts.isNumericLiteral(value)) return Number(value.text);
   if (value.kind === ts.SyntaxKind.TrueKeyword) return true;
@@ -248,7 +255,7 @@ function literalExpressionValue(value: ts.Expression): PatternLiteralValue | und
   return undefined;
 }
 
-function literalObject(value: ts.Expression): Record<string, PatternLiteralValue> | undefined {
+function literalObject(value: TypeScript.Expression): Record<string, PatternLiteralValue> | undefined {
   if (!ts.isObjectLiteralExpression(value)) return undefined;
   const output: Record<string, PatternLiteralValue> = {};
   for (const property of value.properties) {
@@ -264,8 +271,8 @@ function literalObject(value: ts.Expression): Record<string, PatternLiteralValue
 function literalArrayAttribute(
   target: TargetElement,
   prop: string,
-): { readonly attribute: ts.JsxAttribute; readonly array: ts.ArrayLiteralExpression; readonly items: Record<string, PatternLiteralValue>[] } | undefined {
-  const attributes = target.opening.attributes.properties.filter((property): property is ts.JsxAttribute =>
+): { readonly attribute: TypeScript.JsxAttribute; readonly array: TypeScript.ArrayLiteralExpression; readonly items: Record<string, PatternLiteralValue>[] } | undefined {
+  const attributes = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
     ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === prop);
   if (attributes.length !== 1) return undefined;
   const initializer = attributes[0]!.initializer;
@@ -290,7 +297,7 @@ function encodePatternObject(item: Readonly<Record<string, PatternLiteralValue>>
 
 function analyzePatternWriteback(
   input: AnalyzeTsxWritebackInput,
-  sourceFile: ts.SourceFile,
+  sourceFile: TypeScript.SourceFile,
   targets: readonly TargetElement[],
   currentHash: string,
   adapter: PatternSourceEditAdapter,
@@ -315,7 +322,7 @@ function analyzePatternWriteback(
       arrayEdits.set(edit.prop, list);
       continue;
     }
-    const attributes = target.opening.attributes.properties.filter((property): property is ts.JsxAttribute =>
+    const attributes = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
       ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === edit.prop);
     if (attributes.length !== 1) return unsupported("AMBIGUOUS_TARGET", `Invocation prop ${edit.prop} must exist exactly once.`, { operationIndex });
     const literal = literalInitializer(attributes[0]!, sourceFile);
@@ -383,7 +390,7 @@ function analyzePatternWriteback(
 
 function textLiteral(
   target: TargetElement,
-  sourceFile: ts.SourceFile,
+  sourceFile: TypeScript.SourceFile,
 ): Literal | UnsupportedWritebackAnalysis {
   if (!ts.isJsxElement(target.node)) return unsupported("NON_LITERAL", "A self-closing <Text> has no literal child.");
   const meaningful = target.node.children.filter((child) => !(ts.isJsxText(child) && child.getText(sourceFile).trim().length === 0));
@@ -420,8 +427,9 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
     return unsupported("REVISION_MISMATCH", "DeckPatch baseRevision does not match the analyzed DeckSpec revision.");
   }
   const currentHash = sha256(input.sourceText);
+  ts ??= require("@typescript/typescript6") as typeof TypeScript;
   const sourceFile = ts.createSourceFile(input.relativeFile, input.sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const parseDiagnostics = (sourceFile as ts.SourceFile & { readonly parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics ?? [];
+  const parseDiagnostics = (sourceFile as TypeScript.SourceFile & { readonly parseDiagnostics?: readonly TypeScript.Diagnostic[] }).parseDiagnostics ?? [];
   if (parseDiagnostics.length > 0) {
     return unsupported("PARSE_ERROR", ts.flattenDiagnosticMessageText(parseDiagnostics[0]!.messageText, "\n"));
   }
@@ -498,7 +506,7 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
         if (key === "id" || (typeof nextValue !== "string" && typeof nextValue !== "number" && typeof nextValue !== "boolean") || !Number.isFinite(typeof nextValue === "number" ? nextValue : 0)) {
           return unsupported("UNSUPPORTED_PROP", `Prop ${key} is not an editable string, finite number, or boolean literal.`, { nodeId, operationIndex });
         }
-        const matching = target.opening.attributes.properties.filter((property): property is ts.JsxAttribute =>
+        const matching = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
           ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === key);
         if (matching.length !== 1) return unsupported("AMBIGUOUS_TARGET", `Prop ${key} must exist exactly once on ${nodeId}.`, { nodeId, operationIndex });
         const literal = literalInitializer(matching[0]!, sourceFile);
@@ -554,7 +562,8 @@ export interface TsxWritebackPreview extends SupportedWritebackAnalysis {
 
 export interface TsxWritebackServiceOptions {
   readonly projectRoot: string;
-  readonly validate?: (context: { readonly file: string; readonly sourceText: string }) => void | Promise<void>;
+  /** Validate the staged sibling file before replacement. sourceFile is the authored path. */
+  readonly validate?: (context: { readonly file: string; readonly sourceFile: string; readonly sourceText: string }) => void | Promise<void>;
 }
 
 interface PendingAnalysis {
@@ -585,6 +594,9 @@ function unifiedDiff(file: string, before: string, after: string): string {
   for (let index = Math.max(prefix, newLines.length - suffix); index < newEnd; index += 1) lines.push(` ${newLines[index]!.replace(/\n$/u, "")}`);
   return `${lines.join("\n")}\n`;
 }
+
+// Services sharing a process must serialize the final revision check and rename.
+const committingFiles = new Set<string>();
 
 /** In-memory, hash-bound, project-root-confined preview/confirm/apply transaction. */
 export class TsxWritebackService {
@@ -646,31 +658,26 @@ export class TsxWritebackService {
     if (sha256(current) !== pending.analysis.fileHash || current !== pending.sourceText) {
       throw new Error("STALE_SOURCE: source changed after diff analysis.");
     }
-    const suffix = randomBytes(8).toString("hex");
-    const temporary = resolve(dirname(file), `.${suffix}.pptx-ui-writeback.tmp`);
-    const backup = resolve(dirname(file), `.${suffix}.pptx-ui-writeback.bak`);
+    const temporary = resolve(dirname(file), `.pptx-ui-writeback-${randomBytes(8).toString("hex")}-${basename(file)}`);
     const originalMode = (await stat(file)).mode;
-    await writeFile(temporary, pending.nextText, "utf8");
-    await chmod(temporary, originalMode);
-    let originalMoved = false;
+    await writeFile(temporary, pending.nextText, { encoding: "utf8", flag: "wx", mode: 0o600 });
     try {
-      await rename(file, backup);
-      originalMoved = true;
-      await rename(temporary, file);
-      await this.#validate?.({ file, sourceText: pending.nextText });
-      await rm(backup, { force: true });
-      return { applied: true, fileHash: sha256(pending.nextText) };
-    } catch (error) {
-      await rm(temporary, { force: true }).catch(() => undefined);
-      if (originalMoved) {
-        try {
-          await rm(file, { force: true });
-          await rename(backup, file);
-        } catch (rollbackError) {
-          throw new AggregateError([error, rollbackError], "TSX write-back validation failed and atomic rollback could not be guaranteed.");
+      await this.#validate?.({ file: temporary, sourceFile: file, sourceText: pending.nextText });
+      await chmod(temporary, originalMode);
+      if (committingFiles.has(file)) throw new Error("STALE_SOURCE: another write-back is committing this file.");
+      committingFiles.add(file);
+      try {
+        const confirmedFile = await this.#resolveFile(pending.analysis.file);
+        if (await readFile(confirmedFile, "utf8") !== pending.sourceText) {
+          throw new Error("STALE_SOURCE: source changed after diff analysis.");
         }
+        await rename(temporary, confirmedFile);
+        return { applied: true, fileHash: sha256(pending.nextText) };
+      } finally {
+        committingFiles.delete(file);
       }
-      throw error;
+    } finally {
+      await rm(temporary, { force: true });
     }
   }
 }

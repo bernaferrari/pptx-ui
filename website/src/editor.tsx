@@ -1,20 +1,8 @@
 import { composeDocumentForTarget, presentationTargets } from "@pptx-ui/components";
 import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
 import { createBrandTheme, midnightTheme, researchTheme } from "@pptx-ui/components/themes";
-import {
-  applyDeckPatch,
-  createStudioMetricsRecorder,
-  type DeckPatch,
-  type DeckOperation,
-  type DeckSpec,
-  type DeckSpecNode,
-  type SourceMapSpec,
-  type StudioArtifactDescriptor,
-  type StudioArtifactKind,
-  type StudioTemplateInspectSuccess,
-  type StudioMetricsSink,
-  type StudioTarget,
-} from "@pptx-ui/core";
+import { applyDeckPatch, type DeckPatch, type DeckOperation, type DeckSpec, type DeckSpecNode, type SourceMapSpec } from "@pptx-ui/core";
+import { createStudioMetricsRecorder, type StudioArtifactDescriptor, type StudioArtifactKind, type StudioTemplateInspectSuccess, type StudioMetricsSink, type StudioTarget } from "@pptx-ui/core/studio";
 import { ArrowDown, ArrowUp, ChevronDown, Copy, FileJson2, FileStack, FileUp, MoreHorizontal, Plus, Redo2, ShieldCheck, Trash2, Undo2 } from "lucide-react";
 import {
   lazy,
@@ -157,10 +145,6 @@ const themePresets = Object.freeze([
   { id: "midnight", label: "Midnight", theme: midnightTheme },
   { id: "violet", label: "Violet", theme: violetTheme },
 ] as const);
-
-function shorten(value: string, limit: number): string {
-  return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
-}
 
 function compileLabel(compile: StudioCompileState): string {
   switch (compile.status) {
@@ -324,13 +308,13 @@ export function EditorStudio({ autosaveDelayMs, onToast, initialDocument = studi
   const openMenu = useRef<HTMLDivElement>(null);
   const slideActionsButton = useRef<HTMLButtonElement>(null);
   const slideActionsMenu = useRef<HTMLDivElement>(null);
-  const targetTransitionFrame = useRef<number>();
+  const targetTransitionFrame = useRef<number | undefined>(undefined);
   const firstPatchRecorded = useRef(false);
-  const lastCompileMetric = useRef<string>();
+  const lastCompileMetric = useRef<string | undefined>(undefined);
   const draftController = useStudioDraftController({
     document: state.document,
     target: state.target,
-    hasLocalHistory: state.undo.length > 0,
+    hasLocalHistory: state.undo.length > 0 || state.redo.length > 0,
     openDocument,
     ...(draftRepository === undefined ? {} : { repository: draftRepository }),
     ...(autosaveDelayMs === undefined ? {} : { autosaveDelayMs }),
@@ -649,7 +633,10 @@ export function EditorStudio({ autosaveDelayMs, onToast, initialDocument = studi
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return;
+      if (target instanceof Element && (target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox']")
+        || (target instanceof HTMLElement && (target.isContentEditable || target.contentEditable === "true" || target.contentEditable === "plaintext-only"))
+        || target.closest("dialog[open], [role='dialog'][aria-modal='true']"))) return;
+      if (document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault();
       if (event.shiftKey) performRedo();
@@ -817,7 +804,7 @@ export function EditorStudio({ autosaveDelayMs, onToast, initialDocument = studi
     setPlacedOverflow(overflowing.filter((id) => !overflowSession.current.dismissed.has(id)));
   }, [layoutSnapshot, overlayScan, state.compile, state.document, state.target, targetPreviewReady]);
 
-  const remappedTarget = useRef<string>();
+  const remappedTarget = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!targetPreviewReady || !preview.html) return;
     const key = `${state.target}:${preview.loadedDescriptor?.url ?? preview.html.length}`;
@@ -926,7 +913,18 @@ export function EditorStudio({ autosaveDelayMs, onToast, initialDocument = studi
             </div> : null}
           </div>
         </div>
-        <div className="slide-list" role="group" aria-label="Choose a slide">{deckSlides.map((item) => <button key={item.node.id} className={`slide-thumb ${item.node.id === selectedSlide.id ? "is-current" : ""}`} type="button" onClick={() => chooseSlide(item.node.id)} aria-pressed={item.node.id === selectedSlide.id} aria-label={`Slide ${item.index + 1}: ${item.title}`}><span className="slide-thumb-inner"><span className="slide-thumb-index">{item.index + 1}</span><span className="slide-thumb-type">Semantic slide</span><span className="slide-thumb-title">{shorten(item.title, 42)}</span><span className="slide-thumb-lines"><i /><i /><i /></span><span className="slide-thumb-metrics">{metricCards(state.document, item.node.id).slice(0, 4).map((metric) => <b key={metric.id} />)}</span></span></button>)}</div>
+        <div className="slide-list" role="group" aria-label="Choose a slide">
+          {deckSlides.map((item) => <button key={item.node.id} type="button"
+            className={`slide-thumb ${item.node.id === selectedSlide.id ? "is-current" : ""}`}
+            onClick={() => chooseSlide(item.node.id)} aria-pressed={item.node.id === selectedSlide.id}>
+            <span className="slide-thumb-inner">
+              <span className="slide-thumb-index">Slide {item.index + 1}</span>{" "}
+              <span className="slide-thumb-title">{item.title}</span>
+              <span className="slide-thumb-lines" aria-hidden="true"><i /><i /><i /></span>
+              <span className="slide-thumb-metrics" aria-hidden="true">{metricCards(state.document, item.node.id).slice(0, 4).map((metric) => <b key={metric.id} />)}</span>
+            </span>
+          </button>)}
+        </div>
         <button className="add-slide" type="button" onClick={() => addSlide(false)}><Plus aria-hidden="true" /> Add slide</button>
       </aside>
       <section className="canvas-column" aria-label="Presentation editor">
@@ -988,7 +986,7 @@ function PreviewFrame({ compile, error, onOverlayRects, onReorderNode, onSection
   readonly title: string;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const overlayRef = useRef<ReturnType<typeof installStudioPreviewOverlay>>();
+  const overlayRef = useRef<ReturnType<typeof installStudioPreviewOverlay> | undefined>(undefined);
   const [committedSrcDoc, setCommittedSrcDoc] = useState(previewHtml);
   const pendingSrcDoc = useRef(previewHtml);
   const selectedNodeIdRef = useRef(selectedNodeId);

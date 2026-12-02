@@ -3,6 +3,9 @@
   "version": "0.0.0-alpha.3",
   "description": "Pluggable, overflow-aware text measurement for PPTX UI.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,7 +21,7 @@
   ],
   "dependencies": {
     "@pptx-ui/core": "workspace:*",
-    "skia-canvas": "^3.0.8"
+    "skia-canvas": "^4.0.1"
   },
   "scripts": {
     "build": "tsc -b",

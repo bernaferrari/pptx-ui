@@ -1,14 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  isStudioArtifactDescriptor,
-  isStudioArtifactUrl,
-  isStudioCompileRequest,
-  isStudioCompileResponse,
-  parseStudioCompileRequest,
-  StudioProtocolValidationError,
-  toDeckSpec,
-} from "@pptx-ui/core";
+import { toDeckSpec } from "@pptx-ui/core";
+import { isStudioArtifactDescriptor, isStudioArtifactUrl, isStudioCompileRequest, isStudioCompileResponse, parseStudioCompileRequest, StudioProtocolValidationError } from "@pptx-ui/core/studio";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 
 function document() {

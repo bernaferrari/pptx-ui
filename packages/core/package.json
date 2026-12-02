@@ -3,6 +3,9 @@
   "version": "0.0.0-alpha.3",
   "description": "Semantic presentation IR, themes, diagnostics, and compiler contracts for PPTX UI.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -10,6 +13,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio.d.ts",
+      "import": "./dist/studio.js"
     }
   },
   "files": [

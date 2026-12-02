@@ -3,7 +3,7 @@ import type {
   TextMeasureResult,
   TextMeasurer,
 } from "@pptx-ui/core";
-import { resolveFontFamily } from "./fonts.js";
+import { DEFAULT_FONT_ALIASES, resolveFontFamily } from "./fonts.js";
 import { ellipsize, wrapText, type FontMeasureStyle, type WidthMeasure } from "./wrap.js";
 
 const GEOMETRY_EPSILON = 0.5;
@@ -11,13 +11,22 @@ const GEOMETRY_EPSILON = 0.5;
 export abstract class BaseTextMeasurer implements TextMeasurer {
   abstract readonly name: string;
   protected abstract readonly measureWidth: WidthMeasure;
+  protected readonly fontAliases: Readonly<Record<string, string>>;
+
+  protected constructor(fontAliases: Readonly<Record<string, string>> = {}) {
+    this.fontAliases = fontAliases;
+  }
+
+  protected resolveFont(family: string) {
+    return resolveFontFamily(family, { ...DEFAULT_FONT_ALIASES, ...this.fontAliases });
+  }
 
   measure(request: TextMeasureRequest): TextMeasureResult {
     const startingSize = Math.max(request.style.fontSize, request.style.minFontSize);
     const minimumSize = Math.min(startingSize, request.style.minFontSize);
     const width = request.width ?? Number.POSITIVE_INFINITY;
 
-    const resolvedFont = resolveFontFamily(request.style.fontFamily);
+    const resolvedFont = this.resolveFont(request.style.fontFamily);
     const atSize = (fontSize: number) => {
       const style: FontMeasureStyle = {
         fontFamily: resolvedFont.used,
@@ -27,7 +36,7 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
         letterSpacing: request.style.letterSpacing,
         horizontalSafety: request.style.horizontalSafety,
       };
-      const lines = wrapText(request.text, width, style, this.measureWidth);
+      const lines = wrapText(request.text, width, style, this.measureWidth, request.textWrap);
       const lineHeight = fontSize * request.style.lineHeight;
       const naturalHeight = lines.length * lineHeight * request.style.verticalSafety;
       const naturalWidth = lines.reduce(

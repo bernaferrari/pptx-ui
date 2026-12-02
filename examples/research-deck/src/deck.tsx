@@ -3,15 +3,13 @@ import type { RawElement } from "@pptx-ui/core";
 import { Box, Deck, Row, Slide, Text } from "@pptx-ui/jsx";
 import { Tailwind } from "@pptx-ui/tailwind";
 import {
-  CompatibilitySlide,
   EvidenceGapContributionSlide,
   HeroSlide,
   MetricGridSlide,
-  NativeDataSlide,
   PipelineSlide,
-  ThemeSystemSlide,
   researchTheme,
 } from "@pptx-ui/components";
+import { CompatibilitySlide, NativeDataSlide, ThemeSystemSlide } from "./showcase.js";
 
 export const deck = (
   <Tailwind
@@ -43,6 +41,10 @@ export const deck = (
       title="Build beautiful, editable decks from a semantic React component system."
       description="Write slides the way you write email: typed components, honest errors, and native output you can still edit."
       footer="Semantic React · native PowerPoint"
+      brand="PPTX UI"
+      badge="NATIVE · EDITABLE PPTX"
+      tags={["Native objects", "Semantic layout", "Agent-ready"]}
+      code={`<Deck theme={brand} layout="wide">\n  <Slide id="growth">\n    <Text id="title" role="title">\n      One semantic source\n    </Text>\n    <Row>\n      <MetricCard id="growth--conversion" value="42%" label="growth" />\n      <Table rows={metrics} />\n    </Row>\n  </Slide>\n</Deck>`}
     />
 
     <MetricGridSlide

@@ -2,6 +2,8 @@
 
 These rules apply to coding agents and presentation agents working in this repository.
 
+For deck authoring, target discovery and patch examples, read the [installed agent guide](packages/node/docs/llms.txt) or run `pptx-ui guide`.
+
 ## Non-negotiable invariants
 
 1. The semantic deck tree is the source of truth. HTML and PPTX are render targets.

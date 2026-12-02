@@ -1,0 +1,30 @@
+{
+  "name": "@pptx-ui/create",
+  "version": "0.0.0-alpha.3",
+  "description": "Scaffold ready-to-edit PPTX UI deck projects.",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "type": "module",
+  "bin": {
+    "create-pptx-ui": "./bin.mjs"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin.mjs",
+    "dist",
+    "templates/AGENTS.md",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {},
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  }
+}

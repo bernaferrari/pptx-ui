@@ -246,3 +246,12 @@ test("agents can inspect capabilities and invalid class lists without throwing",
   assert.equal(result.diagnostics.length, 2);
   assert.deepEqual(result.diagnostics.map((item) => item.code), ["unsupported-variant", "unknown-utility"]);
 });
+
+test("text wrapping utilities select the same semantic policy as Text.style", () => {
+  const text = { nodeType: "text", path: "headline" };
+  for (const [classes, expected] of [["text-balance", "balance"], ["text-balance text-wrap", "wrap"]]) {
+    const result = compileClassName(classes, {}, text);
+    assert.deepEqual(result.diagnostics, []);
+    assert.equal(result.style.textWrap, expected);
+  }
+});

@@ -1,14 +1,13 @@
 # Contributing
 
-PPTX UI is currently an architecture alpha. Contributions should strengthen the compiler and compatibility contract rather than expand scope toward a visual editor.
+PPTX UI is in alpha. Changes to the compiler, slide components and experimental Studio share the semantic deck and export contracts in [AGENTS.md](AGENTS.md).
 
 ## Setup
 
 Preferred:
 
 ```bash
-corepack enable
-pnpm install
+pnpm install --frozen-lockfile
 pnpm verify
 ```
 

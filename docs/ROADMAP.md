@@ -2,11 +2,13 @@
 
 The roadmap protects the compiler-first product boundary. A WYSIWYG editor is intentionally late.
 
+For the competitive baseline and proposed release benchmarks, see [Where PPTX UI can compete with Figma Slides](research/009-figma-slides-and-portable-authoring.md).
+
 ## `0.0.x` — architecture alpha
 
 Delivered:
 
-- semantic JSX plus a React 18.3 synchronous evaluator for supported hooks and context;
+- semantic JSX plus a React 19.3 synchronous evaluator for supported hooks and context;
 - global themes and source-owned patterns;
 - optional presentation-safe Tailwind wrapper, point-based preset and strict utility diagnostics;
 - accessible semantic surface pairs and presentation-specific ink tokens;
@@ -18,16 +20,25 @@ Delivered:
 - paint-aware contrast linting and deterministic layout snapshots/diffs;
 - immutable agent patches;
 - local source registry and CLI;
-- local MCP compile, lint, inspect, render, and diff tools;
+- local MCP guide, creation, inspection, compile, lint, patch, preview and export tools;
 - live inspection server with automatic reload and artifact endpoints;
 - project-relative source locations for direct single-file TSX authoring, including Tailwind and diagnostic propagation;
 - bounded Studio scheduling with queue expiry, supersession, terminating render workers, and partial-output cleanup;
 - revision-bound source-map sidecars, diff-first literal TSX write-back, and a registered Metric Grid adapter;
 - hashed DeckSpec recovery from unchanged PPTX UI-owned files and a bounded foreign-template placeholder bridge;
-- eight-slide showcase and local render QA;
+- five-deck, ten-slide showcase and local render QA;
 - focused Tailwind coverage for JSX, React expansion, units, precedence and native primitive props.
 
 ## `0.1` — trusted compiler beta
+
+Delivered since the audit (verified 2026-08-25):
+
+- incremental TypeScript transpilation and emitted-module caching for the CLI preview server;
+- multi-file TSX loading with relative-import bundling, cycle detection and importer-relative ESM resolution for bare specifiers — full bundler graphs and `node_modules` resolution edge cases remain open;
+- semantic groups whose children export as editable native objects, plus reusable master and placeholder composition;
+- native tables with pagination (`rowsPerPage`, split policy) and continued headers;
+- richer native charts — area, doughnut and scatter kinds plus stacked series and extra-small sizing;
+- connector routing with straight and elbow variants and labels.
 
 Required:
 
@@ -39,12 +50,6 @@ Required:
 - font registry and missing-font diagnostics;
 - target-aware text margin policies;
 - separate fill/stroke/text transparency from whole-node opacity so color alpha modifiers can remain native;
-- incremental subtree compilation and text/layout caches keyed by semantic revision;
-- multi-file TSX bundler integration and source ranges beyond direct single-file authoring;
-- native groups and reusable slide masters/layouts;
-- native tables with pagination and row-splitting policy;
-- native charts with deterministic labels and data-source metadata;
-- connector routing and diagram primitives;
 - visual regression snapshots;
 - official source registry hosting;
 - accessibility metadata and reading order;

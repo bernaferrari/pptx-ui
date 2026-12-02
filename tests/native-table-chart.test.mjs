@@ -95,7 +95,8 @@ test("native table and chart are written as editable OOXML objects with semantic
   assert.doesNotMatch(slideXml, /q2-metrics-table\.png/u);
 });
 
-test("structural PPTX golden: content types, relationships, series and cell text", async () => {
+test("structural PPTX golden: content types, relationships, series and cell text", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-golden-"));
   const firstPath = join(dir, "golden.pptx");
   const secondPath = join(dir, "golden-2.pptx");
@@ -105,6 +106,7 @@ test("structural PPTX golden: content types, relationships, series and cell text
     text: "heuristic",
     lint: false,
   });
+  t.mock.timers.setTime(Date.UTC(2026, 0, 2));
   await renderPresentation(dataDeck(), {
     outputPath: secondPath,
     layout: "static",
@@ -114,6 +116,7 @@ test("structural PPTX golden: content types, relationships, series and cell text
 
   const firstDir = join(dir, "first");
   const secondDir = join(dir, "second");
+  assert.ok((await readFile(firstPath)).equals(await readFile(secondPath)), "PPTX and embedded workbooks must reproduce byte for byte");
   extractPptx(firstPath, firstDir);
   extractPptx(secondPath, secondDir);
 
@@ -168,4 +171,38 @@ test("structural PPTX golden: content types, relationships, series and cell text
   assert.match(html, /data-native="chart"/u);
   assert.match(html, /data-chart-series="Revenue,Reliability"/u);
   assert.match(html, /data-font-size="12"/u);
+});
+
+test("strict builds catch table columns wider than their resolved frame", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "table-column-fit-"));
+  const source = (widths) => Deck({ id: "museum", children: Slide({
+    id: "waits", style: { padding: 52 }, children: Table({
+      id: "wait-table", columns: widths.map((width) => ({ header: "Wait", width })),
+      rows: [["28", "14", "18", "16"]], style: { height: 160 },
+    }),
+  }) });
+  const options = { outputPath: join(dir, "waits.pptx"), strict: true, text: "heuristic" };
+  await assert.rejects(renderPresentation(source([270, 220, 270, 200]), options), /Table columns total 960pt.*856/u);
+  for (const widths of [[220, 210, 220, 206], Array(4).fill(undefined)]) {
+    const result = await renderPresentation(source(widths), options);
+    assert.deepEqual(result.compile.diagnostics, []);
+  }
+});
+
+test("declared column widths that total less than the frame stretch to fill it in PPTX", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "table-column-stretch-"));
+  const outputPath = join(dir, "stretch.pptx");
+  await renderPresentation(Deck({ id: "stretch", children: Slide({
+    id: "s", style: { padding: 52 }, children: Table({
+      id: "t", columns: [{ header: "Store", width: 300 }, { header: "Sales", width: 100 }],
+      rows: [["Mill Street", "964"]], style: { height: 120 },
+    }),
+  }) }), { outputPath, text: "heuristic" });
+  const xml = execFileSync("unzip", ["-p", outputPath, "ppt/slides/slide1.xml"], { encoding: "utf8" });
+  const widths = [...xml.matchAll(/<a:gridCol w="(\d+)"/gu)].map((match) => Number(match[1]));
+  assert.equal(widths.length, 2);
+  // 856pt frame (960 - 2 × 52) in EMU, split 3:1.
+  const total = widths.reduce((sum, value) => sum + value, 0);
+  assert.ok(Math.abs(total - 856 * 12700) < 12700, `columns total ${total} EMU`);
+  assert.ok(Math.abs(widths[0] / widths[1] - 3) < 0.01);
 });

@@ -29,7 +29,10 @@ try {
   throw new Error(`pnpm audit did not return JSON: ${audit.stderr.trim() || "unknown error"}`);
 }
 
-const advisories = Object.values(report.advisories ?? {});
+if (report.error || !report.advisories || !Number.isInteger(report.metadata?.dependencies)) {
+  throw new Error("The registry did not return a complete production audit report.");
+}
+const advisories = Object.values(report.advisories);
 const unexpected = [];
 const observedAccepted = [];
 for (const advisory of advisories) {

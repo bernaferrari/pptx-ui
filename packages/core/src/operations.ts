@@ -2,6 +2,7 @@ import { fromDeckSpec, isDeckSpec, toDeckSpec } from "./deckspec.js";
 import { computeDeckRevision } from "./revision.js";
 import {
   PPTX_UI_ELEMENT,
+  isPrimitiveType,
   type PrimitiveType,
   type RawChild,
   type RawElement,
@@ -105,20 +106,6 @@ function isRawElement(value: unknown): value is RawElement {
     && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
 }
 
-const primitiveTypes = new Set<PrimitiveType>([
-  "deck",
-  "slide",
-  "theme",
-  "box",
-  "text",
-  "shape",
-  "line",
-  "image",
-  "notes",
-  "table",
-  "chart",
-]);
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
@@ -146,7 +133,7 @@ function isSourceInvocation(value: unknown): value is SourceInvocation | undefin
 
 function isSerializedRawElement(value: unknown): value is SerializedRawElement {
   if (!isPlainObject(value)) return false;
-  return primitiveTypes.has(value.type as PrimitiveType)
+  return isPrimitiveType(value.type)
     && isPlainObject(value.props)
     && Array.isArray(value.children)
     && (value.key === undefined || typeof value.key === "string")

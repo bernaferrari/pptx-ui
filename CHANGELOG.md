@@ -4,11 +4,26 @@
 
 ### Added
 
-- `pptx-ui preview <deck.tsx>` loads a source deck (`.tsx` / `.ts` / `.jsx`), compiles it, and serves the HTML artifact plus `/deck.pptx` and proof sidecars. `pptx-ui dev` remains an alias. Single-file only; relative TypeScript imports fail loudly.
+- Connectors are easier to read and more flexible. Arrowheads default to PowerPoint's large size, lines stop 4 pt short of each node (`gap`, or `from.gap` / `to.gap`), and a `center` endpoint attaches on the side facing the other node. New options: `routing="curved"`, rounded elbow bends (`radius`), `arrowSize` (`sm`, `md`, `lg`) and the `stealth`, `arrow` and `diamond` heads. Each routed connector exports as one native shape rather than one line per segment, and the HTML and PNG previews draw the same path and heads from shared geometry. Strokes follow Figma's line ends: round caps and joins, an open chevron by default (`endArrow="arrow"`), heads that scale with `width` (default 2 pt), dashes and round dots tuned for round caps, and filled heads with softened corners in the previews. Pass `endArrow="none"` for a plain line. Connectors that share a side of a node get their own ports instead of overlapping, and `Flowchart` fans a branching decision out from its top and bottom vertices.
+- `Flowchart` lays out a process diagram with dagre and draws it as native shapes and connectors. Labelled edges get room only in the ranks they cross.
+
+- Named typography roles now work in TypeScript and inherit the scoped body style. Roles support italics, case and balanced line breaks (`textWrap: "balance"` or `text-balance`). Read the installed example with `pptx-ui guide typography`.
+
+- `renderToPptx(deck)` returns editable PowerPoint bytes and their media type for downloads. Use `@pptx-ui/export` on a Node server with any frontend, or `@pptx-ui/node` to author the same download in React.
+
+- `@pptx-ui/create` scaffold with a `pptx-ui init` command that detects whether it runs inside this workspace (`workspace:*` versions) or standalone (`^0.0.0-alpha.3` plus an honest note that the packages are not yet published to npm).
+- Multi-file TSX loading for `pptx-ui preview` and friends: relative imports are bundled with cycle detection, and bare specifiers resolve through `import.meta.resolve`. The previous single-file limitation is gone.
+- Incremental compile cache: an unchanged rebuild performs zero retranspiles.
+- Five new primitives: `Group`, `Connector` (straight and elbow variants with labels), slide masters/placeholders, table pagination (`rowsPerPage`, split policy, continued headers), and richer charts (area, doughnut and scatter kinds plus stacked series and extra-small sizing).
+- Preview workbench: slide pager with keyboard navigation, artifact bar with `.pptx` download and diagnostics pill plus an honesty note about preview fidelity, SSE built events that carry compile time in milliseconds, structured `file:line` error overlays, and first-run failures that serve a structured page instead of a stack trace.
+- Viewer-matrix harness: Keynote on macOS 14.5 verified with PDF-export hashes recorded in `artifacts/viewers/report.json`; PowerPoint and LibreOffice remain honestly unverified on this host.
+- Example gallery (`examples/gallery`, five decks / ten slides / zero diagnostics) with a website gallery section — per-slide snapshots, source toggles and `.pptx` downloads — plus three new registry items: `quote-layout`, `connector-flow` and `data-table-chart`.
+- GitHub Actions workflows for the verification gate and the viewer matrix (`.github/workflows/verify.yml`, `.github/workflows/viewer-matrix.yml`).
 
 ### Changed
 
 - README and the local website now lead with compose → preview the compiled artifact. Studio is documented as an optional compiler client.
+- `pptx-ui preview <deck.tsx>` loads multi-file TypeScript decks; the earlier single-file-only restriction no longer applies.
 
 ## 0.0.0-alpha.3 - 2026-08-21
 

@@ -47,6 +47,10 @@ expands pure user components first, then applies the Tailwind transform to the f
 expanded semantic subtree. This allows classes inside source-owned components to work
 without introducing a browser renderer or CSS cascade.
 
+## Bring a shadcn theme
+
+Use `importShadcnTheme(css)` from `@pptx-ui/tailwind/shadcn` to reuse an existing palette. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/node/docs/theming.md) or run `pptx-ui guide theming`.
+
 ## The contract
 
 The Tailwind adapter follows five rules:
@@ -195,7 +199,7 @@ The alpha supports the highest-value static families:
 | Spacing | `p-4`, `px-6`, `mt-2`, `gap-4`, `gap-x-3` |
 | Sizing | `w-full`, `w-1/2`, `h-[180pt]`, `min-h-0`, `basis-1/3` |
 | Surfaces | `bg-card`, `border`, `border-border`, `rounded-xl`, `shadow-sm` |
-| Typography | `text-4xl`, `font-bold`, `font-display`, `leading-tight`, `tracking-wide` |
+| Typography | `text-4xl`, `font-bold`, `font-display`, `leading-tight`, `tracking-wide`, `text-balance`, `text-wrap` |
 | Text policy | `max-lines-2`, `line-clamp-3`, `pptx-overflow-shrink` |
 | Presentation policy | `allow-overlap`, `allow-outside`, `z-20`, `rotate-3` |
 | Images | `object-contain`, `object-cover`, `object-fill` |

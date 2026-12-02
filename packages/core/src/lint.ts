@@ -1,5 +1,6 @@
 import { colorContrastRatio, compositeHexColor } from "./color.js";
 import { DiagnosticCollector, pascalType } from "./diagnostics.js";
+import { tableColumnWidths } from "./table-geometry.js";
 import type { Diagnostic, Frame, LayoutDeck, LayoutNode, ShapeKind } from "./types.js";
 
 function outside(inner: Frame, outer: Frame, tolerance = 0.5): boolean {
@@ -154,6 +155,37 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
           frame: node.frame,
         });
       }
+      if (node.table) {
+        const fixedWidth = node.table.columns.reduce((sum, column) => sum + (column.width ?? 0), 0);
+        if (fixedWidth > node.frame.width + 0.5) {
+          diagnostics.error("table/columns-too-wide",
+            `Table columns total ${fixedWidth}pt but the table frame is only ${node.frame.width.toFixed(1)}pt wide.`, {
+              ...locate(slide, node),
+              frame: node.frame,
+              suggestion: "Omit column widths for equal columns, or fit the widths within the table frame.",
+            });
+        }
+        // A native table cell clips text that cannot wrap, so flag a column
+        // narrower than its longest word (an average-glyph estimate) plus the
+        // 12 pt cell insets on each side.
+        const table = node.table;
+        const fontSize = table.fontSize ?? 12;
+        const columnCount = Math.max(table.columns.length, ...table.rows.map((row) => row.length));
+        const widths = tableColumnWidths(table.columns, columnCount, node.frame.width);
+        widths.forEach((width, index) => {
+          const texts = [table.header ? table.columns[index]?.header ?? "" : "", ...table.rows.map((row) => row[index]?.text ?? "")];
+          const longestWord = Math.max(0, ...texts.flatMap((text) => text.split(/\s+/u)).map((word) => word.length));
+          const needed = longestWord * fontSize * 0.5 + 24;
+          if (longestWord > 0 && width < needed) {
+            diagnostics.warning("table/column-too-narrow",
+              `Column ${index + 1} is ${width.toFixed(1)}pt wide; its longest word needs about ${needed.toFixed(0)}pt at ${fontSize}pt.`, {
+                ...locate(slide, node),
+                frame: node.frame,
+                suggestion: "Column widths are in points. Widen this column, omit its width so it shares the remaining space, or shorten the text.",
+              });
+          }
+        });
+      }
       if (node.text?.overflowed) {
         diagnostics.error("text/overflow", `Text does not fit at ${node.text.fontSize.toFixed(1)}pt.`, {
           ...locate(slide, node),
@@ -212,6 +244,11 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
         diagnostics.warning("layout/parent-overflow", "Child extends outside its parent frame.", {
           ...locate(slide, node),
           frame: node.frame,
+        });
+      }
+      if (node.connector?.unresolved === true) {
+        diagnostics.error("CONN002", `Connector "${node.id}" has an unresolvable endpoint; it will not render.`, {
+          ...locate(slide, node),
         });
       }
     });

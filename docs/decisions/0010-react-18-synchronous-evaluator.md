@@ -29,9 +29,13 @@ real React elements and therefore cannot run hooks or context.
 
 - React-authored decks can use the documented synchronous hooks and context
   while producing the same semantic `RawElement`/DeckSpec model.
-- React 19 is not claimed. Expanding the peer range requires a matched
+- The original alpha supported React 18.3. Expanding the peer range requires a matched
   reconciler, evaluator fixtures, clean-consumer packaging evidence, and an
   update to this ADR.
 - Effects and async data loading stay outside presentation evaluation. Authors
   resolve I/O before calling `renderReactTree`.
 - `tests/react-authoring.test.mjs` is the executable capability contract.
+
+## React 19 migration
+
+The active pairing is React 19.3 with reconciler 0.34. The host uses synchronous updates and explicitly flushes each commit. The CLI captures authored TSX locations at the JSX runtime boundary because React 19 discards the old source argument. The dispatcher guard still runs only during deck evaluation.

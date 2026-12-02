@@ -1,14 +1,8 @@
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
-import {
-  DECK_SPEC_FORMAT,
-  DECK_SPEC_SCHEMA_VERSION,
-  fromDeckSpec,
-  parseStudioCompileRequest,
-  type DeckSpec,
-  type StudioTarget,
-} from "@pptx-ui/core";
+import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION, fromDeckSpec, type DeckSpec } from "@pptx-ui/core";
+import { parseStudioCompileRequest, type StudioTarget } from "@pptx-ui/core/studio";
 
 export const OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION = 1 as const;
 export const OWNED_SOURCE_NAMESPACE = "https://pptx-ui.dev/ns/owned-deck-source/v1" as const;

@@ -1,6 +1,6 @@
 import type { DeckSpec, DeckSpecAsset } from "./deckspec.js";
 import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION } from "./deckspec.js";
-import type { Diagnostic, PrimitiveType } from "./types.js";
+import { isPrimitiveType, type Diagnostic, type PrimitiveType } from "./types.js";
 import {
   isTemplateBindingSpec,
   isTemplateSpec,
@@ -144,24 +144,20 @@ const artifactKinds = new Set<StudioArtifactKind>([
   "layout",
   "deckspec",
 ]);
-const primitiveTypes = new Set<PrimitiveType>([
-  "deck",
-  "slide",
-  "theme",
-  "box",
-  "text",
-  "shape",
-  "line",
-  "image",
-  "notes",
-  "table",
-  "chart",
-]);
+const connectorPoints = new Set(["top", "bottom", "left", "right", "center"]);
+const connectorRoutings = new Set(["straight", "elbow", "curved"]);
+const connectorDashes = new Set(["solid", "dash", "dot"]);
+const connectorArrows = new Set(["none", "triangle", "stealth", "arrow", "diamond", "oval"]);
+const connectorArrowSizes = new Set(["sm", "md", "lg"]);
+const isNonNegative = (value: unknown): boolean => value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+const placeholderKinds = new Set(["body", "title", "media"]);
 const compileRequestKeys = new Set(["schemaVersion", "document", "target", "sourceRevision", "documentKey", "strict"]);
 const deckSpecKeys = new Set(["schemaVersion", "format", "structure", "data", "assets", "provenance"]);
 const structureKeys = new Set(["rootId", "nodes"]);
 const nodeKeys = new Set(["id", "type", "key", "props", "childIds"]);
 const assetKeys = new Set(["src", "alt", "fit", "exportAs"]);
+const imageFits = new Set(["contain", "cover", "fill"]);
+const imageExports = new Set(["native", "safe-raster"]);
 const provenanceKeys = new Set(["revision", "source"]);
 const runId = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u;
 
@@ -207,6 +203,88 @@ function isStableId(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= 128;
 }
 
+function isConnectorEndpoint(value: unknown): boolean {
+  return isRecord(value)
+    && typeof value.node === "string"
+    && value.node.length > 0
+    && (value.point === undefined || (typeof value.point === "string" && connectorPoints.has(value.point)))
+    && isNonNegative(value.gap);
+}
+
+function isValidConnectorProps(props: Record<string, unknown>): boolean {
+  return isConnectorEndpoint(props.from)
+    && isConnectorEndpoint(props.to)
+    && (props.routing === undefined || (typeof props.routing === "string" && connectorRoutings.has(props.routing)))
+    && (props.dash === undefined || (typeof props.dash === "string" && connectorDashes.has(props.dash)))
+    && (props.beginArrow === undefined || (typeof props.beginArrow === "string" && connectorArrows.has(props.beginArrow)))
+    && (props.endArrow === undefined || (typeof props.endArrow === "string" && connectorArrows.has(props.endArrow)))
+    && (props.arrowSize === undefined || (typeof props.arrowSize === "string" && connectorArrowSizes.has(props.arrowSize)))
+    && isNonNegative(props.gap)
+    && isNonNegative(props.radius)
+    && (props.width === undefined || typeof props.width === "number")
+    && (props.label === undefined || typeof props.label === "string");
+}
+
+function isValidChartExtras(props: Record<string, unknown>): boolean {
+  if (props.stacked !== undefined && typeof props.stacked !== "boolean") return false;
+  if (props.xs === undefined) return true;
+  if (!Array.isArray(props.xs) || !props.xs.every((x) => typeof x === "number" && Number.isFinite(x))) return false;
+  return Array.isArray(props.categories) && props.xs.length === props.categories.length;
+}
+
+function isValidPagination(value: unknown): boolean {
+  return isRecord(value)
+    && typeof value.rowsPerPage === "number"
+    && Number.isInteger(value.rowsPerPage)
+    && value.rowsPerPage > 0
+    && (value.splitPolicy === "split" || value.splitPolicy === "error")
+    && (value.continueHeader === undefined || typeof value.continueHeader === "boolean");
+}
+
+function isValidPlaceholderSpec(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string" || value.id.length === 0) return false;
+  if (!(typeof value.kind === "string" && placeholderKinds.has(value.kind))) return false;
+  for (const key of ["x", "y", "width", "height"]) {
+    const frame = value[key];
+    if (typeof frame !== "number" || !Number.isFinite(frame)) return false;
+    if ((key === "width" || key === "height") && frame <= 0) return false;
+  }
+  return true;
+}
+
+function isValidMasterSpec(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string" || value.id.length === 0) return false;
+  if (typeof value.name !== "string") return false;
+  if (typeof value.width !== "number" || !(value.width > 0)) return false;
+  if (typeof value.height !== "number" || !(value.height > 0)) return false;
+  if (!Array.isArray(value.children) || !value.children.every((entry) => isJsonValue(entry))) return false;
+  if (value.placeholders !== undefined) {
+    if (!Array.isArray(value.placeholders) || !value.placeholders.every(isValidPlaceholderSpec)) return false;
+  }
+  return true;
+}
+
+/** Validates type-specific payload fields on a DeckSpec node's props. */
+function isNodePropsValid(type: PrimitiveType, props: Record<string, unknown>): boolean {
+  if (type === "connector") return isValidConnectorProps(props);
+  if (type === "chart") return isValidChartExtras(props);
+  if (type === "table" && props.pagination !== undefined) return isValidPagination(props.pagination);
+  if (type === "deck" && props.masters !== undefined) {
+    return Array.isArray(props.masters) && props.masters.every(isValidMasterSpec);
+  }
+  if (type === "slide") {
+    if (props.master !== undefined && (typeof props.master !== "string" || props.master.length === 0)) return false;
+    if (props.placeholderContent !== undefined) {
+      if (!isRecord(props.placeholderContent)) return false;
+      return Object.values(props.placeholderContent).every((entry) =>
+        Array.isArray(entry) ? entry.every((item) => isJsonValue(item)) : isJsonValue(entry));
+    }
+  }
+  return true;
+}
+
 function validateDeckSpec(value: unknown): value is DeckSpec {
   if (!isRecord(value) || !hasOnlyKeys(value, deckSpecKeys)) return false;
   if (!hasKeys(value, ["schemaVersion", "format", "structure", "data", "assets", "provenance"])) return false;
@@ -223,9 +301,10 @@ function validateDeckSpec(value: unknown): value is DeckSpec {
   for (const [key, nodeValue] of Object.entries(nodes)) {
     if (!isStableId(key) || !isRecord(nodeValue) || !hasOnlyKeys(nodeValue, nodeKeys)) return false;
     if (!hasKeys(nodeValue, ["id", "type", "props", "childIds"])) return false;
-    if (nodeValue.id !== key || !primitiveTypes.has(nodeValue.type as PrimitiveType)) return false;
+    if (nodeValue.id !== key || !isPrimitiveType(nodeValue.type)) return false;
     if (nodeValue.key !== undefined && typeof nodeValue.key !== "string") return false;
     if (!isRecord(nodeValue.props) || !isJsonValue(nodeValue.props)) return false;
+    if (!isNodePropsValid(nodeValue.type as PrimitiveType, nodeValue.props)) return false;
     if (!Array.isArray(nodeValue.childIds) || !nodeValue.childIds.every(isStableId)) return false;
     if (new Set(nodeValue.childIds).size !== nodeValue.childIds.length) return false;
     for (const childId of nodeValue.childIds) {
@@ -268,10 +347,17 @@ function validateDeckSpec(value: unknown): value is DeckSpec {
 
 function isDeckSpecAsset(value: unknown): value is DeckSpecAsset {
   if (!isRecord(value) || !hasOnlyKeys(value, assetKeys) || !hasKeys(value, ["src"])) return false;
-  return typeof value.src === "string"
-    && (value.alt === undefined || typeof value.alt === "string")
-    && (value.fit === undefined || typeof value.fit === "string")
-    && (value.exportAs === undefined || typeof value.exportAs === "string");
+  if (typeof value.src !== "string" || value.src.length === 0 || value.src.length > 8_000_000) return false;
+  // Studio requests are untrusted JSON. Local image references must stay
+  // relative to the server's configured project root; absolute and traversal
+  // forms would otherwise escape that boundary during renderer resolution.
+  if (!/^data:/iu.test(value.src)) {
+    if (/^(?:[A-Za-z]:[\\/]|[\\/]{1,2})/u.test(value.src)) return false;
+    if (value.src.split(/[\\/]+/u).some((segment) => segment === "..")) return false;
+  }
+  return (value.fit === undefined || (typeof value.fit === "string" && imageFits.has(value.fit)))
+    && (value.exportAs === undefined || (typeof value.exportAs === "string" && imageExports.has(value.exportAs)))
+    && (value.alt === undefined || typeof value.alt === "string");
 }
 
 /** Throws a safe validation error when a value is not a Studio compile request. */

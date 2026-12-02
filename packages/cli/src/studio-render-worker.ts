@@ -1,8 +1,9 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import type { DeckSpec, Diagnostic, StudioTarget } from "@pptx-ui/core";
-import { renderPresentationRun, type PresentationRunArtifact } from "@pptx-ui/node";
+import type { DeckSpec, Diagnostic } from "@pptx-ui/core";
+import type { StudioTarget } from "@pptx-ui/core/studio";
+import { renderPresentationRun, type PresentationRunArtifact } from "@pptx-ui/node/studio";
 
 interface StudioRenderWorkerInput {
   readonly compiledDocument: DeckSpec;

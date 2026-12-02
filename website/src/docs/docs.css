@@ -1,0 +1,22 @@
+@font-face {
+  font-family: "Inter Variable";
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter Variable", system-ui, sans-serif;
+}
+
+#docs-root .prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+#docs-root .prose table {
+  display: block;
+  overflow-x: auto;
+}

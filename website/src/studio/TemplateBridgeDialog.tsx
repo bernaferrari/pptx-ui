@@ -1,14 +1,5 @@
-import {
-  TEMPLATE_BINDING_FORMAT,
-  TEMPLATE_BINDING_SCHEMA_VERSION,
-  validateTemplateBindings,
-  type DeckSpec,
-  type StudioTemplateExportSuccess,
-  type StudioTemplateInspectSuccess,
-  type TemplateBindingEntry,
-  type TemplateBindingSpec,
-  type TemplatePlaceholderSpec,
-} from "@pptx-ui/core";
+import { type DeckSpec } from "@pptx-ui/core";
+import { TEMPLATE_BINDING_FORMAT, TEMPLATE_BINDING_SCHEMA_VERSION, validateTemplateBindings, type StudioTemplateExportSuccess, type StudioTemplateInspectSuccess, type TemplateBindingEntry, type TemplateBindingSpec, type TemplatePlaceholderSpec } from "@pptx-ui/core/studio";
 import { Download, FileStack, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { StudioClient } from "./client";
@@ -80,7 +71,7 @@ export function TemplateBridgeDialog({ client, document, fileName, inspection, o
   readonly inspection: StudioTemplateInspectSuccess;
   readonly onClose: () => void;
   readonly onToast: (message: string) => void;
-  readonly returnFocusRef?: RefObject<HTMLElement>;
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const supported = inspection.spec.layouts.filter((layout) => layout.support === "supported");
   const [layoutId, setLayoutId] = useState(supported[0]?.id ?? inspection.spec.layouts[0]?.id ?? "");

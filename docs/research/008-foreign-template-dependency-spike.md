@@ -2,6 +2,10 @@
 
 Date: 2026-08-21
 
+> Runtime note (2026-08-29): the repository baseline subsequently moved to
+> Node >=22. The original comparison below is retained as historical spike
+> evidence; the bridge still requires Node >=22.18.
+
 ## Decision
 
 Select `@office-kit/pptx` **0.12.0 exactly** for an isolated, optional Node

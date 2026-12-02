@@ -1,0 +1,43 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify (clean, bootstrap, build, test, example)
+        run: pnpm verify
+
+      - name: Build the gallery and static documentation
+        run: pnpm website:build
+
+      - name: Check Studio types and unit tests
+        run: pnpm website:typecheck && pnpm --dir website test
+
+      - name: Check the exported HTML preview and example download in Chrome
+        run: |
+          pnpm --dir website exec playwright install --with-deps chrome
+          pnpm --dir website test:e2e --grep "standalone preview|homepage previews|find a component"
+
+      - name: Check docs
+        run: pnpm docs:check
+
+      - name: Security audit
+        run: pnpm security:audit

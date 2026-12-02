@@ -3,9 +3,12 @@
   "version": "0.0.0-alpha.3",
   "description": "Preview, build, lint and inspect semantic presentation modules.",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "bin": {
-    "pptx-ui": "./dist/bin.js"
+    "pptx-ui": "./bin.mjs"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -16,21 +19,25 @@
     }
   },
   "files": [
+    "bin.mjs",
     "dist",
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
+    "@pptx-ui/react": "workspace:*",
     "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/create": "workspace:*",
     "@pptx-ui/layout": "workspace:*",
-    "@pptx-ui/text": "workspace:*",
-    "@pptx-ui/render-pptx": "workspace:*",
-    "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/mcp": "workspace:*",
     "@pptx-ui/node": "workspace:*",
     "@pptx-ui/registry": "workspace:*",
+    "@pptx-ui/render-html": "workspace:*",
+    "@pptx-ui/render-pptx": "workspace:*",
     "@pptx-ui/testing": "workspace:*",
-    "typescript": "^5.8.3",
+    "@pptx-ui/text": "workspace:*",
+    "import-meta-resolve": "4.2.0",
+    "@typescript/typescript6": "^6.0.2",
     "yoga-layout": "^3.2.1"
   },
   "scripts": {

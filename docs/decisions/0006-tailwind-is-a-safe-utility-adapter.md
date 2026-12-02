@@ -59,3 +59,9 @@ through official compiler APIs. Such a bridge may help projects reuse their exis
 tokens, but generated CSS declarations must still be translated through PPTX UI's supported
 semantic property set. CSS will remain an input convenience, not the presentation source of
 truth.
+
+## Importing an existing brand palette
+
+The optional Tailwind adapter can read a shadcn stylesheet as build-time input. Select one palette and resolve its color and radius variables into the existing semantic tokens. HTML and PPTX receive the same point lengths and opaque sRGB values. A caller can explicitly select a background for compositing translucent colors. The importer reports each such conversion. Selectors, interaction state and the web cascade belong to the source application.
+
+Native color props may use an unprefixed semantic color name. Three- and six-digit hex literals retain precedence. A typed token reference disambiguates any key, and an unknown name raises an error.

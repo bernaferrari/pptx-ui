@@ -1,4 +1,5 @@
 import {
+  resolveColorToken,
   type ComputedText,
   type Frame,
   type LayoutNode,
@@ -7,7 +8,6 @@ import {
 } from "@pptx-ui/core";
 import {
   resolveChart,
-  resolveColor,
   resolveComputedStyle,
   resolveTable,
   resolveTextVisuals,
@@ -18,6 +18,7 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
   const visuals = resolveTextVisuals(node);
   const text = transformText(node.text ?? "", visuals.textTransform);
   const measured = textMeasurer.measure({
+    textWrap: visuals.textWrap,
     text,
     width: Math.max(0, frame.width),
     height: Math.max(0, frame.height),
@@ -38,6 +39,7 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
   return {
     text,
     lines: measured.lines,
+    ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
     fontFamily: visuals.fontFamily,
     fontSize: measured.fontSize,
     fontWeight: visuals.fontWeight,
@@ -88,21 +90,22 @@ export function decorateLayoutNode(
         ? computedStyle.backgroundColor === undefined
           ? {}
           : { fill: computedStyle.backgroundColor }
-        : { fill: resolveColor(node.theme, node.shape.fill, node.theme.colors.primary) }),
+        : { fill: resolveColorToken(node.theme, node.shape.fill, node.theme.colors.primary) }),
       ...(node.shape?.stroke === undefined
         ? computedStyle.borderColor === undefined
           ? {}
           : { stroke: computedStyle.borderColor }
-        : { stroke: resolveColor(node.theme, node.shape.stroke, node.theme.colors.border) }),
+        : { stroke: resolveColorToken(node.theme, node.shape.stroke, node.theme.colors.border) }),
       strokeWidth: node.shape?.strokeWidth ?? computedStyle.borderWidth ?? 0,
     };
   } else if (node.type === "line") {
     result.line = {
-      color: resolveColor(node.theme, node.line?.color, node.theme.colors.foreground),
+      color: resolveColorToken(node.theme, node.line?.color, node.theme.colors.foreground),
       width: node.line?.width ?? 1,
       dash: node.line?.dash ?? "solid",
       beginArrow: node.line?.beginArrow ?? "none",
       endArrow: node.line?.endArrow ?? "none",
+      arrowSize: node.line?.arrowSize ?? "md",
     };
   } else if (node.type === "image" && node.image) {
     result.image = {
@@ -115,6 +118,9 @@ export function decorateLayoutNode(
     result.table = resolveTable(node);
   } else if (node.type === "chart" && node.chart) {
     result.chart = resolveChart(node);
+  } else if (node.type === "connector" && node.connector) {
+    // Geometry (x1..y2/waypoints) is resolved post-layout by resolveSlideConnectors.
+    result.connector = { ...node.connector };
   }
 
   return result;

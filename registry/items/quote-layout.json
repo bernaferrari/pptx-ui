@@ -1,0 +1,36 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "quote-layout",
+  "title": "Pull-quote slide",
+  "description": "A pull-quote slide with a topic Badge and attribution, and a row of quote cards built from Card, Badge and Separator.",
+  "type": "registry:component",
+  "registryDependencies": [
+    "card",
+    "research-theme"
+  ],
+  "dependencies": [
+    "@pptx-ui/core",
+    "@pptx-ui/jsx"
+  ],
+  "files": [
+    {
+      "path": "../../examples/gallery/quote-deck/deck.tsx",
+      "target": "components/presentation/quote-layout.tsx",
+      "type": "registry:component"
+    }
+  ],
+  "metadata": {
+    "component": "Text",
+    "contentBudget": {
+      "quote": {
+        "maxCharacters": 90,
+        "maxWords": 18,
+        "maxLines": 3
+      },
+      "attribution": {
+        "maxCharacters": 48
+      }
+    }
+  }
+}

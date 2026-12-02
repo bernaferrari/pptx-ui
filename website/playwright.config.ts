@@ -25,7 +25,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `pnpm dev:vite --host 127.0.0.1 --port ${unavailablePort} --strictPort`,
+      command: `pnpm dev:vite --mode standalone --host 127.0.0.1 --port ${unavailablePort} --strictPort`,
       url: `http://127.0.0.1:${unavailablePort}`,
       timeout: 60_000,
       reuseExistingServer: false,

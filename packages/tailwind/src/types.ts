@@ -6,6 +6,7 @@ import type {
   RadiusValue,
   ShadowValue,
   TextStyle,
+  ThemeOverride,
 } from "@pptx-ui/core";
 
 export type TailwindFontSizeValue = number | readonly [
@@ -46,6 +47,8 @@ export interface TailwindPreset {
 export type UnsupportedUtilityMode = "error" | "ignore";
 
 export interface TailwindConfig {
+  /** Base semantic theme for the wrapped Deck. Explicit deck overrides win. */
+  readonly deckTheme?: ThemeOverride;
   /** The presentation preset is included automatically unless this is false. */
   readonly includeDefaultPreset?: boolean;
   readonly presets?: readonly TailwindPreset[];
@@ -99,6 +102,7 @@ export interface ResolvedTailwindTheme {
 }
 
 export interface ResolvedTailwindConfig {
+  readonly deckTheme?: ThemeOverride;
   readonly resolved: true;
   readonly theme: ResolvedTailwindTheme;
   readonly aliases: Readonly<Record<string, string>>;

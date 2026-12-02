@@ -1,6 +1,7 @@
 import { composeDocumentForTarget } from "@pptx-ui/components";
 import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
-import { applyDeckPatch, createMemoryStudioMetricsSink, type DeckSpec, type SourceMapSpec, type StudioCompileSuccess, type StudioTemplateInspectSuccess } from "@pptx-ui/core";
+import { applyDeckPatch, type DeckSpec, type SourceMapSpec } from "@pptx-ui/core";
+import { createMemoryStudioMetricsSink, type StudioCompileSuccess, type StudioTemplateInspectSuccess } from "@pptx-ui/core/studio";
 import { IDBFactory } from "fake-indexeddb";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,7 +148,7 @@ function templateInspection(): StudioTemplateInspectSuccess {
     },
     previewSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
     originalUrl: "/api/studio/templates/template-1/original",
-    adapter: { package: "@office-kit/pptx", version: "0.12.0" },
+    adapter: { package: "@office-kit/pptx", version: "0.30.0" },
   };
 }
 
@@ -161,7 +162,7 @@ describe("DeckSpec-backed editor", () => {
     await waitFor(() => expect(sink.events.some((event) => event.name === "compile")).toBe(true));
     const title = screen.getByLabelText("Title");
     await user.clear(title);
-    await user.type(title, "A measured semantic edit");
+    await user.paste("A measured semantic edit");
     await user.tab();
     await waitFor(() => expect(sink.events.some((event) => event.name === "first-patch")).toBe(true));
     expect(sink.events.filter((event) => event.name === "first-patch")).toHaveLength(1);
@@ -174,7 +175,8 @@ describe("DeckSpec-backed editor", () => {
   it("edits through a semantic patch, recompiles, and undoes without a second slide model", async () => {
     const studioClient = client();
     const user = userEvent.setup();
-    render(<EditorStudio onToast={() => undefined} initialDocument={studioTestDocument()} client={studioClient} compileDelayMs={0} />);
+    const repository = createIndexedDbDraftRepository({ indexedDB: new IDBFactory() });
+    render(<EditorStudio draftRepository={repository} autosaveDelayMs={0} onToast={() => undefined} initialDocument={studioTestDocument()} client={studioClient} compileDelayMs={0} />);
 
     await waitFor(() => expect(studioClient.compile).toHaveBeenCalled());
     const preview = await screen.findByTitle("A semantic first slide");
@@ -188,7 +190,7 @@ describe("DeckSpec-backed editor", () => {
     expect(preview).not.toHaveAttribute("src");
     const title = screen.getByLabelText("Title");
     await user.clear(title);
-    await user.type(title, "A verified title");
+    await user.paste("A verified title");
     await user.tab();
     expect(title).toHaveValue("A verified title");
     await waitFor(() => expect(studioClient.compile).toHaveBeenLastCalledWith(
@@ -197,8 +199,36 @@ describe("DeckSpec-backed editor", () => {
       expect.any(Object),
     ));
 
+    await waitFor(async () => expect((await repository.list())[0]?.document.data["slide-one--header--title"]).toBe("A verified title"));
     await user.click(screen.getByRole("button", { name: "Undo last semantic change" }));
     expect(screen.getByLabelText("Title")).toHaveValue("A semantic first slide");
+    await waitFor(async () => expect((await repository.list())[0]?.document.data["slide-one--header--title"]).toBe("A semantic first slide"));
+  });
+
+  it("does not treat Cmd/Ctrl+Z from editable content or an open modal as a global semantic undo", async () => {
+    const studioClient = client();
+    const user = userEvent.setup();
+    render(<EditorStudio onToast={() => undefined} initialDocument={studioTestDocument()} client={studioClient} compileDelayMs={0} />);
+    const title = screen.getByLabelText("Title");
+    await user.clear(title);
+    await user.paste("Keep this edit");
+    await user.tab();
+
+    const editable = document.createElement("div");
+    editable.contentEditable = "true";
+    document.body.append(editable);
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(screen.getByLabelText("Title")).toHaveValue("Keep this edit");
+    editable.remove();
+
+    const modal = document.createElement("dialog");
+    modal.setAttribute("open", "");
+    const modalButton = document.createElement("button");
+    modal.append(modalButton);
+    document.body.append(modal);
+    fireEvent.keyDown(modalButton, { key: "z", ctrlKey: true });
+    expect(screen.getByLabelText("Title")).toHaveValue("Keep this edit");
+    modal.remove();
   });
 
   it("keeps the last verified preview visible while the replacement artifact loads", async () => {
@@ -221,7 +251,7 @@ describe("DeckSpec-backed editor", () => {
     await waitFor(() => expect(preview.getAttribute("srcdoc")).toContain("Stable preview"));
     const title = screen.getByLabelText("Title");
     await user.clear(title);
-    await user.type(title, "A replacement preview");
+    await user.paste("A replacement preview");
     await user.tab();
     await waitFor(() => expect(fetchArtifact.mock.calls.filter(([descriptor]) => descriptor.kind === "html")).toHaveLength(2));
 
@@ -250,7 +280,7 @@ describe("DeckSpec-backed editor", () => {
     const preview = await screen.findByTitle("A semantic first slide");
     await waitFor(() => expect(preview.getAttribute("srcdoc")).toContain("Wide content"));
     await user.click(screen.getByRole("combobox", { name: "Slide size" }));
-    await user.click(screen.getByRole("option", { name: /Portrait 9:16/u }));
+    await user.click(await screen.findByRole("option", { name: /Portrait 9:16/u }));
     await waitFor(() => expect(fetchArtifact.mock.calls.filter(([descriptor]) => descriptor.kind === "html")).toHaveLength(2));
 
     const studio = container.querySelector<HTMLElement>(".studio");
@@ -490,6 +520,7 @@ describe("DeckSpec-backed editor", () => {
     stubRect(selectedCard, { left: 100, top: 60, width: 40, height: 60 });
     stubRect(unselectedCard, { left: 160, top: 60, width: 40, height: 60 });
     stubRect(unselectedValue, { left: 164, top: 64, width: 32, height: 20 });
+    const restingShadow = iframeDocument.defaultView?.getComputedStyle(unselectedValue).boxShadow;
     pointer(unselectedValue, "pointerdown", 180, 80);
     pointer(iframeDocument, "pointermove", 168, 80);
     expect(unselectedCard).toHaveAttribute("data-pptx-ui-studio-dragging", "true");
@@ -505,8 +536,7 @@ describe("DeckSpec-backed editor", () => {
     const liftedZ = Number.parseFloat(view?.getComputedStyle(unselectedValue).zIndex ?? "");
     const targetZ = Number.parseFloat(view?.getComputedStyle(selectedCard).zIndex ?? "");
     expect(liftedZ).toBeGreaterThan(Number.isFinite(targetZ) ? targetZ : 0);
-    expect(view?.getComputedStyle(unselectedValue).boxShadow === "none"
-      || view?.getComputedStyle(unselectedValue).boxShadow === "").toBe(true);
+    expect(view?.getComputedStyle(unselectedValue).boxShadow).toBe(restingShadow);
     expect(selectedCard).toHaveAttribute("data-pptx-ui-studio-drop-target", "true");
     expect(selectedCard.querySelector(".pptx-ui-drop-indicator")).not.toBeNull();
     pointer(iframeDocument, "pointerup", 120, 80);
@@ -998,9 +1028,9 @@ describe("DeckSpec-backed editor", () => {
     pointer(handle, "pointerup", 0, 112);
     await waitFor(() => {
       const patched = studioClient.compile.mock.calls.at(-1)?.[0] as DeckSpec;
-      expect(patched.structure.nodes["studio-metrics"]?.props.style).toEqual(expect.objectContaining({ gap: 34 }));
+      expect(patched.structure.nodes["studio-metrics"]?.props.style).toEqual(expect.objectContaining({ gap: 40 }));
       const composed = composeDocumentForTarget(patched, "wide").compiledDocument;
-      expect(composed.structure.nodes["studio-metrics"]?.props.style).toEqual(expect.objectContaining({ gap: 34 }));
+      expect(composed.structure.nodes["studio-metrics"]?.props.style).toEqual(expect.objectContaining({ gap: 40 }));
     });
     expect(iframe).toHaveAttribute("sandbox", "allow-same-origin");
     expect(iframe.getAttribute("sandbox")).not.toMatch(/allow-(?:scripts|forms|popups)/u);
@@ -1077,7 +1107,7 @@ describe("DeckSpec-backed editor", () => {
     await screen.findByText(/Can write back to/u);
     expect(studioClient.analyzeSourceWriteback).toHaveBeenCalledTimes(1);
     await user.clear(title);
-    await user.type(title, "After");
+    await user.paste("After");
     await user.tab();
     await waitFor(() => expect(studioClient.analyzeSourceWriteback).toHaveBeenCalledTimes(2));
     const previewButton = screen.getByRole("button", { name: "Preview source diff" });
@@ -1095,6 +1125,32 @@ describe("DeckSpec-backed editor", () => {
     await waitFor(() => expect(studioClient.applySourceWriteback).toHaveBeenLastCalledWith("0123456789abcdef", true));
     expect(onToast).toHaveBeenCalledWith(expect.stringMatching(/^Source applied\./u));
     expect(screen.getByLabelText("Title")).toHaveValue("After");
+  });
+
+  it("invalidates a source diff modal when the semantic revision changes", async () => {
+    const document = studioTestDocument();
+    const studioClient = client();
+    studioClient.analyzeSourceWriteback = vi.fn(async () => ({ supported: true as const, file: "src/deck.tsx", fileHash: "a".repeat(64), edits: [], explanation: "Safe." }));
+    studioClient.previewSourceWriteback = vi.fn(async () => ({ supported: true as const, file: "src/deck.tsx", fileHash: "a".repeat(64), edits: [], explanation: "Safe.", token: "0123456789abcdef", diff: "--- a/src/deck.tsx\n+++ b/src/deck.tsx\n" }));
+    studioClient.applySourceWriteback = vi.fn(async () => ({ applied: true as const, fileHash: "b".repeat(64) }));
+    const user = userEvent.setup();
+    render(<EditorStudio onToast={() => undefined} initialDocument={document} sourceMap={mappedSource(document)} client={studioClient} compileDelayMs={0} />);
+
+    const title = screen.getByLabelText("Title");
+    await user.click(title);
+    await screen.findByText(/Can write back to/u);
+    await user.clear(title);
+    await user.paste("Pending source edit");
+    await user.tab();
+    const previewButton = screen.getByRole("button", { name: "Preview source diff" });
+    await waitFor(() => expect(previewButton).toBeEnabled());
+    await user.click(previewButton);
+    expect(await screen.findByRole("dialog", { name: "Apply source diff?" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo last semantic change" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Apply source diff?" })).not.toBeInTheDocument());
+    expect(studioClient.applySourceWriteback).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Title")).toHaveValue("A semantic first slide");
   });
 
   it("names unsupported source expressions without blocking generated TSX or DeckSpec", async () => {
@@ -1128,7 +1184,7 @@ describe("DeckSpec-backed editor", () => {
     await user.click(title);
     await screen.findByText(/Can write back to/u);
     await user.clear(title);
-    await user.type(title, "Semantic edit survives");
+    await user.paste("Semantic edit survives");
     await user.tab();
     const previewButton = screen.getByRole("button", { name: "Preview source diff" });
     await waitFor(() => expect(previewButton).toBeEnabled());
@@ -1171,7 +1227,7 @@ describe("DeckSpec-backed editor", () => {
     await waitFor(() => expect(studioClient.compile).toHaveBeenCalled());
     const title = screen.getByLabelText("Title");
     await user.clear(title);
-    await user.type(title, "Recovered after reload");
+    await user.paste("Recovered after reload");
     await user.tab();
     await screen.findByRole("button", { name: "Saved" });
     await waitFor(async () => expect((await repository.list())[0]?.document.data["slide-one--header--title"]).toBe("Recovered after reload"));

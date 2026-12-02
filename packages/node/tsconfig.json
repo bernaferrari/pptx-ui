@@ -10,16 +10,19 @@
   ],
   "references": [
     {
+      "path": "../export"
+    },
+    {
       "path": "../core"
+    },
+    {
+      "path": "../components"
     },
     {
       "path": "../jsx"
     },
     {
-      "path": "../layout"
-    },
-    {
-      "path": "../text"
+      "path": "../react"
     },
     {
       "path": "../render-pptx"

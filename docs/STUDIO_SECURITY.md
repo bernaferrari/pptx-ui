@@ -17,7 +17,7 @@ fetcher in this alpha.
 | Artifact filesystem | Every run uses an opaque direct child of one session temp directory. Routes resolve a fixed artifact-kind allowlist and refuse symlinks. | artifact traversal/guessing tests and `pnpm studio:smoke` cleanup check |
 | Preview iframe | The authenticated HTML artifact is stripped of scripts and inline handlers, then displayed with `srcDoc`, `sandbox="allow-same-origin"`, a no-referrer policy, and an accessible title. Same-origin is granted so the parent can map `data-node-id` to semantic selection and run the closed verb overlay (manipulation layer on compiler HTML). Scripts, forms, popups, and top navigation are still not granted. | `website/src/editor.test.tsx` and clean-browser Studio QA |
 | Diagnostics | Browser responses contain semantic IDs and compiler messages, never absolute artifact paths, bearer tokens, or source file contents. | malformed request/path-leak tests |
-| Source write-back | Disabled unless the launcher supplies an explicit project root. Analysis never evaluates code; only mapped literal edits are supported. Apply requires a fresh hash, a one-use preview token, explicit confirmation, an atomic replacement, validation, and rollback on failure. | `tests/tsx-writeback.test.mjs` and `tests/studio-source-writeback.test.mjs` |
+| Source write-back | Disabled unless the launcher supplies an explicit project root. Analysis only handles mapped literal edits. Apply requires explicit confirmation of a one-use preview token. Validation reads a staged sibling file. The service rechecks the authored content immediately before atomic replacement. A validation failure discards the staged copy. | `tests/tsx-writeback.test.mjs` and `tests/studio-source-writeback.test.mjs` |
 | Foreign templates | The template bridge accepts only its documented theme/master/placeholder tier. Unknown OOXML must be preserved or diagnosed, never silently treated as editable DeckSpec. | `tests/template-bridge.test.mjs`, [ADR 0008](decisions/0008-isolate-the-foreign-template-adapter.md), and the capability matrix |
 
 ## Local data lifecycle
@@ -60,7 +60,7 @@ rejected even when disguised as PNG/JPEG/GIF. The regression test is named
 PptxGenJS`. Remove the exception as soon as PptxGenJS ships a non-vulnerable
 dependency.
 
-`fast-xml-parser` is pinned to `5.7.0` and Sharp to `0.35.3`; do not downgrade
+`fast-xml-parser` is pinned to `5.12.1` and Sharp to `0.35.6`; do not downgrade
 either without rerunning the production audit and the adversarial import suite.
 
 ## Reporting and response

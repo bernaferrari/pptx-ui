@@ -1,4 +1,5 @@
-import type { DeckPatch, DeckSpec, StudioTarget } from "@pptx-ui/core";
+import type { DeckPatch, DeckSpec } from "@pptx-ui/core";
+import type { StudioTarget } from "@pptx-ui/core/studio";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import type { StudioClient } from "./client";
 import { createStudioState, studioReducer, type StudioSelection, type StudioState } from "./state";

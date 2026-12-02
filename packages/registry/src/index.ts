@@ -1,4 +1,4 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -25,16 +25,63 @@ function baseOf(location: string): string {
 }
 
 function resolveLocation(base: string, child: string): string {
-  if (isHttp(child) || child.startsWith("file:")) return child;
-  if (isHttp(base) || base.startsWith("file:")) return new URL(child, base.endsWith("/") ? base : `${base}/`).href;
+  if (isHttp(base)) {
+    if (child.startsWith("file:") || (!isHttp(child) && /^[a-z][a-z\d+.-]*:/iu.test(child))) {
+      throw new Error(`Remote registries may only reference HTTPS resources: ${child}`);
+    }
+    const location = new URL(child, base.endsWith("/") ? base : `${base}/`);
+    if (!isHttp(location.href) || location.origin !== new URL(base).origin) {
+      throw new Error(`Remote registry reference must stay on ${new URL(base).origin}: ${child}`);
+    }
+    return location.href;
+  }
+  if (base.startsWith("file:")) {
+    if (isHttp(child) || child.startsWith("file:") || isAbsolute(child) || /^[a-z][a-z\d+.-]*:/iu.test(child)) {
+      throw new Error(`Local registries only accept relative source paths: ${child}`);
+    }
+    return new URL(child, base.endsWith("/") ? base : `${base}/`).href;
+  }
+  if (isHttp(child) || child.startsWith("file:") || isAbsolute(child) || /^[a-z][a-z\d+.-]*:/iu.test(child)) {
+    throw new Error(`Local registries only accept relative source paths: ${child}`);
+  }
   return resolve(base, child);
 }
 
 async function readLocation(location: string): Promise<Uint8Array> {
   if (isHttp(location)) {
-    const response = await fetch(location);
+    const response = await fetch(location, { redirect: "error" });
     if (!response.ok) throw new Error(`Registry request failed (${response.status}) for ${location}.`);
-    return new Uint8Array(await response.arrayBuffer());
+    const length = response.headers.get("content-length");
+    const declaredLength = length === null ? undefined : Number(length);
+    if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength > 10 * 1024 * 1024)) {
+      throw new Error(`Registry response is too large for ${location}.`);
+    }
+    const reader = response.body?.getReader();
+    if (!reader) {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 10 * 1024 * 1024) throw new Error(`Registry response is too large for ${location}.`);
+      return bytes;
+    }
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const next = await reader.read();
+        if (next.done) break;
+        total += next.value.byteLength;
+        if (total > 10 * 1024 * 1024) throw new Error(`Registry response is too large for ${location}.`);
+        chunks.push(next.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return bytes;
   }
   const path = location.startsWith("file:") ? fileURLToPath(location) : resolve(location);
   return readFile(path);
@@ -115,19 +162,43 @@ function assertInside(root: string, target: string): void {
   if (difference.startsWith("..") || isAbsolute(difference)) throw new Error(`Registry target escapes project root: ${target}`);
 }
 
+async function assertTargetInside(root: string, target: string): Promise<void> {
+  const rootPath = resolve(root);
+  const existing = await (async (): Promise<string> => {
+    let current = target;
+    while (true) {
+      try {
+        await lstat(current);
+        return current;
+      } catch {
+        const parent = dirname(current);
+        if (parent === current) return current;
+        current = parent;
+      }
+    }
+  })();
+  const realRoot = await realpath(rootPath).catch(() => rootPath);
+  const realExisting = await realpath(existing).catch(() => existing);
+  assertInside(realRoot, realExisting);
+  const stat = await lstat(target).catch(() => undefined);
+  if (stat?.isSymbolicLink()) throw new Error(`Refusing to overwrite symbolic-link registry target: ${target}`);
+}
+
 async function installItem(
   item: RegistryItem,
   itemLocation: string,
   options: InstallRegistryOptions,
-): Promise<InstalledRegistryFile[]> {
+): Promise<{ files: InstalledRegistryFile[]; writes: Array<{ target: string; bytes: Uint8Array }> }> {
   const projectRoot = resolve(options.projectRoot);
   const sourceBase = baseOf(itemLocation);
   const results: InstalledRegistryFile[] = [];
+  const writes: Array<{ target: string; bytes: Uint8Array }> = [];
 
   for (const file of item.files) {
     const source = resolveLocation(sourceBase, file.path);
     const target = resolve(projectRoot, file.target);
     assertInside(projectRoot, target);
+    await assertTargetInside(projectRoot, target);
     const sourceBytes = await readLocation(source);
     const targetExists = await exists(target);
     let unchanged = false;
@@ -146,13 +217,10 @@ async function installItem(
         : targetExists
           ? "updated"
           : "installed";
-    if (!options.dryRun && !unchanged) {
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, sourceBytes);
-    }
+    if (!options.dryRun && !unchanged) writes.push({ target, bytes: sourceBytes });
     results.push({ item: item.name, source, target, status });
   }
-  return results;
+  return { files: results, writes };
 }
 
 /**
@@ -173,6 +241,7 @@ export async function installFromRegistry(
   const files: InstalledRegistryFile[] = [];
   const dependencies = new Set<string>();
   const devDependencies = new Set<string>();
+  const writes: Array<{ target: string; bytes: Uint8Array }> = [];
 
   async function visit(name: string): Promise<void> {
     if (visited.has(name)) return;
@@ -184,7 +253,9 @@ export async function installFromRegistry(
     const item = await loadRegistryItem(location);
     if (item.name !== name) throw new Error(`Registry entry ${name} points to item ${item.name}.`);
     for (const dependency of item.registryDependencies ?? []) await visit(dependency);
-    files.push(...await installItem(item, location, options));
+    const installed = await installItem(item, location, options);
+    files.push(...installed.files);
+    writes.push(...installed.writes);
     for (const dependency of item.dependencies ?? []) dependencies.add(dependency);
     for (const dependency of item.devDependencies ?? []) devDependencies.add(dependency);
     visiting.delete(name);
@@ -193,6 +264,20 @@ export async function installFromRegistry(
   }
 
   await visit(itemName);
+  if (!options.dryRun) {
+    const planned = new Map<string, Uint8Array>();
+    for (const write of writes) {
+      const previous = planned.get(write.target);
+      if (previous !== undefined && Buffer.compare(Buffer.from(previous), Buffer.from(write.bytes)) !== 0) {
+        throw new Error(`Registry items plan conflicting writes for ${write.target}.`);
+      }
+      planned.set(write.target, write.bytes);
+    }
+    for (const [target, bytes] of planned) {
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, bytes);
+    }
+  }
   return {
     items: installedItems,
     files,

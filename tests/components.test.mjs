@@ -12,6 +12,7 @@ function metricSlide(metrics) {
     description: "Every editable leaf is addressable.",
     page: "01 / 01",
     metrics,
+    footer: { left: "Finance committee", right: "Draft" },
   });
 }
 
@@ -69,4 +70,14 @@ test("addressable primitives require region ids at the TypeScript API and derive
   const footer = SlideFooter({ id: "hero--footer", left: "Left", right: "Right" });
   assert.equal(header.props.id, "hero--header");
   assert.equal(footer.props.id, "hero--footer");
+});
+
+test("slide patterns draw no footer unless one is passed", () => {
+  const document = toDeckSpec(Deck({ id: "deck", layout: "wide", children: MetricGridSlide({
+    id: "plain", eyebrow: "RESULTS", title: "No footer by default.", metrics,
+  }) }));
+  const ids = Object.keys(document.structure.nodes);
+  assert.equal(ids.some((id) => id.startsWith("plain--footer")), false);
+  const text = JSON.stringify(document);
+  assert.doesNotMatch(text, /PPTX UI|Components enforce/u);
 });

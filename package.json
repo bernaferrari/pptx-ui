@@ -11,7 +11,7 @@
     "website"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
     "bootstrap:local": "node scripts/link-local-deps.mjs",
@@ -25,6 +25,7 @@
     "test": "node --test tests/*.test.mjs",
     "example": "node examples/research-deck/build.mjs",
     "verify": "npm run clean && npm run bootstrap:local && npm run build && npm test && npm run example",
+    "gallery": "node examples/gallery/build.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "benchmark:studio": "npm run build && npm run website:build && node scripts/studio-benchmark.mjs",
     "security:audit": "node scripts/audit-production.mjs",
@@ -40,6 +41,8 @@
     "@pptx-ui/cli": "workspace:*",
     "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/create": "workspace:*",
+    "@pptx-ui/export": "workspace:*",
     "@pptx-ui/jsx": "workspace:*",
     "@pptx-ui/layout": "workspace:*",
     "@pptx-ui/mcp": "workspace:*",
@@ -47,16 +50,18 @@
     "@pptx-ui/react": "workspace:*",
     "@pptx-ui/registry": "workspace:*",
     "@pptx-ui/render-html": "workspace:*",
+    "@pptx-ui/render-image": "workspace:*",
     "@pptx-ui/render-pptx": "workspace:*",
     "@pptx-ui/tailwind": "workspace:*",
     "@pptx-ui/testing": "workspace:*",
     "@pptx-ui/text": "workspace:*",
-    "@types/node": "^22.15.3",
-    "jszip": "3.10.1",
+    "@types/node": "^26.6.11",
+    "@typescript/typescript6": "^6.0.2",
+    "jszip": "3.10.2",
     "pptxgenjs": "4.0.1",
-    "react": "^18.3.1",
-    "sharp": "0.35.3",
-    "typescript": "^5.8.3",
+    "react": "^19.3.1",
+    "sharp": "0.35.6",
+    "typescript": "^7.0.2",
     "yoga-layout": "^3.2.1"
   },
   "packageManager": "pnpm@10.33.0"

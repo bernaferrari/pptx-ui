@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "name": "research-theme",
   "title": "Research theme",
-  "description": "Copies the semantic brand-theme factory plus the Research Teal and Midnight themes.",
+  "description": "Copies the semantic brand-theme factory plus the Research Teal, Midnight and neutral Zinc (shadcn/ui-style) themes.",
   "type": "registry:theme",
   "dependencies": ["@pptx-ui/core"],
   "files": [

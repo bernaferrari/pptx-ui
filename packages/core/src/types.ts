@@ -1,19 +1,19 @@
+import type { ConnectorPathCommand } from "./connector-geometry.js";
+
 export const PPTX_UI_ELEMENT = Symbol.for("pptx-ui.element");
 /** Marker used by adapters that transform a fully-expanded semantic subtree. */
 export const PPTX_UI_TREE_TRANSFORM = Symbol.for("pptx-ui.tree-transform");
 
-export type PrimitiveType =
-  | "deck"
-  | "slide"
-  | "theme"
-  | "box"
-  | "text"
-  | "shape"
-  | "line"
-  | "image"
-  | "notes"
-  | "table"
-  | "chart";
+export const PRIMITIVE_TYPES = [
+  "deck", "slide", "theme", "box", "text", "shape", "line", "image",
+  "notes", "table", "chart", "group", "connector",
+] as const;
+export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
+
+const primitiveTypes = new Set<string>(PRIMITIVE_TYPES);
+export function isPrimitiveType(value: unknown): value is PrimitiveType {
+  return typeof value === "string" && primitiveTypes.has(value);
+}
 
 export type RawChild = RawElement | string | number | boolean | null | undefined | readonly RawChild[];
 
@@ -126,11 +126,17 @@ export type TextRole =
   | "label"
   | "mono";
 
+/** Built-in names autocomplete. Additional names are checked against the scoped theme at compile time. */
+export type TextRoleName = TextRole | (string & Record<never, never>);
+
 export type TextOverflow = "error" | "shrink" | "truncate" | "clip";
+export type TextWrap = "wrap" | "balance";
 export type TextAlign = "left" | "center" | "right" | "justify";
 export type VerticalAlign = "top" | "middle" | "bottom";
 
 export interface TextStyle extends BaseStyle {
+  /** Balance short paragraphs within their existing line count. Explicit newlines are preserved. */
+  textWrap?: TextWrap;
   color?: ColorValue;
   fontFamily?: FontValue;
   fontSize?: number;
@@ -146,6 +152,34 @@ export interface TextStyle extends BaseStyle {
   textTransform?: "none" | "uppercase" | "lowercase";
 }
 
+/** Content kind a master placeholder reserves space for. */
+export type PlaceholderKind = "body" | "title" | "media";
+
+/** Reserved frame inside a {@link MasterSpec} that slides fill via `placeholderContent`. */
+export interface PlaceholderSpec {
+  id: string;
+  kind: PlaceholderKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Reusable slide chrome. Children render beneath every slide that references
+ * the master (z-order below slide content) with slide-scoped derived ids
+ * `${slideId}:${master.id}:${nodeId}`.
+ */
+export interface MasterSpec {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  /** Background chrome elements (boxes, shapes, text). */
+  children: RawChild[];
+  placeholders?: PlaceholderSpec[];
+}
+
 export interface DeckProps extends SourceProps {
   id?: string;
   title?: string;
@@ -156,6 +190,8 @@ export interface DeckProps extends SourceProps {
   theme?: Theme | ThemeOverride;
   compatibility?: CompatibilityProfile;
   layout?: SlideSizeName | SlideSize;
+  /** Reusable slide masters providing background chrome and placeholder frames. */
+  masters?: MasterSpec[];
 }
 
 export interface ClassNameProps {
@@ -171,11 +207,12 @@ export interface SlideProps extends ClassNameProps, SourceProps {
   style?: BaseStyle;
   theme?: ThemeOverride;
   hidden?: boolean;
+  /** Reference to a `DeckProps.masters` entry providing background chrome. */
+  master?: string;
+  /** Content keyed by placeholder id, rendered inside the master's placeholder frames. */
+  placeholderContent?: Record<string, RawChild>;
 }
 
-export interface ThemeScopeProps extends SourceProps {
-  value: ThemeOverride;
-}
 
 export interface BoxProps extends ClassNameProps, SourceProps {
   id?: string;
@@ -184,22 +221,90 @@ export interface BoxProps extends ClassNameProps, SourceProps {
   theme?: ThemeOverride;
 }
 
+/**
+ * Semantic grouping of children that layout engines treat as a single region.
+ * Carries the same flex styling surface as {@link BoxProps} but expresses intent
+ * (a named region) rather than visual chrome.
+ */
+export interface GroupProps extends ClassNameProps, SourceProps {
+  id?: string;
+  role?: string;
+  style?: BaseStyle;
+  theme?: ThemeOverride;
+}
+
+/** Attachment point of a connector endpoint on the referenced node. */
+export type ConnectorPoint = "top" | "bottom" | "left" | "right" | "center";
+
+/** One end of a {@link ConnectorProps}; `node` is resolved by layout engines. */
+export interface ConnectorEndpoint {
+  /** Explicit id of an existing node anywhere in the deck. */
+  node: string;
+  /**
+   * Where the line attaches. Defaults to `center`, which attaches at the point
+   * where the line toward the other end crosses the node's edge.
+   */
+  point?: ConnectorPoint;
+  /** Space in points between this end and the node edge. Overrides the connector's `gap`. */
+  gap?: number;
+}
+
+/**
+ * `straight` draws one segment. `elbow` draws horizontal and vertical segments
+ * with rounded bends (see `radius`). `curved` draws one smooth S-curve that
+ * leaves and enters each node perpendicular to its side.
+ */
+export type ConnectorRouting = "straight" | "elbow" | "curved";
+/**
+ * Arrowhead kinds, all native PowerPoint line ends: `triangle` (filled),
+ * `stealth` (filled, notched), `arrow` (open chevron), `diamond`, `oval`.
+ */
+export type ConnectorArrow = "none" | "triangle" | "stealth" | "arrow" | "diamond" | "oval";
+/** Arrowhead size relative to the line width: `sm` 2×, `md` 3×, `lg` 5×. */
+export type ConnectorArrowSize = "sm" | "md" | "lg";
+
+/**
+ * Semantic connection between two existing nodes. Normalization keeps the
+ * endpoint references UNRESOLVED; layout engines own translating them into
+ * line geometry once frames are known.
+ */
+export interface ConnectorProps extends ClassNameProps, SourceProps {
+  id?: string;
+  from: ConnectorEndpoint;
+  to: ConnectorEndpoint;
+  /** Defaults to `straight`. */
+  routing?: ConnectorRouting;
+  /** Defaults to the theme's muted foreground. */
+  color?: ColorValue;
+  /** Line width in points. Defaults to 2. Heads scale with it, so a bolder line gets a bolder head. */
+  width?: number;
+  dash?: "solid" | "dash" | "dot";
+  /** Defaults to `none`. */
+  beginArrow?: ConnectorArrow;
+  /** Defaults to `arrow`, an open chevron. Pass `none` for a plain line. */
+  endArrow?: ConnectorArrow;
+  /** Defaults to `lg`. */
+  arrowSize?: ConnectorArrowSize;
+  /** Space in points between each end and its node edge. Defaults to 4. */
+  gap?: number;
+  /** Corner radius in points for `elbow` bends. Defaults to 10; 0 gives square corners. */
+  radius?: number;
+  label?: string;
+}
+
+export interface ThemeScopeProps extends SourceProps {
+  value: ThemeOverride;
+}
+
 export interface TextProps extends ClassNameProps, SourceProps {
   id?: string;
-  role?: TextRole;
+  role?: TextRoleName;
   style?: TextStyle;
   alt?: string;
 }
 
-export type ShapeKind =
-  | "rect"
-  | "roundRect"
-  | "ellipse"
-  | "triangle"
-  | "diamond"
-  | "hexagon"
-  | "arc"
-  | "chevron";
+export const SHAPE_KINDS = ["rect", "roundRect", "ellipse", "triangle", "diamond", "hexagon", "arc", "chevron"] as const;
+export type ShapeKind = typeof SHAPE_KINDS[number];
 
 export interface ShapeProps extends ClassNameProps, SourceProps {
   id?: string;
@@ -216,8 +321,10 @@ export interface LineProps extends ClassNameProps, SourceProps {
   color?: ColorValue;
   width?: number;
   dash?: "solid" | "dash" | "dot";
-  beginArrow?: "none" | "triangle" | "oval";
-  endArrow?: "none" | "triangle" | "oval";
+  beginArrow?: ConnectorArrow;
+  endArrow?: ConnectorArrow;
+  /** Defaults to `md`. */
+  arrowSize?: ConnectorArrowSize;
 }
 
 export type ImageFit = "contain" | "cover" | "fill";
@@ -237,7 +344,13 @@ export interface NotesProps extends SourceProps {
 
 export interface TableColumn {
   header?: string;
+  /**
+   * Column width in points. Widths that total more than the table's frame are
+   * reported as `table/columns-too-wide`. When every column declares a width
+   * and they total less, the columns stretch proportionally to fill the frame.
+   */
   width?: number;
+  /** Applies to the header and data cells. Individual cells may override it. */
   align?: TextAlign;
 }
 
@@ -251,20 +364,45 @@ export interface TableCellObject {
 
 export type TableCell = string | TableCellObject;
 
+/** Which cell edges get a rule: horizontal lines between rows, every edge, or none. */
+export type TableBorders = "rows" | "grid" | "none";
+
 export interface TableProps extends ClassNameProps, SourceProps {
   id?: string;
-  columns?: TableColumn[];
-  rows: TableCell[][];
+  columns?: readonly TableColumn[];
+  rows: readonly (readonly TableCell[])[];
   header?: boolean;
   fontSize?: number;
+  /** Header background. Omit for an unfilled header with a heavier rule beneath it. */
   headerFill?: ColorValue;
   headerColor?: ColorValue;
   borderColor?: ColorValue;
   borderWidth?: number;
+  /** Cell rules. Default `"rows"`: a line under each row and no vertical lines. */
+  borders?: TableBorders;
+  /** Shade every other body row with the theme's muted color. */
+  striped?: boolean;
+  /**
+   * Without an explicit `height` or `flexGrow`, the table is as tall as its rows:
+   * each row gets about 2.5× the font size.
+   */
   style?: BaseStyle;
+  /** Row-budget policy applied during normalization when the table exceeds one slide. */
+  pagination?: TablePagination;
 }
 
-export type ChartKind = "bar" | "line" | "pie";
+/** Row-budget policy for oversized tables. */
+export interface TablePagination {
+  /** Maximum data rows per slide. Must be a positive integer. */
+  rowsPerPage: number;
+  /** `split` paginates continuation rows onto new slides; `error` diagnoses instead. */
+  splitPolicy: "split" | "error";
+  /** Repeat the header row on every continuation page. Default false. */
+  continueHeader?: boolean;
+}
+
+export const CHART_KINDS = ["bar", "line", "pie", "area", "doughnut", "scatter"] as const;
+export type ChartKind = typeof CHART_KINDS[number];
 export type ChartLegendPos = "b" | "t" | "l" | "r";
 
 export interface ChartSeries {
@@ -282,6 +420,13 @@ export interface ChartProps extends ClassNameProps, SourceProps {
   showLegend?: boolean;
   legendPos?: ChartLegendPos;
   style?: BaseStyle;
+  /** Stack series on top of each other. Only valid for `bar` and `area` kinds. */
+  stacked?: boolean;
+  /**
+   * X values for `scatter` charts, one per point per the series' `values`.
+   * When absent, zero-based indices are implied.
+   */
+  xs?: number[];
 }
 
 export interface RawPropsMap {
@@ -296,6 +441,8 @@ export interface RawPropsMap {
   notes: NotesProps;
   table: TableProps;
   chart: ChartProps;
+  group: GroupProps;
+  connector: ConnectorProps;
 }
 
 export type RawTypedElement<K extends PrimitiveType> = RawElement<
@@ -322,10 +469,13 @@ export const SLIDE_SIZES: Record<SlideSizeName, SlideSize> = {
 };
 
 export interface TypographyToken {
+  textWrap?: TextWrap;
   fontFamily: FontValue;
   fontSize: number;
   lineHeight: number;
   fontWeight: 300 | 400 | 500 | 600 | 700 | 800 | 900;
+  italic?: boolean;
+  textTransform?: NonNullable<TextStyle["textTransform"]>;
   letterSpacing?: number;
   color?: ColorValue;
   maxLines?: number;
@@ -382,7 +532,7 @@ export interface Theme {
     display: string;
     [key: string]: string;
   };
-  typography: Record<TextRole, TypographyToken> & Record<string, TypographyToken>;
+  typography: Record<TextRole, TypographyToken> & Record<string, Partial<TypographyToken>>;
   spacing: Record<string, number>;
   radii: Record<string, number>;
   shadows: Record<string, Shadow>;
@@ -421,6 +571,7 @@ export interface ResolvedEdges {
 }
 
 export interface ComputedText {
+  maxLines?: number;
   text: string;
   lines: string[];
   fontFamily: string;
@@ -467,8 +618,9 @@ export interface LayoutNode {
     color: string;
     width: number;
     dash: "solid" | "dash" | "dot";
-    beginArrow: "none" | "triangle" | "oval";
-    endArrow: "none" | "triangle" | "oval";
+    beginArrow: ConnectorArrow;
+    endArrow: ConnectorArrow;
+    arrowSize: ConnectorArrowSize;
   };
   image?: {
     src: string;
@@ -485,6 +637,8 @@ export interface LayoutNode {
     headerColor?: string;
     borderColor?: string;
     borderWidth?: number;
+    borders?: TableBorders;
+    striped?: boolean;
   };
   chart?: {
     kind: ChartKind;
@@ -493,6 +647,40 @@ export interface LayoutNode {
     series: Array<{ name: string; values: number[]; color?: string }>;
     showLegend?: boolean;
     legendPos?: ChartLegendPos;
+    stacked?: boolean;
+    xs?: number[];
+  };
+  /** Endpoint references resolved by layout engines into slide-absolute geometry. */
+  connector?: {
+    fromNodeId: string;
+    fromPoint: ConnectorPoint;
+    toNodeId: string;
+    toPoint: ConnectorPoint;
+    routing: ConnectorRouting;
+    color?: ColorValue;
+    width: number;
+    dash?: "solid" | "dash" | "dot";
+    beginArrow: ConnectorArrow;
+    endArrow: ConnectorArrow;
+    arrowSize: ConnectorArrowSize;
+    fromGap: number;
+    toGap: number;
+    radius: number;
+    label?: string;
+    /** The routed path, slide-absolute, ready to draw; set by layout engines. */
+    path?: ConnectorPathCommand[];
+    /** Resolved start point (slide-absolute); set by layout engines. */
+    x1?: number;
+    y1?: number;
+    /** Resolved end point (slide-absolute); set by layout engines. */
+    x2?: number;
+    y2?: number;
+    /** Intermediate bend points for elbow routing; set by layout engines. */
+    waypoints?: Array<{ x: number; y: number }>;
+    /** Where the label is centered: halfway along the routed path. Set by layout engines. */
+    labelPoint?: { x: number; y: number };
+    /** Set by layout engines when an endpoint could not be resolved on the slide. */
+    unresolved?: boolean;
   };
   children: LayoutNode[];
 }
@@ -538,12 +726,15 @@ export interface NormalizedNode {
   table?: {
     columns: TableColumn[];
     rows: TableCellObject[][];
+    pagination?: TablePagination;
     header: boolean;
     fontSize?: number;
     headerFill?: ColorValue;
     headerColor?: ColorValue;
     borderColor?: ColorValue;
     borderWidth?: number;
+    borders?: TableBorders;
+    striped?: boolean;
   };
   chart?: {
     kind: ChartKind;
@@ -552,6 +743,26 @@ export interface NormalizedNode {
     series: ChartSeries[];
     showLegend?: boolean;
     legendPos?: ChartLegendPos;
+    stacked?: boolean;
+    xs?: number[];
+  };
+  /** UNRESOLVED endpoint references; layout engines resolve frames to line geometry. */
+  connector?: {
+    fromNodeId: string;
+    fromPoint: ConnectorPoint;
+    toNodeId: string;
+    toPoint: ConnectorPoint;
+    routing: ConnectorRouting;
+    color?: ColorValue;
+    width: number;
+    dash?: "solid" | "dash" | "dot";
+    beginArrow: ConnectorArrow;
+    endArrow: ConnectorArrow;
+    arrowSize: ConnectorArrowSize;
+    fromGap: number;
+    toGap: number;
+    radius: number;
+    label?: string;
   };
   theme: Theme;
   children: NormalizedNode[];
@@ -582,6 +793,7 @@ export interface NormalizedDeck {
 
 export interface TextMeasureRequest {
   text: string;
+  textWrap?: TextWrap;
   width?: number;
   height?: number;
   maxLines?: number;

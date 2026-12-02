@@ -12,7 +12,8 @@ const gates = Object.freeze([
   Object.freeze({ name: "documentation", args: ["docs:check"] }),
   Object.freeze({ name: "compiler, viewer, and visual verification", args: ["verify:full"] }),
   Object.freeze({ name: "production dependency audit", args: ["security:audit"] }),
-  Object.freeze({ name: "Studio unit tests", args: ["--dir", "website", "test"] }),
+  // Preview tests wait on a DOM and a compiler response. Run one DOM worker at a time in the release gate.
+  Object.freeze({ name: "Studio unit tests", args: ["--dir", "website", "test", "--maxWorkers=1"] }),
   Object.freeze({ name: "Studio browser tests", args: ["--dir", "website", "test:e2e"] }),
   Object.freeze({ name: "real Studio artifact smoke", args: ["studio:smoke"] }),
   Object.freeze({ name: "Studio performance budgets", args: ["benchmark:studio"] }),

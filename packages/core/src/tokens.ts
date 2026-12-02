@@ -1,3 +1,4 @@
+import { normalizeHexColor } from "./color.js";
 import type { Theme, TokenRef } from "./types.js";
 
 export function token<const Path extends string>(path: Path): TokenRef<Path> {
@@ -30,6 +31,17 @@ export function resolveToken(theme: Theme, value: unknown): unknown {
 export function resolveStringToken(theme: Theme, value: unknown, fallback: string): string {
   const resolved = resolveToken(theme, value);
   return typeof resolved === "string" ? resolved : fallback;
+}
+
+/** Hex literals take precedence. An unprefixed theme color name resolves in the current scope. */
+export function resolveColorToken(theme: Theme, value: unknown, fallback: string): string {
+  const color = resolveStringToken(theme, value, fallback);
+  const literal = /^#?(?:[\da-f]{3}|[\da-f]{6})$/iu.test(color.trim());
+  if (!literal && typeof value === "string" && Object.hasOwn(theme.colors, value)) {
+    return normalizeHexColor(theme.colors[value]!);
+  }
+  if (literal) return normalizeHexColor(color);
+  throw new Error(`Unknown presentation color ${JSON.stringify(color)}. Use a hex color or a color defined in the deck theme.`);
 }
 
 export function resolveNumberToken(theme: Theme, value: unknown, fallback: number): number {

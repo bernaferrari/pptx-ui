@@ -1,4 +1,5 @@
-import { fromDeckSpec, type DeckSpec, type StudioTarget } from "@pptx-ui/core";
+import { fromDeckSpec, type DeckSpec } from "@pptx-ui/core";
+import { type StudioTarget } from "@pptx-ui/core/studio";
 import { parseDeckSpec } from "./serialization";
 
 export const STUDIO_DRAFT_STORAGE_VERSION = 1 as const;
@@ -35,11 +36,21 @@ export interface StudioDraftRepository {
   list(): Promise<readonly StoredStudioDraftV1[]>;
   get(id: string): Promise<StoredStudioDraftV1 | undefined>;
   put(draft: StoredStudioDraftV1): Promise<void>;
+  compareAndSwap(draft: StoredStudioDraftV1, expected: DraftVersion | undefined): Promise<DraftCompareAndSwapResult>;
   delete(id: string): Promise<void>;
   deleteAll(): Promise<void>;
   getPlacementMemory(draftId: string): Promise<StoredPlacementMemoryV1 | undefined>;
   putPlacementMemory(record: StoredPlacementMemoryV1): Promise<void>;
 }
+
+export interface DraftVersion {
+  readonly revision: string;
+  readonly target: StudioTarget;
+}
+
+export type DraftCompareAndSwapResult =
+  | Readonly<{ status: "saved" }>
+  | Readonly<{ status: "conflict"; current?: StoredStudioDraftV1 }>;
 
 export interface IndexedDbDraftRepositoryOptions {
   readonly indexedDB?: IDBFactory;
@@ -152,6 +163,68 @@ export function createIndexedDbDraftRepository(options: IndexedDbDraftRepository
     });
   }
 
+  async function writeDraft(
+    input: StoredStudioDraftV1,
+    expected: DraftVersion | undefined,
+    compareAndSwap: boolean,
+  ): Promise<DraftCompareAndSwapResult> {
+    const draft = migrateStoredDraft(input);
+    const draftBytes = byteSize(draft);
+    if (draftBytes > maxDraftBytes) {
+      throw new StudioDraftStorageError("quota", `This draft exceeds the ${Math.floor(maxDraftBytes / 1024 / 1024)} MiB browser-draft limit.`);
+    }
+    const db = await database;
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(["drafts", "placement-memory"], "readwrite");
+      const store = transaction.objectStore("drafts");
+      const memory = transaction.objectStore("placement-memory");
+      const request = store.getAll();
+      let outcome: DraftCompareAndSwapResult = { status: "saved" };
+      let actionError: unknown;
+      request.addEventListener("success", () => {
+        try {
+          const all = request.result.map(migrateStoredDraft);
+          const current = all.find((item) => item.id === draft.id);
+          if (compareAndSwap && (expected === undefined
+            ? current !== undefined
+            : current?.document.provenance.revision !== expected.revision || current.target !== expected.target)) {
+            outcome = current === undefined ? { status: "conflict" } : { status: "conflict", current };
+            return;
+          }
+          const existing = all.filter((item) => item.id !== draft.id);
+          const retained = [draft, ...existing].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+          let retainedBytes = 0;
+          const keep = new Set<string>();
+          for (const item of retained) {
+            const itemBytes = byteSize(item);
+            if (keep.size >= maxDrafts || retainedBytes + itemBytes > maxTotalBytes) continue;
+            keep.add(item.id);
+            retainedBytes += itemBytes;
+          }
+          if (!keep.has(draft.id)) throw new StudioDraftStorageError("quota", "This draft does not fit within the local browser-draft budget.");
+          store.put(draft);
+          for (const item of existing) {
+            if (keep.has(item.id)) continue;
+            store.delete(item.id);
+            memory.delete(item.id);
+          }
+        } catch (error) {
+          actionError = error;
+          transaction.abort();
+        }
+      }, { once: true });
+      request.addEventListener("error", () => {
+        actionError = databaseError(request.error);
+        transaction.abort();
+      }, { once: true });
+      transaction.addEventListener("complete", () => resolve(outcome), { once: true });
+      transaction.addEventListener("abort", () => reject(actionError ?? databaseError(transaction.error)), { once: true });
+      transaction.addEventListener("error", () => {
+        actionError ??= databaseError(transaction.error);
+      }, { once: true });
+    });
+  }
+
   return Object.freeze({
     list: readAll,
     async get(id: string): Promise<StoredStudioDraftV1 | undefined> {
@@ -170,30 +243,10 @@ export function createIndexedDbDraftRepository(options: IndexedDbDraftRepository
       });
     },
     async put(input: StoredStudioDraftV1) {
-      const draft = migrateStoredDraft(input);
-      const draftBytes = byteSize(draft);
-      if (draftBytes > maxDraftBytes) {
-        throw new StudioDraftStorageError("quota", `This draft exceeds the ${Math.floor(maxDraftBytes / 1024 / 1024)} MiB browser-draft limit.`);
-      }
-      const existing = (await readAll()).filter((item) => item.id !== draft.id);
-      const retained = [draft, ...existing].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      let retainedBytes = 0;
-      const keep = new Set<string>();
-      for (const item of retained) {
-        const itemBytes = byteSize(item);
-        if (keep.size >= maxDrafts || retainedBytes + itemBytes > maxTotalBytes) continue;
-        keep.add(item.id);
-        retainedBytes += itemBytes;
-      }
-      if (!keep.has(draft.id)) throw new StudioDraftStorageError("quota", "This draft does not fit within the local browser-draft budget.");
-      await mutate((store, memory) => {
-        store.put(draft);
-        for (const item of existing) {
-          if (keep.has(item.id)) continue;
-          store.delete(item.id);
-          memory.delete(item.id);
-        }
-      });
+      await writeDraft(input, undefined, false);
+    },
+    compareAndSwap(input: StoredStudioDraftV1, expected: DraftVersion | undefined) {
+      return writeDraft(input, expected, true);
     },
     async delete(id: string) {
       if (!draftId.test(id)) return;

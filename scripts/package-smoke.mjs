@@ -10,7 +10,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const temporary = await mkdtemp(resolve(tmpdir(), "pptx-ui-package-smoke-"));
 const packedDirectory = resolve(temporary, "packed");
 const consumerDirectory = resolve(temporary, "consumer");
-const supportedReactVersions = ["18.3.1"];
+const supportedReactVersions = ["19.3.1"];
 
 function invariant(condition, message) {
   if (!condition) throw new Error(message);
@@ -40,7 +40,15 @@ try {
     invariant(listing.includes("package/package.json"), `${packageJson.name} tarball has no package.json.`);
     invariant(listing.includes("package/dist/index.js"), `${packageJson.name} tarball has no dist/index.js.`);
     invariant(listing.includes("package/dist/index.d.ts"), `${packageJson.name} tarball has no dist/index.d.ts.`);
-    if (packageJson.name === "@pptx-ui/react") invariant(listing.includes("package/README.md"), "@pptx-ui/react tarball has no runtime contract README.");
+    invariant(listing.includes("package/LICENSE"), `${packageJson.name} tarball has no license.`);
+    invariant(listing.includes("package/README.md"), `${packageJson.name} tarball has no README.`);
+    if (packageJson.name === "@pptx-ui/node") {
+      for (const file of ["llms.txt", "authoring.md", "editing.md", "theming.md", "typography.md", "briefing.tsx", "illustration.tsx", "renderer-conformance.v1.json"]) {
+        invariant(listing.includes(`package/docs/${file}`), `Missing installed agent guide ${file}.`);
+      }
+    }
+    if (packageJson.name === "@pptx-ui/tailwind") invariant(listing.includes("package/css-raw.d.ts"), "Packed CSS import declarations are missing.");
+    if (packageJson.name === "@pptx-ui/create") invariant(listing.includes("package/templates/AGENTS.md"), "Missing scaffold agent instructions.");
     invariant(!listing.includes("node_modules") && !listing.includes(".tsbuildinfo"), `${packageJson.name} tarball contains build-only files.`);
 
     const packedManifestText = (await run("tar", ["-xOzf", tarball, "package/package.json"])).stdout;
@@ -48,8 +56,95 @@ try {
     const manifestText = JSON.stringify(packedManifest);
     invariant(!manifestText.includes("workspace:") && !manifestText.includes(root), `${packageJson.name} packed manifest contains a workspace or local path.`);
 
-    tarballs.push({ name: packageJson.name, file: tarball, bytes: (await stat(tarball)).size });
+    tarballs.push({ name: packageJson.name, file: tarball, bytes: (await stat(tarball)).size, manifest: packedManifest });
     dependencies[packageJson.name] = `file:${tarball}`;
+  }
+
+  // Install every package in a consumer that declares only its transitive
+  // runtime dependencies. The old all-packages consumer made undeclared
+  // edges invisible because npm could satisfy them from the consumer root.
+  const packedByName = new Map(tarballs.map((item) => [item.name, item]));
+  const closureFor = (name) => {
+    const seen = new Set();
+    const visit = (current) => {
+      if (seen.has(current)) return;
+      seen.add(current);
+      const manifest = packedByName.get(current)?.manifest;
+      for (const dependency of Object.keys(manifest?.dependencies ?? {})) {
+        if (dependency.startsWith("@pptx-ui/")) visit(dependency);
+      }
+    };
+    visit(name);
+    return seen;
+  };
+  const isolatedRoot = resolve(temporary, "isolated");
+  await mkdir(isolatedRoot, { recursive: true });
+  for (const packageJson of tarballs) {
+    const isolatedDirectory = resolve(isolatedRoot, packageJson.name.replace(/^@pptx-ui\//u, "").replace(/[^a-z0-9._-]+/giu, "-"));
+    await mkdir(isolatedDirectory, { recursive: true });
+    const closure = closureFor(packageJson.name);
+    const isolatedDependencies = {};
+    for (const dependency of closure) {
+      const packed = packedByName.get(dependency);
+      invariant(packed, `${packageJson.name} declares missing packed dependency ${dependency}.`);
+      isolatedDependencies[dependency] = `file:${packed.file}`;
+    }
+    for (const dependency of closure) {
+      const manifest = packedByName.get(dependency)?.manifest;
+      for (const [name, range] of Object.entries(manifest?.dependencies ?? {})) {
+        if (!name.startsWith("@pptx-ui/")) isolatedDependencies[name] = range;
+      }
+      for (const [name, range] of Object.entries(manifest?.peerDependencies ?? {})) {
+        if (!name.startsWith("@pptx-ui/")) isolatedDependencies[name] = range;
+      }
+    }
+    await writeFile(resolve(isolatedDirectory, "package.json"), `${JSON.stringify({
+      name: `pptx-ui-isolated-${packageJson.name.replace(/^@pptx-ui\//u, "")}`,
+      private: true,
+      type: "module",
+      dependencies: isolatedDependencies,
+    }, null, 2)}\n`, "utf8");
+    await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: isolatedDirectory, maxBuffer: 16 * 1024 * 1024 });
+    await run(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(packageJson.name)});`], { cwd: isolatedDirectory, maxBuffer: 8 * 1024 * 1024 });
+    if (packageJson.name === "@pptx-ui/node") {
+      await run(process.execPath, ["--input-type=module", "-e", `
+        import assert from "node:assert/strict";
+        import { createRequire } from "node:module";
+        await import("@pptx-ui/node");
+        const fromNode = createRequire(import.meta.resolve("@pptx-ui/node"));
+        const fromRenderer = createRequire(import.meta.resolve("@pptx-ui/render-pptx"));
+        assert.equal(fromNode.cache[fromNode.resolve("@typescript/typescript6")], undefined, "Eager TSX parser");
+        assert.equal(fromRenderer.cache[fromRenderer.resolve("sharp")], undefined, "Eager image processor");
+      `], { cwd: isolatedDirectory });
+    }
+    if (packageJson.name === "@pptx-ui/export") {
+      await run(process.execPath, ["--input-type=module", "-e", `
+        import assert from "node:assert/strict";
+        import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
+        for (const framework of ["react", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
+          assert.throws(() => import.meta.resolve(framework), { code: "ERR_MODULE_NOT_FOUND" });
+        }
+        const deck = Deck({ id: "report", children: Slide({ id: "overview",
+          children: Text({ id: "headline", role: "title", children: "Weekly report" }) }) });
+        const { bytes, mediaType } = await renderToPptx(deck, { text: "heuristic" });
+        assert.equal(Buffer.from(bytes.subarray(0, 2)).toString(), "PK");
+        assert.equal(new Response(bytes, { headers: { "Content-Type": mediaType } }).headers.get("Content-Type"), mediaType);
+        await import("./node_modules/@pptx-ui/export/examples/weekly-report.mjs");
+      `], { cwd: isolatedDirectory });
+    }
+    if (packageJson.name === "@pptx-ui/core") {
+      await run(process.execPath, ["--input-type=module", "-e", `
+        import assert from "node:assert/strict";
+        import { createDeckSpec } from "@pptx-ui/core";
+        assert.throws(() => import.meta.resolve("react"), { code: "ERR_MODULE_NOT_FOUND" });
+        const spec = createDeckSpec({ type: "deck", props: { id: "clean" }, children: [
+          { type: "slide", props: { id: "one" }, children: [
+            { type: "text", props: { id: "title" }, children: ["Editable"] }
+          ] }
+        ] });
+        assert.equal(spec.data.title, "Editable");
+      `], { cwd: isolatedDirectory });
+    }
   }
 
   await mkdir(consumerDirectory, { recursive: true });
@@ -57,19 +152,20 @@ try {
     name: "pptx-ui-clean-consumer-smoke",
     private: true,
     type: "module",
-    dependencies: { ...dependencies, react: supportedReactVersions[0] },
+    dependencies: { ...dependencies, react: supportedReactVersions[0], "@types/react": "^19.3.3" },
   }, null, 2)}\n`, "utf8");
   await writeFile(resolve(consumerDirectory, "smoke.mjs"), `
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { renderPresentation } from "@pptx-ui/node";
-import { createLayoutEngine } from "@pptx-ui/cli";
-import { createContext, createElement, forwardRef, memo, useContext, useMemo, useState } from "react";
 import {
   Deck as ReactDeck,
+  MetricCard as ReactMetricCard,
   Slide as ReactSlide,
   Text as ReactText,
+  renderPresentation,
   renderReactDeck,
-} from "@pptx-ui/react";
+} from "@pptx-ui/node";
+import { createLayoutEngine } from "@pptx-ui/cli";
+import { createContext, createElement, forwardRef, memo, useContext, useMemo, useState } from "react";
 
 const LabelContext = createContext("missing");
 const PackedTitle = memo(forwardRef(function PackedTitle(_props, _ref) {
@@ -84,10 +180,14 @@ const reactDocument = renderReactDeck(createElement(
   createElement(
     ReactSlide,
     { id: "packed-react-slide", title: "Packed React" },
-    createElement(LabelContext.Provider, { value: "React consumer works" }, createElement(PackedTitle, { key: "title" })),
+    createElement(LabelContext.Provider, { value: "React consumer works" }, [
+      createElement(PackedTitle, { key: "title" }),
+      createElement(ReactMetricCard, { key: "metric", id: "packed-metric", value: "42", label: "Packed component", detail: "React subpath works" }),
+    ]),
   ),
 ));
 if (reactDocument.data["packed-react-title"] !== "React consumer works · stable") throw new Error("Packed React hooks/context evaluation changed.");
+if (reactDocument.data["packed-metric--value"] !== "42") throw new Error("Packed @pptx-ui/node React component facade did not render.");
 
 const deck = Deck({
   id: "clean-consumer",
@@ -146,6 +246,16 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
   }
   collectReactVersions(reactTree);
   invariant(installedReactVersions.size === 1 && installedReactVersions.has(supportedReactVersions[0]), `Packed consumer resolved unexpected React versions: ${[...installedReactVersions].join(", ")}.`);
+  const guide = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide"], { cwd: consumerDirectory });
+  invariant(guide.stdout.includes("pptx-ui guide authoring"), "The installed CLI bin did not print its guide.");
+  const theming = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "theming"], { cwd: consumerDirectory });
+  const themeExample = theming.stdout.match(/```tsx\n([\s\S]+?)\n```/u)?.[1];
+  invariant(themeExample, "The installed shadcn guide is missing its React example.");
+  await writeFile(resolve(consumerDirectory, "theme.tsx"), themeExample);
+  await writeFile(resolve(consumerDirectory, "globals.css"), ":root { --background: #fff; --primary: #176b68; --primary-foreground: #fff; --radius: .5rem; }");
+  await run("npm", ["exec", "--offline", "--", "tsc", "--noEmit", "--strict", "--skipLibCheck", "--jsx", "react-jsx", "--module", "NodeNext", "--target", "ES2022", "theme.tsx"], { cwd: consumerDirectory });
+  await run("npm", ["exec", "--offline", "--", "pptx-ui", "build", "theme.tsx", "--out", "themed", "--strict", "--text", "heuristic"], { cwd: consumerDirectory });
+  invariant((await stat(resolve(consumerDirectory, "themed/theme.pptx"))).size > 0, "The installed shadcn guide did not export a deck.");
   await run(process.execPath, ["smoke.mjs"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 });
   for (const name of ["consumer.pptx", "consumer.html", "consumer.manifest.json", "consumer.diagnostics.json", "consumer.layout.json"]) {
     invariant((await stat(resolve(consumerDirectory, name))).size > 0, `Clean consumer did not create ${name}.`);

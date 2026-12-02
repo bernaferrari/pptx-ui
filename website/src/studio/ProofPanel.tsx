@@ -1,4 +1,4 @@
-import type { StudioCompileSuccess } from "@pptx-ui/core";
+import type { StudioCompileSuccess } from "@pptx-ui/core/studio";
 import type { StudioCompileState } from "./state";
 import { guidanceForDiagnostic } from "./diagnostic-guidance";
 

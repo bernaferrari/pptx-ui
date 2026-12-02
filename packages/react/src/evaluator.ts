@@ -1,7 +1,8 @@
 import * as React from "react";
+import { authoredLocation } from "./jsx-dev-runtime.js";
 import type { ReactElement } from "react";
 import ReactReconciler from "react-reconciler";
-import { DefaultEventPriority, LegacyRoot } from "react-reconciler/constants.js";
+import { DefaultEventPriority, ConcurrentRoot, NoEventPriority } from "react-reconciler/constants.js";
 import { PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM } from "@pptx-ui/core";
 import type { PrimitiveType, RawChild, RawElement, SourceInvocation, SourceLocation } from "@pptx-ui/core";
 import { createElement as createPptxElement } from "@pptx-ui/jsx";
@@ -32,12 +33,8 @@ interface HostMetadataFiber {
   readonly type?: unknown;
   readonly elementType?: unknown;
   readonly memoizedProps?: unknown;
+  readonly pendingProps?: unknown;
   readonly return?: HostMetadataFiber | null;
-  readonly _debugSource?: {
-    readonly fileName?: string;
-    readonly lineNumber?: number;
-    readonly columnNumber?: number;
-  } | null;
 }
 
 interface PrimitiveHostInstance {
@@ -109,7 +106,7 @@ function typeOfFiber(fiber: HostMetadataFiber): unknown {
 }
 
 function propsOfFiber(fiber: HostMetadataFiber): Record<string, unknown> {
-  const props = fiber.memoizedProps;
+  const props = fiber.memoizedProps ?? fiber.pendingProps;
   return typeof props === "object" && props !== null && !Array.isArray(props)
     ? props as Record<string, unknown>
     : {};
@@ -145,13 +142,7 @@ function sourceOfFiber(fiber: HostMetadataFiber): SourceLocation | undefined {
   if (typeof explicit === "object" && explicit !== null && !Array.isArray(explicit)) {
     return sanitizeReactSource(explicit as SourceLocation);
   }
-  const source = fiber._debugSource;
-  if (!source) return undefined;
-  return sanitizeReactSource({
-    ...(source.fileName === undefined ? {} : { file: source.fileName }),
-    ...(source.lineNumber === undefined ? {} : { line: source.lineNumber }),
-    ...(source.columnNumber === undefined ? {} : { column: source.columnNumber }),
-  });
+  return sanitizeReactSource(authoredLocation(propsOfFiber(fiber)));
 }
 
 function componentName(type: unknown): string {
@@ -259,7 +250,14 @@ function createHostInstance(type: string, props: Record<string, unknown>, handle
       children: [],
     };
   }
-  throw new Error(`HTML element <${type}> is not part of the presentation primitive set. Use Box, Text, Shape, Line, or Image.`);
+  throw unsupportedHtmlElement(type);
+}
+
+export function unsupportedHtmlElement(type: string): Error {
+  const suggestion = type === "br"
+    ? 'Insert a newline string {"\\n"} inside Text.'
+    : "Use Box, Text, Shape, Line, or Image.";
+  return new Error(`HTML element <${type}> is not part of the presentation primitive set. ${suggestion}`);
 }
 
 function flatten(value: RawChild | readonly RawChild[]): RawChild[] {
@@ -297,7 +295,7 @@ const STATE_HOOKS = new Set<PropertyKey>(["useReducer", "useState"]);
 let evaluatorOwnsDispatcher = false;
 
 interface ReactInternals {
-  ReactCurrentDispatcher: { current: Record<PropertyKey, unknown> | null };
+  H: Record<PropertyKey, unknown> | null;
 }
 
 function unsupportedEffect(): never {
@@ -316,15 +314,14 @@ function guardUnsupportedHooks(): () => void {
   if (evaluatorOwnsDispatcher) {
     throw new Error("Nested renderReactTree() calls are not supported. Resolve the inner deck before rendering the outer component.");
   }
-  const internals = (React as unknown as {
-    __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED?: ReactInternals;
-  }).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
-  const holder = internals?.ReactCurrentDispatcher;
-  if (!holder) throw new Error("The installed React runtime does not expose the React 18 dispatcher required by @pptx-ui/react.");
-  const descriptor = Object.getOwnPropertyDescriptor(holder, "current");
-  let current = holder.current;
+  const holder = (React as unknown as {
+    __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE?: ReactInternals;
+  }).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  if (!holder) throw new Error("The installed React runtime does not expose the React 19 dispatcher required by @pptx-ui/react.");
+  const descriptor = Object.getOwnPropertyDescriptor(holder, "H");
+  let current = holder.H;
   evaluatorOwnsDispatcher = true;
-  Object.defineProperty(holder, "current", {
+  Object.defineProperty(holder, "H", {
     configurable: true,
     enumerable: descriptor?.enumerable ?? true,
     get: () => current,
@@ -347,10 +344,10 @@ function guardUnsupportedHooks(): () => void {
     },
   });
   return () => {
-    if (descriptor) Object.defineProperty(holder, "current", descriptor);
+    if (descriptor) Object.defineProperty(holder, "H", descriptor);
     else {
-      delete (holder as { current?: unknown }).current;
-      holder.current = current;
+      delete (holder as { H?: unknown }).H;
+      holder.H = current;
     }
     evaluatorOwnsDispatcher = false;
   };
@@ -374,20 +371,49 @@ function remove(parent: { children: HostChild[] }, child: HostChild): void {
   if (index >= 0) parent.children.splice(index, 1);
 }
 
-const reconciler = ReactReconciler<string, Record<string, unknown>, EvaluationContainer, HostInstance, TextInstance, never, never, HostInstance | TextInstance, null, Record<string, unknown>, never, ReturnType<typeof setTimeout>, -1>({
+const hostContext = Object.freeze({});
+let updatePriority: ReactReconciler.EventPriority = NoEventPriority;
+const reconciler = ReactReconciler<
+  string, Record<string, unknown>, EvaluationContainer, HostInstance, TextInstance,
+  never, never, never, never, HostChild, typeof hostContext, never,
+  ReturnType<typeof setTimeout>, -1, null, null, never, never, never, never
+>({
+  rendererVersion: React.version,
+  rendererPackageName: "@pptx-ui/react",
+  extraDevToolsConfig: null,
+  bindToConsole: (_method, args) => () => console.log(...args),
+  NotPendingTransition: null,
+  HostTransitionContext: React.createContext(null),
+  setCurrentUpdatePriority: (priority) => { updatePriority = priority; },
+  getCurrentUpdatePriority: () => updatePriority,
+  resolveUpdatePriority: () => updatePriority || DefaultEventPriority,
+  resetFormInstance: () => undefined,
+  requestPostPaintCallback: (callback) => queueMicrotask(() => callback(performance.now())),
+  shouldAttemptEagerTransition: () => false,
+  trackSchedulerEvent: () => undefined,
+  resolveEventType: () => null,
+  resolveEventTimeStamp: () => -1,
+  maySuspendCommit: () => false,
+  maySuspendCommitOnUpdate: () => false,
+  maySuspendCommitInSyncRender: () => false,
+  preloadInstance: () => true,
+  startSuspendingCommit: () => null,
+  suspendInstance: () => undefined,
+  suspendOnActiveViewTransition: () => undefined,
+  waitForCommitToBeReady: () => null,
+  getSuspendedCommitReason: () => null,
   supportsMutation: true,
   supportsPersistence: false,
   supportsHydration: false,
   isPrimaryRenderer: false,
   warnsIfNotActing: false,
-  getRootHostContext: () => null,
-  getChildHostContext: () => null,
+  getRootHostContext: () => hostContext,
+  getChildHostContext: () => hostContext,
   getPublicInstance: (instance) => instance,
   createInstance: (type, props, _container, _context, handle) => createHostInstance(type, props, handle),
   createTextInstance: (text) => ({ kind: "text", text }),
   appendInitialChild: append,
   finalizeInitialChildren: () => false,
-  prepareUpdate: () => ({}),
   shouldSetTextContent: () => false,
   prepareForCommit: () => null,
   resetAfterCommit: () => undefined,
@@ -395,7 +421,6 @@ const reconciler = ReactReconciler<string, Record<string, unknown>, EvaluationCo
   scheduleTimeout: setTimeout,
   cancelTimeout: clearTimeout,
   noTimeout: -1,
-  getCurrentEventPriority: () => DefaultEventPriority,
   getInstanceFromNode: () => null,
   beforeActiveInstanceBlur: () => undefined,
   afterActiveInstanceBlur: () => undefined,
@@ -421,25 +446,28 @@ const reconciler = ReactReconciler<string, Record<string, unknown>, EvaluationCo
 export const reactTreeEvaluator: ReactTreeEvaluator = Object.freeze({
   evaluate(element: ReactElement) {
     const container: EvaluationContainer = { children: [] };
-    const recoverableErrors: Error[] = [];
+    const renderErrors: unknown[] = [];
+    const recordError = (error: unknown) => { renderErrors.push(error); };
     const restoreDispatcher = guardUnsupportedHooks();
     let root: ReturnType<typeof reconciler.createContainer> | undefined;
     let committed = false;
     let result: RawElement | undefined;
     let failure: unknown;
     try {
-      root = reconciler.createContainer(container, LegacyRoot, null, false, null, "pptx-ui-", (error) => recoverableErrors.push(error), null);
-      reconciler.flushSync(() => {
-        reconciler.updateContainer(element, root!, null, () => { committed = true; });
-      });
+      root = reconciler.createContainer(container, ConcurrentRoot, null, false, null, "pptx-ui-", recordError, recordError, recordError, () => undefined, null);
+      reconciler.updateContainerSync(element, root, null, () => { committed = true; });
+      reconciler.flushSyncWork();
+      if (renderErrors.length > 0) throw renderErrors[0];
       if (!committed) throw new Error("Asynchronous React rendering is not supported while compiling presentations.");
-      if (recoverableErrors.length > 0) throw recoverableErrors[0];
       result = finalizeContainer(container);
     } catch (error) {
       failure = error;
     } finally {
       try {
-        if (root) reconciler.flushSync(() => reconciler.updateContainer(null, root!, null, null));
+        if (root) {
+          reconciler.updateContainerSync(null, root, null, null);
+          reconciler.flushSyncWork();
+        }
       } catch (cleanupError) {
         if (failure === undefined) failure = cleanupError;
       } finally {

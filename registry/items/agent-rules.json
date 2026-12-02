@@ -7,7 +7,7 @@
   "type": "registry:agent",
   "files": [
     {
-      "path": "../../AGENTS.md",
+      "path": "../../packages/create/templates/AGENTS.md",
       "target": "AGENTS.md",
       "type": "registry:agent"
     }

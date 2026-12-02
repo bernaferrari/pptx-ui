@@ -1,0 +1,43 @@
+{
+  "name": "@pptx-ui/export",
+  "version": "0.0.0-alpha.3",
+  "description": "Generate editable PowerPoint downloads from application data in Node.js.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples",
+    "!dist/.tsbuildinfo"
+  ],
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/jsx": "workspace:*",
+    "@pptx-ui/layout": "workspace:*",
+    "@pptx-ui/render-pptx": "workspace:*",
+    "@pptx-ui/text": "workspace:*",
+    "yoga-layout": "^3.2.1"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "peerDependencies": {
+    "@pptx-ui/react": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@pptx-ui/react": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "card",
+  "title": "Card, Badge and Separator",
+  "description": "Copies shadcn-style composable slide parts: Card with CardHeader, CardTitle, CardDescription, CardContent and CardFooter, plus Badge variants and Separator. Every part reads semantic theme tokens.",
+  "type": "registry:component",
+  "registryDependencies": ["research-theme"],
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "files": [
+    {
+      "path": "../../packages/components/src/card.tsx",
+      "target": "components/presentation/card.tsx",
+      "type": "registry:component"
+    }
+  ],
+  "metadata": {
+    "ownership": "source",
+    "variants": {
+      "Card": ["default", "muted", "ghost", "inverted"],
+      "Badge": ["default", "secondary", "outline", "success", "warning", "destructive"]
+    },
+    "compatibility": ["native", "powerpoint-safe", "google-slides-safe", "portable"]
+  }
+}

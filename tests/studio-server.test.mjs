@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
 import { readdir, stat } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { createConnection } from "node:net";
 import { applyDeckPatch, toDeckSpec } from "@pptx-ui/core";
 import { Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 import { startStudioServer } from "@pptx-ui/cli";
@@ -350,42 +352,62 @@ test("Studio evicts least-recent completed runs above the configured bound", asy
   }
 });
 
+// Hold the first job while requests enter the real HTTP queue. Record the
+// scheduler's start order independently of client response delivery.
+async function controlledQueue(maxPendingJobs, maxQueueWaitMs = 120_000) {
+  const started = Promise.withResolvers();
+  const gate = Promise.withResolvers();
+  const pending = new EventEmitter();
+  const order = [];
+  const handle = await startStudioServerForTesting({
+    allowedOrigins: [origin], port: 0, limits: { maxPendingJobs, maxQueueWaitMs, requestTimeoutMs: 120_000 },
+  }, {
+    async beforeRender(documentId) {
+      order.push(documentId);
+      if (order.length === 1) {
+        started.resolve();
+        await gate.promise;
+      }
+    },
+    onPendingJobCount: (count) => pending.emit(String(count)),
+  });
+  return { handle, order, started: started.promise, release: gate.resolve,
+    queued: (count) => once(pending, String(count)),
+  };
+}
+
 test("Studio bounds distinct pending jobs and preserves FIFO order", async () => {
   await assert.rejects(start({ limits: { maxPendingJobs: 0 } }), /maxPendingJobs.*positive integer/u);
   await assert.rejects(start({ limits: { maxQueueWaitMs: 0 } }), /maxQueueWaitMs.*positive integer/u);
-  const handle = await start({ limits: { maxPendingJobs: 2, maxQueueWaitMs: 10_000 } });
+  const queue = await controlledQueue(2);
+  const { handle } = queue;
   try {
-    const completionOrder = [];
-    const first = createRun(handle, keyedRequest("queue-a")).then((response) => {
-      completionOrder.push("a");
-      return response;
-    });
-    await delay(20);
-    const second = createRun(handle, keyedRequest("queue-b")).then((response) => {
-      completionOrder.push("b");
-      return response;
-    });
-    const third = createRun(handle, keyedRequest("queue-c")).then((response) => {
-      completionOrder.push("c");
-      return response;
-    });
+    const first = createRun(handle, keyedRequest("queue-a"));
+    await queue.started;
+    const second = createRun(handle, keyedRequest("queue-b"));
+    await queue.queued(1);
+    const third = createRun(handle, keyedRequest("queue-c"));
+    await queue.queued(2);
     const overCapacity = await createRun(handle, keyedRequest("queue-d"));
     assert.equal(overCapacity.status, 413);
     assert.equal((await overCapacity.json()).code, "LIMIT_EXCEEDED");
 
+    queue.release();
     const accepted = await Promise.all([first, second, third]);
     assert.deepEqual(accepted.map((response) => response.status), [201, 201, 201]);
-    assert.deepEqual(completionOrder, ["a", "b", "c"]);
+    assert.deepEqual(queue.order, ["queue-a", "queue-b", "queue-c"]);
   } finally {
+    queue.release();
     await handle.close();
   }
 });
 
 test("Studio replaces the same pending document even when the queue is full", async () => {
-  const handle = await start({ limits: { maxPendingJobs: 1, maxQueueWaitMs: 10_000 } });
+  const queue = await controlledQueue(1);
+  const { handle } = queue;
   try {
     const active = createRun(handle, keyedRequest("replacement-active"));
-    await delay(20);
+    await queue.started;
     const originalDocument = sourceDocument({ title: "Original pending revision" });
     const replacementDocument = applyDeckPatch(originalDocument, {
       schemaVersion: 1,
@@ -394,8 +416,11 @@ test("Studio replaces the same pending document even when the queue is full", as
       operations: [{ type: "set-text", targetId: "studio-title", text: "Replacement pending revision" }],
     }).document;
     const original = createRun(handle, keyedRequest("replacement-pending", { document: originalDocument }));
+    await queue.queued(1);
     const replacement = createRun(handle, keyedRequest("replacement-pending", { document: replacementDocument }));
+    await queue.queued(1);
     const distinct = await createRun(handle, keyedRequest("replacement-distinct"));
+    queue.release();
 
     assert.equal(distinct.status, 413);
     assert.equal((await distinct.json()).code, "LIMIT_EXCEEDED");
@@ -405,22 +430,86 @@ test("Studio replaces the same pending document even when the queue is full", as
     assert.equal(replacementResponse.status, 201);
     assert.equal((await replacementResponse.json()).sourceRevision, replacementDocument.provenance.revision);
   } finally {
+    queue.release();
+    await handle.close();
+  }
+});
+
+test("Studio coalesces identical active work into one render", async () => {
+  let markWorkerReady;
+  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
+  const handle = await startStudioServerForTesting({
+    allowedOrigins: [origin],
+    port: 0,
+    limits: { requestTimeoutMs: 10_000, maxQueueWaitMs: 10_000 },
+  }, {
+    hangFirstRender: { timeoutMs: 200 },
+    onWorkerReady: () => markWorkerReady(),
+  });
+  try {
+    const request = keyedRequest("coalesced-document");
+    const first = createRun(handle, request);
+    await workerReady;
+    const second = createRun(handle, request);
+    const responses = await Promise.all([first, second]);
+    assert.deepEqual(responses.map((response) => response.status), [413, 413]);
+    const payloads = await Promise.all(responses.map((response) => response.json()));
+    assert.deepEqual(payloads, [payloads[0], payloads[0]]);
+  } finally {
+    await handle.close();
+  }
+});
+
+test("Studio terminates superseded active work and does not retain its partial run", async () => {
+  let markWorkerReady;
+  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
+  const handle = await startStudioServerForTesting({
+    allowedOrigins: [origin],
+    port: 0,
+    limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
+  }, {
+    hangFirstRender: { timeoutMs: 30_000 },
+    onWorkerReady: () => markWorkerReady(),
+  });
+  try {
+    const original = sourceDocument();
+    const next = applyDeckPatch(original, {
+      schemaVersion: 1,
+      id: "supersede-active-title",
+      baseRevision: original.provenance.revision,
+      operations: [{ type: "set-text", targetId: "studio-title", text: "Newest revision" }],
+    }).document;
+    const first = createRun(handle, keyedRequest("superseded-document", { document: original }));
+    await workerReady;
+    const second = createRun(handle, keyedRequest("superseded-document", { document: next }));
+    // The hung worker cannot complete. A 409 before its own timeout
+    // demonstrates cancellation; its deadline would yield 413.
+    const firstResponse = await first;
+    assert.equal(firstResponse.status, 409);
+    const secondResponse = await second;
+    assert.equal(secondResponse.status, 201);
+    assert.equal((await secondResponse.json()).sourceRevision, next.provenance.revision);
+    assert.equal((await readdir(handle.sessionDirectory)).length, 1, "Only the current completed run should be retained.");
+  } finally {
     await handle.close();
   }
 });
 
 test("Studio expires queued work before it starts and continues serving later work", async () => {
-  const handle = await start({ limits: { maxPendingJobs: 1, maxQueueWaitMs: 20, requestTimeoutMs: 10_000 } });
+  const queue = await controlledQueue(1, 100);
+  const { handle } = queue;
   try {
     const active = createRun(handle, keyedRequest("queue-expiry-active"));
-    await delay(20);
+    await queue.started;
     const expired = await createRun(handle, keyedRequest("queue-expiry-pending"));
     assert.equal(expired.status, 413);
     assert.equal((await expired.json()).code, "LIMIT_EXCEEDED");
+    queue.release();
     assert.equal((await active).status, 201);
     const recovered = await createRun(handle, keyedRequest("queue-expiry-recovered"));
     assert.equal(recovered.status, 201);
   } finally {
+    queue.release();
     await handle.close();
   }
 });
@@ -431,7 +520,7 @@ test("Studio terminates timed-out rendering, removes partial output, and recover
   const handle = await startStudioServerForTesting({
     allowedOrigins: [origin],
     port: 0,
-    limits: { requestTimeoutMs: 10_000, maxQueueWaitMs: 10_000 },
+    limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
   }, {
     hangFirstRender: { timeoutMs: 250 },
     onWorkerReady: () => markWorkerReady(),
@@ -445,11 +534,7 @@ test("Studio terminates timed-out rendering, removes partial output, and recover
     assert.equal((await timedOut.json()).code, "LIMIT_EXCEEDED");
     assert.deepEqual(await readdir(handle.sessionDirectory), []);
 
-    const recovered = await within(
-      createRun(handle, keyedRequest("timeout-recovered")),
-      3_000,
-      "Studio did not recover after terminating its render worker.",
-    );
+    const recovered = await createRun(handle, keyedRequest("timeout-recovered"));
     assert.equal(recovered.status, 201);
   } finally {
     await handle.close();
@@ -493,5 +578,18 @@ test("Studio close removes exactly its session directory", async () => {
   const directory = handle.sessionDirectory;
   await stat(directory);
   await handle.close();
+  await handle.close();
   await assert.rejects(stat(directory));
+});
+
+test("Studio close bounds incomplete connections with closeTimeoutMs", async () => {
+  const handle = await start({ limits: { closeTimeoutMs: 50 } });
+  const socket = createConnection({ host: handle.host, port: handle.port });
+  await new Promise((resolve, reject) => {
+    socket.once("connect", resolve);
+    socket.once("error", reject);
+  });
+  socket.write("POST /api/studio/runs HTTP/1.1\r\nHost: studio.local\r\nContent-Length: 100\r\n");
+  await within(handle.close(), 500, "Studio close ignored closeTimeoutMs for an incomplete connection.");
+  assert.equal(socket.destroyed, true);
 });

@@ -2,6 +2,9 @@
 
 Date: 2026-08-21
 
+> Runtime note (2026-08-29): the repository baseline subsequently moved from
+> Node 20 to Node >=22. The original spike wording below is historical.
+
 ## Decision
 
 PPTX UI uses a post-processing step over PptxGenJS output. PptxGenJS 4.0.1

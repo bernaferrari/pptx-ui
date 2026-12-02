@@ -1,6 +1,7 @@
 # ADR 0008: Isolate the foreign PPTX template adapter
 
 Date: 2026-08-21
+Updated: 2026-08-29
 
 ## Status
 
@@ -12,7 +13,7 @@ PPTX UI needs a preservation-oriented bridge for corporate templates without
 turning PresentationML into its semantic authoring model. The chosen public API,
 `@office-kit/pptx` 0.12.0, preserves unknown package parts and exposes the narrow
 layout/placeholder mutations needed by the bridge, but declares Node >=22.18
-while PPTX UI supports Node >=20.
+while PPTX UI's current repository baseline is Node >=22.
 
 ## Decision
 
@@ -20,8 +21,9 @@ while PPTX UI supports Node >=20.
 - Keep opaque foreign bytes and all OOXML-library values inside
   `@pptx-ui/node`/the authenticated local Studio service.
 - Exact-pin `@office-kit/pptx` 0.12.0 as an optional dependency.
-- Refuse template operations below Node 22.18 with a named diagnostic. Do not
-  raise the repository engine.
+- Refuse template operations below Node 22.18 with a named diagnostic. The
+  repository-wide Node >=22 baseline remains independent from this optional
+  adapter's narrower minor-version requirement.
 - Run the existing ZIP central-directory safety scan before library parsing.
 - Permit only explicit add-slide plus text/image placeholder binding in v1.
 - Hash the source package and require the binding document to name that hash and
@@ -33,7 +35,7 @@ while PPTX UI supports Node >=20.
 
 ## Consequences
 
-Node 20 users retain every existing PPTX UI feature but cannot run the optional
+Node 22.0–22.17 users retain every existing PPTX UI feature except the optional
 template bridge. The browser sees stable semantic metadata rather than raw XML.
 The adapter can be replaced without changing DeckSpec, and a dependency upgrade
 must pass malicious-package, binding, preservation, viewer, and full gates.
@@ -41,3 +43,5 @@ must pass malicious-package, binding, preservation, viewer, and full gates.
 This bridge makes no arbitrary-import promise. Unsupported shapes, SmartArt,
 animations, OLE, charts, and other unmodeled content remain opaque OOXML and are
 preserved rather than reconstructed.
+
+The dependency upgrade advances the optional exact pin to 0.30.0. The template corpus and unknown-part preservation tests cover the same boundary.

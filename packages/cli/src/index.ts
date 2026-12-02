@@ -2,15 +2,10 @@ import { watch, type FSWatcher } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { basename, dirname, resolve } from "node:path";
 import {
   compile,
   formatDiagnostic,
-  fromDeckSpec,
-  isDeckSpec,
-  PPTX_UI_ELEMENT,
   type CompileResult,
   type Diagnostic,
   type LayoutEngine,
@@ -23,6 +18,11 @@ import { renderHtml } from "@pptx-ui/render-html";
 import { renderPptx } from "@pptx-ui/render-pptx";
 import { installFromRegistry, validateRegistryTree, type InstallRegistryResult } from "@pptx-ui/registry";
 import { createLayoutSnapshot, diffLayoutSnapshots, type LayoutDifference, type LayoutSnapshot } from "@pptx-ui/testing";
+import { DeckSourceLoader, loadDeckModule, type PreviewErrorDiagnostic } from "./source-loader.js";
+import { PreviewSourceWatchers } from "./preview-source-watchers.js";
+import { injectPreviewClient, renderBuildErrorPage } from "./preview-workbench.js";
+
+export { DeckSourceLoader, getTranspileCount, loadDeckModule } from "./source-loader.js";
 
 export { startStudioServer, type StartStudioServerOptions, type StudioServerHandle, type StudioServerLimits } from "./studio-server.js";
 
@@ -50,116 +50,52 @@ export interface BuildDeckResult {
   layoutSnapshotPath: string;
 }
 
-function isRawElement(value: unknown): value is RawElement {
-  return typeof value === "object" && value !== null && (value as { $$typeof?: unknown }).$$typeof === PPTX_UI_ELEMENT;
-}
-
-const COMPILED_DECK_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
-const SOURCE_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx"]);
-
-async function importDeckExport(absolute: string): Promise<RawElement> {
-  const module = await import(`${pathToFileURL(absolute).href}?pptx-ui=${Date.now()}`) as Record<string, unknown>;
-  const candidate = module.deck ?? module.default;
-  if (isDeckSpec(candidate)) return fromDeckSpec(candidate);
-  if (!isRawElement(candidate)) {
-    throw new Error(`Deck module ${absolute} must export a PPTX UI <Deck> or DeckSpec as \`deck\` or default.`);
+/**
+ * Extracts overlay-ready diagnostics from a thrown build error: either the
+ * structured `diagnostics` array attached by the transpiler/compiler bridge or
+ * a single located authoring error (`source` carries file/line). Exported for
+ * the CLI's friendly failure report.
+ */
+export function previewErrorDiagnostics(error: unknown): PreviewErrorDiagnostic[] | undefined {
+  const entries: PreviewErrorDiagnostic[] = [];
+  const candidates = (error as { diagnostics?: unknown } | null | undefined)?.diagnostics;
+  if (Array.isArray(candidates)) {
+    for (const candidate of candidates) {
+      if (typeof candidate !== "object" || candidate === null) continue;
+      const record = candidate as { message?: unknown; file?: unknown; line?: unknown; source?: unknown };
+      if (typeof record.message !== "string") continue;
+      const source = typeof record.source === "object" && record.source !== null
+        ? record.source as { file?: unknown; line?: unknown }
+        : undefined;
+      const file = typeof record.file === "string"
+        ? record.file
+        : typeof source?.file === "string"
+          ? source.file
+          : undefined;
+      const line = typeof record.line === "number"
+        ? record.line
+        : typeof source?.line === "number"
+          ? source.line
+          : undefined;
+      entries.push({
+        message: record.message,
+        ...(file === undefined ? {} : { file }),
+        ...(line === undefined ? {} : { line }),
+      });
+    }
   }
-  return candidate;
-}
-
-function formatTranspileDiagnostics(diagnostics: readonly ts.Diagnostic[], fileName: string): string {
-  return diagnostics
-    .filter((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-    .map((diagnostic) => {
-      const text = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
-      if (diagnostic.file && diagnostic.start !== undefined) {
-        const { line, character } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
-        return `${diagnostic.file.fileName}:${line + 1}:${character + 1} ${text}`;
+  if (entries.length === 0) {
+    const located = (error as { source?: unknown } | null | undefined)?.source;
+    if (typeof located === "object" && located !== null && error instanceof Error) {
+      const record = located as { file?: unknown; line?: unknown };
+      const file = typeof record.file === "string" ? record.file : undefined;
+      const line = typeof record.line === "number" ? record.line : undefined;
+      if (file !== undefined || line !== undefined) {
+        entries.push({ message: error.message, ...(file === undefined ? {} : { file }), ...(line === undefined ? {} : { line }) });
       }
-      return `${fileName}: ${text}`;
-    })
-    .join("\n");
-}
-
-function assertSingleSourceFile(code: string): void {
-  const relative = /["'](\.[^"']+\.(?:tsx|ts|jsx))["']/iu.exec(code);
-  if (relative?.[1]) {
-    throw new Error(`Source preview compiles one source file. Import compiled JavaScript instead of ${relative[1]}.`);
-  }
-}
-
-function rewriteModuleSpecifiers(code: string, parentFile: string): string {
-  assertSingleSourceFile(code);
-  const parentUrl = pathToFileURL(parentFile);
-  return code.replace(/((?:from|import)\s+)["']([^"']+)["']/gu, (full, prefix: string, spec: string) => {
-    if (spec.startsWith("node:") || spec.startsWith("data:") || spec.startsWith("file:")) return full;
-    if (spec.startsWith("./") || spec.startsWith("../")) {
-      return `${prefix}${JSON.stringify(pathToFileURL(resolve(dirname(parentFile), spec)).href)}`;
     }
-    try {
-      return `${prefix}${JSON.stringify(import.meta.resolve(spec, parentUrl))}`;
-    } catch {
-      throw new Error(`Cannot resolve ${JSON.stringify(spec)} from ${parentFile}.`);
-    }
-  });
-}
-
-function portableSourceFileName(absolute: string, projectRoot = process.cwd()): string {
-  const relativePath = relative(resolve(projectRoot), absolute);
-  const isInsideProject = relativePath.length > 0
-    && relativePath !== ".."
-    && !relativePath.startsWith(`..${sep}`)
-    && !isAbsolute(relativePath);
-  if (isInsideProject) return relativePath.split(sep).join("/");
-
-  // A source file outside the working project may still be previewed, but its
-  // host path must not become authored metadata or leak into portable output.
-  const safeName = basename(absolute)
-    .replace(/[\0-\x1f\x7f/\\]/gu, "-")
-    .replace(/^([A-Za-z][A-Za-z0-9+.-]*):/u, "$1-");
-  return safeName || "deck.tsx";
-}
-
-async function loadSourceDeckModule(absolute: string): Promise<RawElement> {
-  const source = await readFile(absolute, "utf8");
-  assertSingleSourceFile(source);
-  const sourceFileName = portableSourceFileName(absolute);
-  const transpiled = ts.transpileModule(source, {
-    fileName: sourceFileName,
-    reportDiagnostics: true,
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSXDev,
-      jsxImportSource: "@pptx-ui/jsx",
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      esModuleInterop: true,
-      isolatedModules: true,
-      skipLibCheck: true,
-      sourceMap: false,
-    },
-  });
-  const diagnosticText = formatTranspileDiagnostics(transpiled.diagnostics ?? [], sourceFileName);
-  if (diagnosticText) throw new Error(diagnosticText);
-  const rewritten = rewriteModuleSpecifiers(transpiled.outputText, absolute);
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-source-"));
-  const compiledPath = resolve(directory, `${basename(absolute, extname(absolute))}.mjs`);
-  try {
-    await writeFile(compiledPath, rewritten, "utf8");
-    return await importDeckExport(compiledPath);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
   }
-}
-
-export async function loadDeckModule(modulePath: string): Promise<RawElement> {
-  const absolute = resolve(modulePath);
-  const extension = extname(absolute).toLowerCase();
-  if (SOURCE_DECK_EXTENSIONS.has(extension)) return loadSourceDeckModule(absolute);
-  if (!COMPILED_DECK_EXTENSIONS.has(extension)) {
-    throw new Error(`Deck module must be .tsx, .ts, .jsx, .js, .mjs or .cjs. Received ${absolute}.`);
-  }
-  return importDeckExport(absolute);
+  return entries.length > 0 ? entries : undefined;
 }
 
 export async function createLayoutEngine(name: LayoutEngineName = "yoga"): Promise<LayoutEngine> {
@@ -175,6 +111,20 @@ function sourceName(modulePath: string): string {
   return basename(modulePath).replace(/\.(mjs|cjs|js|tsx|ts|jsx)$/iu, "").replace(/[^a-z0-9-_]+/giu, "-").toLowerCase();
 }
 
+/**
+ * Output names are filename stems, never paths. Keeping this check at the
+ * library boundary protects callers that use buildDeck directly as well as
+ * the CLI parser from writing artifacts outside the requested directory.
+ */
+function outputName(value: string): string {
+  const name = value.trim();
+  if (name.length === 0 || name === "." || name === ".." || /[\u0000-\u001f\u007f]/u.test(name) || /[\\/]/u.test(name)) {
+    throw new Error(`Build output name must be a single filename without path separators. Received: ${value}`);
+  }
+  if (name.endsWith(".")) throw new Error(`Build output name must not end with a dot. Received: ${value}`);
+  return name;
+}
+
 function diagnosticsSummary(diagnostics: readonly Diagnostic[]): { errors: number; warnings: number; info: number } {
   return diagnostics.reduce(
     (result, diagnostic) => {
@@ -186,8 +136,18 @@ function diagnosticsSummary(diagnostics: readonly Diagnostic[]): { errors: numbe
   );
 }
 
-export async function buildDeck(options: BuildDeckOptions): Promise<BuildDeckResult> {
-  const element = await loadDeckModule(options.modulePath);
+interface RenderDeckOptions {
+  modulePath: string;
+  outputDirectory: string;
+  name?: string;
+  layout?: LayoutEngineName;
+  text?: TextMeasurerName;
+  strict?: boolean;
+  showFrames?: boolean;
+  cwd?: string;
+}
+
+async function compileAndRenderDeck(element: RawElement, options: RenderDeckOptions): Promise<BuildDeckResult> {
   const layoutEngine = await createLayoutEngine(options.layout);
   const textMeasurer = createTextMeasurer(options.text);
   const compiled = compile(element, {
@@ -197,7 +157,7 @@ export async function buildDeck(options: BuildDeckOptions): Promise<BuildDeckRes
   });
   const outputDirectory = resolve(options.outputDirectory);
   await mkdir(outputDirectory, { recursive: true });
-  const name = options.name ?? sourceName(options.modulePath);
+  const name = outputName(options.name ?? sourceName(options.modulePath));
   const pptxPath = resolve(outputDirectory, `${name}.pptx`);
   const htmlPath = resolve(outputDirectory, `${name}.html`);
   const diagnosticsPath = resolve(outputDirectory, `${name}.diagnostics.json`);
@@ -217,12 +177,22 @@ export async function buildDeck(options: BuildDeckOptions): Promise<BuildDeckRes
     showFrames: options.showFrames ?? false,
   });
   await writeFile(diagnosticsPath, `${JSON.stringify({
-    stats: compiled.stats,
+    stats: reproducibleCompileStats(compiled.stats),
     diagnostics: compiled.diagnostics,
     convertedAssets: pptx.convertedAssets,
   }, null, 2)}\n`, "utf8");
   await writeFile(layoutSnapshotPath, `${JSON.stringify(createLayoutSnapshot(compiled.deck), null, 2)}\n`, "utf8");
   return { compile: compiled, pptxPath, htmlPath, diagnosticsPath, manifestPath, layoutSnapshotPath };
+}
+
+function reproducibleCompileStats(stats: CompileResult["stats"]): Omit<CompileResult["stats"], "durationMs"> {
+  const { durationMs: _durationMs, ...stable } = stats;
+  return stable;
+}
+
+export async function buildDeck(options: BuildDeckOptions): Promise<BuildDeckResult> {
+  const element = await loadDeckModule(options.modulePath);
+  return compileAndRenderDeck(element, options);
 }
 
 export async function lintDeckModule(
@@ -271,7 +241,6 @@ export async function validateRegistry(path: string): Promise<{ name: string; it
   return { name: registry.name, items: registry.itemCount, files: registry.fileCount };
 }
 
-
 export async function snapshotDeckModule(
   modulePath: string,
   outputPath: string,
@@ -319,43 +288,26 @@ interface PreviewState {
   html?: string;
   result?: BuildDeckResult;
   error?: string;
+  /** Structured overlay entries for the latest failed build. */
+  errorDiagnostics?: PreviewErrorDiagnostic[];
+  /** Wall-clock duration of the most recent successful build, in ms. */
+  buildMs?: number;
   generation: number;
-}
-
-function injectPreviewClient(html: string): string {
-  const client = `<script data-pptx-ui-preview>
-(() => {
-  const overlayId = "pptx-ui-build-error";
-  const removeOverlay = () => document.getElementById(overlayId)?.remove();
-  const showError = (message) => {
-    removeOverlay();
-    const overlay = document.createElement("pre");
-    overlay.id = overlayId;
-    overlay.textContent = message;
-    Object.assign(overlay.style, {
-      position: "fixed", left: "16px", right: "16px", bottom: "16px", zIndex: "2147483647",
-      maxHeight: "40vh", overflow: "auto", margin: "0", padding: "16px 18px",
-      whiteSpace: "pre-wrap", font: "12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace",
-      color: "#fff", background: "rgba(122, 20, 35, .96)", border: "1px solid rgba(255,255,255,.25)",
-      borderRadius: "12px", boxShadow: "0 18px 60px rgba(0,0,0,.35)"
-    });
-    document.body.appendChild(overlay);
-  };
-  const events = new EventSource("/events");
-  events.addEventListener("built", () => { removeOverlay(); location.reload(); });
-  events.addEventListener("build-error", (event) => {
-    try { showError(JSON.parse(event.data).message); }
-    catch { showError(event.data || "PPTX UI build failed."); }
-  });
-})();
-</script>`;
-  return html.includes("</body>") ? html.replace("</body>", `${client}</body>`) : `${html}${client}`;
 }
 
 function contentType(pathname: string): string {
   if (pathname.endsWith(".pptx")) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   if (pathname.endsWith(".json")) return "application/json; charset=utf-8";
   return "text/html; charset=utf-8";
+}
+
+/** Upper bound on concurrent `/events` streams; extra requests get 429. */
+const MAX_SSE_CLIENTS = 32;
+
+/** First line of a stored build error, stack frames and length capped. */
+function healthErrorMessage(errorText: string): string {
+  const firstLine = errorText.split("\n", 1)[0] ?? "";
+  return firstLine.length > 200 ? `${firstLine.slice(0, 200)}…` : firstLine;
 }
 
 function send(response: ServerResponse, status: number, type: string, body: string | Buffer): void {
@@ -380,8 +332,10 @@ async function pathExists(path: string): Promise<boolean> {
  * Starts a loopback-first live inspection server for a compiled deck module.
  *
  * Serves a fixed set of generated artifacts rather than an arbitrary directory.
- * `.tsx` / `.ts` / `.jsx` decks are transpiled one file at a time; multi-file
- * TypeScript graphs still need `tsc`, Vite or tsup.
+ * `.tsx` / `.ts` / `.jsx` decks are bundled with their local relative imports;
+ * every graph file is watched and changes trigger a rebuild. The served page
+ * carries the preview workbench chrome: artifact bar, slide pager, structured
+ * error overlay and rebuild-latency display over the compiler's own HTML.
  */
 export async function startDevServer(options: DevServerOptions): Promise<DevServerHandle> {
   const modulePath = resolve(options.modulePath);
@@ -391,22 +345,54 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const outputDirectory = await mkdtemp(resolve(tmpdir(), "pptx-ui-preview-"));
   const state: PreviewState = { generation: 0 };
   const clients = new Set<ServerResponse>();
-  const watchers: FSWatcher[] = [];
   let closed = false;
   let building: Promise<void> | undefined;
   let queued = false;
   let debounce: NodeJS.Timeout | undefined;
   let buildSerial = 0;
+  const schedule = (): void => {
+    if (closed) return;
+    clearTimeout(debounce);
+    debounce = setTimeout(() => void rebuild(), 120);
+  };
+
+  const sources = new PreviewSourceWatchers(schedule);
+  const assetWatchers: FSWatcher[] = [];
+  const watchPath = (path: string, recursive: boolean, watchers: FSWatcher[]): void => {
+    if (closed) return;
+    let watcher: FSWatcher;
+    try {
+      watcher = watch(path, { recursive }, schedule);
+    } catch {
+      watcher = watch(path, schedule);
+    }
+    watchers.push(watcher);
+    // A watcher created while close() tears the set down must not outlive it.
+    if (closed) watcher.close();
+  };
+
+  const closeWatchers = (watchers: FSWatcher[]): void => {
+    for (const watcher of watchers) watcher.close();
+    watchers.length = 0;
+  };
+
+  const assets = resolve(assetRoot, "assets");
+  if (await pathExists(assets)) watchPath(assets, true, assetWatchers);
 
   const broadcast = (event: "built" | "build-error", payload: Record<string, unknown>): void => {
     const message = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
     for (const client of clients) client.write(message);
   };
 
+  const loader = new DeckSourceLoader(resolve(outputDirectory, "bundle"));
+
   const performBuild = async (): Promise<void> => {
     const buildDirectory = resolve(outputDirectory, `build-${String(++buildSerial).padStart(4, "0")}`);
+    const startedAt = Date.now();
     try {
-      const result = await buildDeck({
+      const element = await loader.load(modulePath, (file) => sources.track(file));
+      sources.finish(true);
+      const result = await compileAndRenderDeck(element, {
         modulePath,
         outputDirectory: buildDirectory,
         name: "deck",
@@ -415,27 +401,44 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
         strict: options.strict ?? false,
         cwd: assetRoot,
       });
-      const html = injectPreviewClient(await readFile(result.htmlPath, "utf8"));
+      const diagnostics = result.compile.diagnostics;
+      const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
+      const warnings = diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length;
+      const html = injectPreviewClient(await readFile(result.htmlPath, "utf8"), {
+        slideCount: result.compile.stats.slideCount,
+        errors,
+        warnings,
+      });
+      const buildMs = Date.now() - startedAt;
       const previousDirectory = state.result ? dirname(state.result.pptxPath) : undefined;
       state.result = result;
       state.html = html;
       delete state.error;
+      delete state.errorDiagnostics;
+      state.buildMs = buildMs;
       state.generation += 1;
+      console.log(`[pptx-ui preview] rebuilt deck in ${String(buildMs)} ms (generation ${String(state.generation)}, ${String(errors)} errors, ${String(warnings)} warnings)`);
       broadcast("built", {
         generation: state.generation,
         sourceRevision: result.compile.deck.sourceRevision,
-        errors: result.compile.diagnostics.filter((diagnostic) => diagnostic.severity === "error").length,
-        warnings: result.compile.diagnostics.filter((diagnostic) => diagnostic.severity === "warning").length,
+        ms: buildMs,
+        errors,
+        warnings,
       });
       if (previousDirectory && previousDirectory !== buildDirectory) {
         void rm(previousDirectory, { recursive: true, force: true }).catch(() => undefined);
       }
     } catch (error) {
+      sources.finish(false);
       await rm(buildDirectory, { recursive: true, force: true });
       const message = error instanceof Error ? error.stack ?? error.message : String(error);
+      const errorDiagnostics = previewErrorDiagnostics(error);
       state.error = message;
-      broadcast("build-error", { message });
-      if (!state.result) throw error;
+      if (errorDiagnostics) state.errorDiagnostics = errorDiagnostics; else delete state.errorDiagnostics;
+      broadcast("build-error", errorDiagnostics ? { message, diagnostics: errorDiagnostics } : { message });
+      // A failed initial build must not kill the server: the page and SSE
+      // stream below serve the structured error until a rebuild succeeds.
+      console.error("[pptx-ui preview] initial build failed; serving the error page. Fix the deck or save to retry.");
     }
   };
 
@@ -458,12 +461,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     }
   };
 
-  try {
-    await rebuild();
-  } catch (error) {
-    await rm(outputDirectory, { recursive: true, force: true });
-    throw error;
-  }
+  await rebuild();
 
   const server = createServer(async (request, response) => {
     try {
@@ -474,6 +472,10 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
         return;
       }
       if (pathname === "/events") {
+        if (clients.size >= MAX_SSE_CLIENTS) {
+          send(response, 429, "text/plain; charset=utf-8", "Too many preview event streams\n");
+          return;
+        }
         response.writeHead(200, {
           "content-type": "text/event-stream; charset=utf-8",
           "cache-control": "no-store",
@@ -481,7 +483,17 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           "x-accel-buffering": "no",
         });
         response.write(`event: ready\ndata: ${JSON.stringify({ generation: state.generation })}\n\n`);
+        // A browser opened after a failed initial build must receive the
+        // current failure too; otherwise it only sees `ready` and waits
+        // forever for an event that was broadcast before it connected.
+        if (state.error !== undefined) {
+          response.write(`event: build-error\ndata: ${JSON.stringify({
+            message: state.error,
+            ...(state.errorDiagnostics === undefined ? {} : { diagnostics: state.errorDiagnostics }),
+          })}\n\n`);
+        }
         clients.add(response);
+        response.on("error", () => clients.delete(response));
         request.on("close", () => clients.delete(response));
         return;
       }
@@ -490,13 +502,19 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           status: state.error ? "degraded" : "ok",
           generation: state.generation,
           sourceRevision: state.result?.compile.deck.sourceRevision,
-          error: state.error,
+          ...(state.error === undefined ? {} : { error: healthErrorMessage(state.error) }),
         }, null, 2)}\n`);
         return;
       }
       if (pathname === "/") {
-        const html = state.html ?? `<pre>${state.error ?? "PPTX UI preview is building."}</pre>`;
-        send(response, state.html ? 200 : 503, contentType("index.html"), html);
+        if (state.html) {
+          send(response, 200, contentType("index.html"), state.html);
+          return;
+        }
+        send(response, 503, contentType("index.html"), renderBuildErrorPage(
+          state.errorDiagnostics ?? [],
+          state.error ?? "PPTX UI preview is building.",
+        ));
         return;
       }
       const artifacts = state.result;
@@ -529,6 +547,10 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       });
     });
   } catch (error) {
+    closed = true;
+    clearTimeout(debounce);
+    sources.close();
+    closeWatchers(assetWatchers);
     await rm(outputDirectory, { recursive: true, force: true });
     throw error;
   }
@@ -536,39 +558,41 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   if (!address || typeof address === "string") throw new Error("Unable to determine preview server address.");
   const url = `http://${host.includes(":") ? `[${host}]` : host}:${address.port}`;
 
-  const schedule = (): void => {
-    if (closed) return;
-    if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(() => void rebuild(), 120);
-  };
-  const watchPath = (path: string, recursive: boolean): void => {
-    try {
-      watchers.push(watch(path, { recursive }, schedule));
-    } catch {
-      watchers.push(watch(path, schedule));
-    }
-  };
-  watchPath(dirname(modulePath), true);
-  const assets = resolve(assetRoot, "assets");
-  if (assets !== dirname(modulePath) && await pathExists(assets)) watchPath(assets, true);
-
   const heartbeat = setInterval(() => {
-    for (const client of clients) client.write(": heartbeat\n\n");
+    for (const client of clients) {
+      // Prune sockets that died without a close event so the client cap
+      // reflects live streams only.
+      if (!client.write(": heartbeat\n\n")) continue;
+      if (client.writableEnded || client.destroyed) clients.delete(client);
+    }
   }, 15_000);
   heartbeat.unref();
-
+  let closePromise: Promise<void> | undefined;
   const close = async (): Promise<void> => {
-    if (closed) return;
+    if (closePromise) return closePromise;
     closed = true;
-    if (debounce) clearTimeout(debounce);
+    clearTimeout(debounce);
     clearInterval(heartbeat);
-    for (const watcher of watchers) watcher.close();
+    // Wait for an in-flight rebuild so it cannot recreate watchers or
+    // touch state after teardown.
+    while (building !== undefined) {
+      try {
+        await building;
+      } catch {
+        // Build failures must not prevent teardown.
+      }
+    }
+    sources.close();
+    closeWatchers(assetWatchers);
     for (const client of clients) client.end();
     clients.clear();
-    await new Promise<void>((resolveClose, rejectClose) => {
-      server.close((error) => error ? rejectClose(error) : resolveClose());
-    });
-    await rm(outputDirectory, { recursive: true, force: true });
+    closePromise = (async (): Promise<void> => {
+      await new Promise<void>((resolveClose, rejectClose) => {
+        server.close((error) => error ? rejectClose(error) : resolveClose());
+      });
+      await rm(outputDirectory, { recursive: true, force: true });
+    })();
+    return closePromise;
   };
 
   return {

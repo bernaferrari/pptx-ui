@@ -20,7 +20,7 @@ const colors: SemanticColors = {
   secondary: "E8F3F1",
   secondaryForeground: "145C59",
   muted: "EEF1F4",
-  mutedForeground: "687683",
+  mutedForeground: "626F7C",
   accent: "E9E7FF",
   accentForeground: "5145A6",
   accentInk: "5145A6",

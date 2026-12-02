@@ -19,11 +19,20 @@ function subtreeIds(document: DeckSpec, rootId: string): readonly string[] {
   return ids;
 }
 
-function serializedProps(document: DeckSpec, node: DeckSpecNode, id: string): Readonly<Record<string, unknown>> {
+function remapEndpoint(endpoint: unknown, mapped: ReadonlyMap<string, string>): unknown {
+  if (typeof endpoint !== "object" || endpoint === null || !("node" in endpoint) || typeof endpoint.node !== "string") return endpoint;
+  return { ...endpoint, node: mapped.get(endpoint.node) ?? endpoint.node };
+}
+
+function serializedProps(document: DeckSpec, node: DeckSpecNode, id: string, mapped: ReadonlyMap<string, string>): Readonly<Record<string, unknown>> {
   const asset = document.assets[node.id];
   return Object.freeze({
     ...node.props,
     id,
+    ...(node.type === "connector" ? {
+      from: remapEndpoint(node.props.from, mapped),
+      to: remapEndpoint(node.props.to, mapped),
+    } : {}),
     ...(asset === undefined ? {} : {
       src: asset.src,
       ...(asset.alt === undefined ? {} : { alt: asset.alt }),
@@ -49,6 +58,7 @@ export function serializeDeckSpecSubtree(
   const targetRootId = options.rootId ?? sourceRootId;
   const ids = subtreeIds(document, sourceRootId);
   const mapped = new Map(ids.map((id) => {
+    if (targetRootId === sourceRootId) return [id, id] as const;
     if (id === sourceRootId) return [id, targetRootId] as const;
     if (id.startsWith(`${sourceRootId}--`)) return [id, `${targetRootId}${id.slice(sourceRootId.length)}`] as const;
     return [id, `${targetRootId}--${safeIdSegment(id)}`] as const;
@@ -67,7 +77,7 @@ export function serializeDeckSpecSubtree(
     for (const child of childrenOf(document, node.id)) children.push(serialize(child));
     return Object.freeze({
       type: node.type,
-      props: serializedProps(document, node, id),
+      props: serializedProps(document, node, id, mapped),
       children: Object.freeze(children),
       ...(node.key === undefined ? {} : { key: node.key }),
     });

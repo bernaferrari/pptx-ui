@@ -53,6 +53,33 @@ describe("IndexedDB Studio drafts", () => {
     expect((await store.list()).map((draft) => draft.id)).toEqual(["draft_3", "draft_2"]);
   });
 
+  it("compares and swaps a draft atomically without overwriting a newer revision", async () => {
+    const store = repository();
+    const document = studioTestDocument();
+    const first = createStudioDraft({ id: "shared_draft", name: "Shared", target: "wide", document, updatedAt: "2026-08-21T10:00:00.000Z" });
+    expect(await store.compareAndSwap(first, undefined)).toEqual({ status: "saved" });
+
+    const remote = createStudioDraft({ ...first, target: "portrait", updatedAt: "2026-08-21T11:00:00.000Z" });
+    expect(await store.compareAndSwap(remote, { revision: document.provenance.revision, target: "wide" })).toEqual({ status: "saved" });
+
+    const stale = createStudioDraft({ ...first, name: "Stale tab", updatedAt: "2026-08-21T12:00:00.000Z" });
+    const result = await store.compareAndSwap(stale, { revision: document.provenance.revision, target: "wide" });
+    expect(result).toEqual({ status: "conflict", current: remote });
+    expect(await store.get(first.id)).toEqual(remote);
+  });
+
+  it("applies retention inside the same transaction for concurrent writes", async () => {
+    const store = repository({ maxDrafts: 2 });
+    const document = studioTestDocument();
+    const drafts = [
+      createStudioDraft({ id: "concurrent_1", name: "One", target: "wide", document, updatedAt: "2026-08-21T10:00:00.000Z" }),
+      createStudioDraft({ id: "concurrent_2", name: "Two", target: "wide", document, updatedAt: "2026-08-21T11:00:00.000Z" }),
+      createStudioDraft({ id: "concurrent_3", name: "Three", target: "wide", document, updatedAt: "2026-08-21T12:00:00.000Z" }),
+    ];
+    await Promise.all(drafts.map((draft) => store.put(draft)));
+    expect((await store.list()).map((draft) => draft.id)).toEqual(["concurrent_3", "concurrent_2"]);
+  });
+
   it("has an explicit migration hook and rejects invalid records safely", () => {
     const document = studioTestDocument();
     expect(() => migrateStoredDraft({ storageVersion: 2, id: "future", document })).toThrow(/version 2/u);

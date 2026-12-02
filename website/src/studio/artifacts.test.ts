@@ -1,4 +1,4 @@
-import type { StudioArtifactDescriptor } from "@pptx-ui/core";
+import type { StudioArtifactDescriptor } from "@pptx-ui/core/studio";
 import { describe, expect, it, vi } from "vitest";
 import type { StudioClient } from "./client";
 import { artifactFilename, downloadStudioArtifact, safeArtifactBaseName, validateArtifactBlob } from "./artifacts";

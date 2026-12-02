@@ -53,7 +53,8 @@ const nodeTypesCandidates = [
   resolve(globalRoot, "pptxgenjs/node_modules/@types/node"),
   resolve(globalRoot, "ts-node/node_modules/@types/node"),
 ];
-for (const candidate of nodeTypesCandidates) {
+const installedNodeTypes = await stat(resolve(nodeModules, "@types/node")).catch(() => undefined);
+for (const candidate of installedNodeTypes ? [] : nodeTypesCandidates) {
   try {
     await lstat(candidate);
     await replaceLink(candidate, resolve(nodeModules, "@types/node"));

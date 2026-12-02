@@ -23,7 +23,7 @@ for (const file of files) {
     const raw = match[1]?.trim();
     if (!raw || /^(?:https?:|mailto:|#)/u.test(raw)) continue;
     const targetText = raw.startsWith("<") && raw.endsWith(">") ? raw.slice(1, -1) : raw;
-    const target = decodeURIComponent(targetText.split("#", 1)[0] ?? "");
+    const target = decodeURIComponent(targetText.split(/[?#]/u, 1)[0] ?? "");
     if (!target) continue;
     try {
       await stat(resolve(dirname(file), target));

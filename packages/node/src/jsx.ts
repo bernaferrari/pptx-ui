@@ -1,0 +1,20 @@
+/** Convenience re-export. Install @pptx-ui/jsx directly for React-free authoring. */
+export {
+  Box,
+  Chart,
+  Column,
+  Connector,
+  Deck,
+  Grid,
+  Group,
+  Image,
+  Line,
+  Notes,
+  Row,
+  Shape,
+  Slide,
+  Stack,
+  Table,
+  Text,
+  ThemeProvider,
+} from "@pptx-ui/jsx";

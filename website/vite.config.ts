@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
 
+import { docsPlugin } from "./scripts/docs-plugin.mjs";
+
 const studioUrl = process.env.PPTX_UI_STUDIO_URL;
 const studioToken = process.env.PPTX_UI_STUDIO_TOKEN;
 const studioOrigin = process.env.PPTX_UI_WEBSITE_ORIGIN;
@@ -48,8 +50,9 @@ function studioRuntimePlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), studioRuntimePlugin()],
+export default defineConfig(({ mode }) => ({
+  cacheDir: mode === "standalone" ? "node_modules/.vite-standalone" : "node_modules/.vite",
+  plugins: [react(), tailwindcss(), docsPlugin(), studioRuntimePlugin()],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -57,6 +60,7 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    rolldownOptions: { input: ["index.html", "docs/index.html"] },
   },
   server: studioUrl ? {
     hmr: false,
@@ -76,6 +80,8 @@ export default defineConfig({
   preview: { headers: securityHeaders },
   test: {
     environment: "jsdom",
+    // Each worker loads an independent DOM. Bound their contention with the editor's async UI tests.
+    maxWorkers: 2,
     setupFiles: "./src/test-setup.ts",
   },
-});
+}));

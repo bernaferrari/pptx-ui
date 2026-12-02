@@ -11,7 +11,7 @@ import {
   serializeRawElement,
   toDeckSpec,
 } from "@pptx-ui/core";
-import { Box, Deck, Image, Notes, Shape, Slide, Text } from "@pptx-ui/jsx";
+import { Box, Chart, Deck, Image, Notes, Shape, Slide, Text } from "@pptx-ui/jsx";
 import {
   Deck as ReactDeck,
   Image as ReactImage,
@@ -237,4 +237,107 @@ test("the Node facade compiles a DeckSpec without extra package imports", async 
   });
   assert.equal(result.compile.stats.slideCount, 1);
   assert.ok(result.outputPath.endsWith("deck.pptx"));
+});
+
+test("DeckSpec persists element keys across a JSON round trip and keeps revisions aligned", () => {
+  const source = Deck({
+    id: "keyed-deck",
+    title: "Keyed",
+    layout: { width: 320, height: 180 },
+    theme: { slide: { padding: 0 } },
+    children: Slide({
+      id: "keyed-slide",
+      style: { padding: 0 },
+      children: [
+        Text({ id: "keyed-title", role: "title", style: { width: 280, height: 42 }, children: "Keyed child", key: "hero" }),
+        Text({ id: "keyed-note", style: { width: 280, height: 42 }, children: "Also keyed", key: "note" }),
+      ],
+    }),
+  });
+
+  const document = toDeckSpec(source, { source: "jsx" });
+  assert.equal(document.structure.nodes["keyed-title"].key, "hero");
+  assert.equal(document.structure.nodes["keyed-note"].key, "note");
+  assert.equal("key" in document.structure.nodes["keyed-deck"], false);
+
+  const json = JSON.parse(JSON.stringify(document));
+  const restored = fromDeckSpec(json);
+  const keys = restored.children[0].children
+    .filter((node) => typeof node === "object" && node !== null && "key" in node)
+    .map((node) => node.key);
+  assert.deepEqual(keys.sort(), ["hero", "note"]);
+  assert.equal(computeDeckRevision(restored), json.provenance.revision);
+});
+
+test("DeckSpec preserves images in reusable masters and placeholder content", () => {
+  const source = Deck({
+    id: "master-roundtrip-deck",
+    layout: { width: 320, height: 180 },
+    masters: [{
+      id: "brand",
+      name: "Brand",
+      width: 320,
+      height: 180,
+      children: [Image({ id: "master-mark", src: "assets/master.svg", alt: "Master mark" })],
+      placeholders: [{ id: "hero", kind: "media", x: 20, y: 20, width: 100, height: 80 }],
+    }],
+    children: Slide({
+      id: "master-slide",
+      master: "brand",
+      placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) },
+    }),
+  });
+  const document = toDeckSpec(source);
+  const json = JSON.parse(JSON.stringify(document));
+  const restored = fromDeckSpec(json);
+  const masters = restored.props.masters;
+  assert.equal(masters[0].children[0].props.src, "assets/master.svg");
+  const placeholder = restored.children[0].props.placeholderContent.hero;
+  assert.equal(placeholder.props.src, "assets/hero.svg");
+  assert.equal(computeDeckRevision(restored), document.provenance.revision);
+
+  const repeated = Deck({
+    ...source.props,
+    children: [
+      Slide({ id: "master-slide-1", master: "brand", placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) } }),
+      Slide({ id: "master-slide-2", master: "brand", placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) } }),
+    ],
+  });
+  const compiled = compile(repeated, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer(), lint: false });
+  const ids = compiled.deck.slides.flatMap((slide) => slide.nodes.flatMap(function walk(node) { return [node.id, ...node.children.flatMap(walk)]; }));
+  assert.equal(new Set(ids).size, ids.length, "expanded master nodes have unique ids across slides");
+});
+
+test("DeckSpec validation rejects dangling, cyclic, and orphaned graph nodes", () => {
+  const document = toDeckSpec(sharedDeck("strict graph"));
+  const dangling = JSON.parse(JSON.stringify(document));
+  dangling.structure.nodes["shared-slide"].childIds = ["missing-child"];
+  assert.equal(isDeckSpec(dangling), false);
+
+  const cyclic = JSON.parse(JSON.stringify(document));
+  cyclic.structure.nodes["shared-slide"].childIds = ["shared-deck"];
+  assert.equal(isDeckSpec(cyclic), false);
+
+  const orphaned = JSON.parse(JSON.stringify(document));
+  orphaned.structure.nodes.orphan = { id: "orphan", type: "text", props: { id: "orphan" }, childIds: [] };
+  orphaned.data.orphan = "not reachable";
+  assert.equal(isDeckSpec(orphaned), false);
+});
+
+test("normalization fails instead of dropping unsupported chart options or placeholders", () => {
+  const invalidChart = Deck({
+    id: "invalid-chart-deck",
+    children: Slide({
+      id: "invalid-chart-slide",
+      children: Chart({ kind: "line", stacked: true, categories: ["A"], series: [{ name: "S", values: [1] }] }),
+    }),
+  });
+  assert.throws(() => compile(invalidChart, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }), /CHA001/u);
+
+  const invalidPlaceholder = Deck({
+    id: "invalid-placeholder-deck",
+    masters: [{ id: "brand", name: "Brand", width: 320, height: 180, children: [], placeholders: [] }],
+    children: Slide({ id: "invalid-placeholder-slide", master: "brand", placeholderContent: { missing: Text({ children: "Dropped?" }) } }),
+  });
+  assert.throws(() => compile(invalidPlaceholder, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }), /unknown placeholder/u);
 });

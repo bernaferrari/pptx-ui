@@ -5,12 +5,30 @@
     "outDir": "dist",
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
-  "include": ["src/**/*.ts"],
+  "include": [
+    "src/**/*.ts"
+  ],
   "references": [
-    { "path": "../core" },
-    { "path": "../layout" },
-    { "path": "../node" },
-    { "path": "../testing" },
-    { "path": "../text" }
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../layout"
+    },
+    {
+      "path": "../node"
+    },
+    {
+      "path": "../text"
+    },
+    {
+      "path": "../render-html"
+    },
+    {
+      "path": "../render-image"
+    },
+    {
+      "path": "../components"
+    }
   ]
 }

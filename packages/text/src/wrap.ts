@@ -1,3 +1,5 @@
+import type { TextWrap } from "@pptx-ui/core";
+
 export interface FontMeasureStyle {
   fontFamily: string;
   fontSize: number;
@@ -42,38 +44,67 @@ function wrapParagraph(
   if (!Number.isFinite(maxWidth)) return [paragraph];
   if (maxWidth <= 0) return [paragraph];
 
-  const tokens = paragraph.match(/\s+|\S+/gu) ?? [paragraph];
+  // NBSP and narrow NBSP join words into one token, as in "10 am" or "25 kg".
+  const tokens = paragraph.match(/[^\S\u00a0\u202f]+|[\S\u00a0\u202f]+/gu) ?? [];
   const lines: string[] = [];
   let line = "";
+  let space = "";
 
   for (const token of tokens) {
-    const isWhitespace = /^\s+$/u.test(token);
-    if (isWhitespace && line.length === 0) continue;
-    const candidate = line + token;
-    if (measure(candidate.trimEnd(), style) <= maxWidth) {
+    if (/^[^\S\u00a0\u202f]/u.test(token)) {
+      space = line ? token : "";
+      continue;
+    }
+
+    const candidate = line + space + token;
+    space = "";
+    if (measure(candidate, style) <= maxWidth) {
       line = candidate;
       continue;
     }
 
-    if (line.trim().length > 0) {
-      lines.push(line.trimEnd());
-      line = "";
-    }
-
-    const normalized = token.trimStart();
-    if (!normalized) continue;
-    if (measure(normalized, style) <= maxWidth) {
-      line = normalized;
+    if (line) lines.push(line);
+    if (measure(token, style) <= maxWidth) {
+      line = token;
       continue;
     }
 
-    const pieces = breakLongToken(normalized, maxWidth, style, measure);
+    const pieces = breakLongToken(token, maxWidth, style, measure);
     lines.push(...pieces.slice(0, -1));
     line = pieces.at(-1) ?? "";
   }
 
-  if (line.length > 0) lines.push(line.trimEnd());
+  if (line) lines.push(line);
   return lines.length > 0 ? lines : [""];
+}
+
+// Find the narrowest measure that keeps the original line count. Never introduce
+// a new break inside a word or a nonbreaking phrase just to even up the lines.
+function balanceParagraph(
+  paragraph: string,
+  maxWidth: number,
+  style: FontMeasureStyle,
+  measure: WidthMeasure,
+  lines: string[],
+): string[] {
+  if (lines.length < 2) return lines;
+  let low = 0;
+  for (const word of paragraph.matchAll(/[\S\u00a0\u202f]+/gu)) {
+    low = Math.max(low, measure(word[0], style));
+  }
+  let high = maxWidth;
+  let best = lines;
+  for (let step = 0; step < 16 && high - low > 0.1; step++) {
+    const width = (low + high) / 2;
+    const candidate = wrapParagraph(paragraph, width, style, measure);
+    if (candidate.length === lines.length) {
+      best = candidate;
+      high = width;
+    } else {
+      low = width;
+    }
+  }
+  return best;
 }
 
 export function wrapText(
@@ -81,12 +112,18 @@ export function wrapText(
   maxWidth: number,
   style: FontMeasureStyle,
   measure: WidthMeasure,
+  textWrap: TextWrap = "wrap",
 ): string[] {
+  // Yoga returns intrinsic widths as float32. One float32 rounding step must
+  // not split the final grapheme when the renderer measures that same word again.
+  const wrapWidth = maxWidth + Math.abs(maxWidth) * 2 ** -23;
   const paragraphs = text.replace(/\r\n?/gu, "\n").split("\n");
   const lines: string[] = [];
   for (let index = 0; index < paragraphs.length; index += 1) {
     const paragraph = paragraphs[index] ?? "";
-    lines.push(...wrapParagraph(paragraph, maxWidth, style, measure));
+    const wrapped = wrapParagraph(paragraph, wrapWidth, style, measure);
+    const result = textWrap === "balance" ? balanceParagraph(paragraph, wrapWidth, style, measure, wrapped) : wrapped;
+    for (const line of result) lines.push(line);
   }
   return lines;
 }

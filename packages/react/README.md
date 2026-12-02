@@ -9,7 +9,7 @@ remain downstream render targets.
 `renderReactTree()` and `renderReactDeck()` perform one synchronous, pure
 evaluation and then dispose the in-memory root. The supported contract is:
 
-- React `^18.3.1` with one consumer-owned React instance;
+- React `^19.3.1` with one consumer-owned React instance;
 - function components, fragments, context, `memo`, and `forwardRef`;
 - initial `useState` values and pure `useMemo` calculations;
 - keyed children, primitive source locations, component invocation provenance,
@@ -24,16 +24,18 @@ not run. Fetch data before constructing the presentation and pass the result as
 ordinary props.
 
 The production evaluator uses a private in-memory host adapter based on
-`react-reconciler@0.29.2`, the published reconciler paired with React 18.3. Its
+`react-reconciler@0.34.0`, the published reconciler paired with React 19.3. Its
 objects never cross the package API. A React upgrade must update that pairing
 and pass the packed-consumer compatibility fixture before the peer range is
 widened.
 
-Semantic props and children are retained by the adapter's host instances and
-converted from the committed host container. The adapter does not reconstruct a
-deck by walking React's committed Fiber tree. Its only read-only Fiber access is
-inside host-instance creation, where the opaque host handle supplies key,
-`jsxDEV` source, component-invocation provenance, and unsupported ancestor
-metadata. A scoped React 18 dispatcher guard rejects effects and state updates
-before commit. These two compatibility seams are private, non-exported, and
-covered by the exact-version packed-consumer test.
+The adapter reads semantic props and children from its committed host container.
+During host-instance creation it reads the key, component invocation and
+ancestor metadata. The CLI uses `@pptx-ui/react/jsx-dev-runtime` to capture the
+source location supplied by the TypeScript JSX transform. If your own toolchain
+needs file and line provenance, use TypeScript's `react-jsxdev` transform with
+`jsxImportSource` set to `@pptx-ui/react`, or pass an explicit `source` prop.
+
+A scoped React 19 dispatcher guard rejects effects and state updates before
+commit. The packed-consumer test exercises the evaluator with the supported
+React and reconciler versions.

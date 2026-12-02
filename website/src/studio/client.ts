@@ -1,22 +1,5 @@
-import {
-  isStudioArtifactDescriptor,
-  isStudioCompileResponse,
-  isStudioOwnedPptxImportResponse,
-  isStudioTemplateArtifactUrl,
-  isStudioTemplateExportResponse,
-  isStudioTemplateInspectResponse,
-  type DeckSpec,
-  type DeckPatch,
-  type SourceMapSpec,
-  type StudioArtifactDescriptor,
-  type StudioCompileRequest,
-  type StudioCompileResponse,
-  type StudioOwnedPptxImportResponse,
-  type StudioTemplateExportRequest,
-  type StudioTemplateExportResponse,
-  type StudioTemplateInspectResponse,
-  type StudioTarget,
-} from "@pptx-ui/core";
+import { type DeckSpec, type DeckPatch, type SourceMapSpec } from "@pptx-ui/core";
+import { isStudioArtifactDescriptor, isStudioCompileResponse, isStudioOwnedPptxImportResponse, isStudioTemplateArtifactUrl, isStudioTemplateExportResponse, isStudioTemplateInspectResponse, type StudioArtifactDescriptor, type StudioCompileRequest, type StudioCompileResponse, type StudioOwnedPptxImportResponse, type StudioTemplateExportRequest, type StudioTemplateExportResponse, type StudioTemplateInspectResponse, type StudioTarget } from "@pptx-ui/core/studio";
 
 export interface StudioClientOptions {
   readonly basePath?: string;

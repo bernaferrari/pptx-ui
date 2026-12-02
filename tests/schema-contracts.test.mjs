@@ -7,20 +7,13 @@ import {
   computeDeckRevision,
   deserializeRawElement,
   normalizeDeck,
+  PRIMITIVE_TYPES,
   serializeRawElement,
 } from "@pptx-ui/core";
 import { Box, Chart, Deck, Slide, Table } from "@pptx-ui/jsx";
 
 const schemaPath = fileURLToPath(new URL("../schemas/deck-patch.schema.json", import.meta.url));
-const runtimePath = fileURLToPath(new URL("../packages/core/src/deckspec.ts", import.meta.url));
 const schema = JSON.parse(readFileSync(schemaPath, "utf8"));
-
-function runtimePrimitiveTypes() {
-  const source = readFileSync(runtimePath, "utf8");
-  const match = source.match(/const primitiveTypes = new Set<PrimitiveType>\(\[([\s\S]*?)\]\);/u);
-  assert.ok(match, "could not find the canonical runtime primitive list");
-  return [...match[1].matchAll(/"([^"]+)"/gu)].map((entry) => entry[1]);
-}
 
 function patchSource() {
   return Deck({
@@ -41,7 +34,7 @@ function patchSource() {
 
 test("deck patch schema stays aligned with the canonical runtime primitive set", () => {
   const schemaTypes = schema.$defs.rawNode.properties.type.enum;
-  assert.deepEqual(schemaTypes, runtimePrimitiveTypes());
+  assert.deepEqual(schemaTypes, PRIMITIVE_TYPES);
 });
 
 test("serialized table and chart nodes are accepted by the patch protocol", () => {
@@ -86,4 +79,37 @@ test("serialized table and chart nodes are accepted by the patch protocol", () =
   assert.deepEqual(content.children.map((node) => node.type), ["table", "chart"]);
   assert.equal(content.children[0].table?.rows[0][1].text, "42%");
   assert.deepEqual(content.children[1].chart?.categories, ["Q1", "Q2"]);
+});
+
+test("table pagination keeps continuation headers separate from data rows", () => {
+  const source = Deck({
+    id: "pagination-deck",
+    layout: { width: 960, height: 540 },
+    theme: { slide: { padding: 0 } },
+    children: Slide({
+      id: "pagination-slide",
+      style: { padding: 0 },
+      children: Table({
+        id: "pagination-table",
+        header: true,
+        pagination: { rowsPerPage: 2, splitPolicy: "split", continueHeader: true },
+        columns: [{ header: "Metric" }, { header: "Value", align: "right" }],
+        rows: [
+          ["Growth", { text: "42%", align: "right" }],
+          ["Reliability", { text: "99.9%", align: "right" }],
+          ["Margin", { text: "31%", align: "right" }],
+        ],
+      }),
+    }),
+  });
+
+  const normalized = normalizeDeck(source);
+  const [first, continuationSlide] = normalized.slides;
+
+  assert.equal(continuationSlide.id, "pagination-slide-cont-1");
+  const continuation = continuationSlide.nodes[0].table;
+  assert.ok(continuation);
+  assert.equal(continuation.header, true);
+  assert.deepEqual(continuation.rows, [[{ text: "Margin" }, { text: "31%", align: "right" }]]);
+  assert.equal(first.nodes[0].table.rows.length, 2);
 });

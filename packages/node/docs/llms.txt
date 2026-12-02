@@ -1,0 +1,34 @@
+# PPTX UI
+
+> Build editable PowerPoint slides from semantic React or JSX. This guide ships with the installed package.
+
+- [Style slide text](./typography.md) shows the seven built-in roles, custom brand styles, font measurement and overflow. Run `pptx-ui guide typography`.
+- [Use a shadcn theme](./theming.md) imports your app’s CSS colors and radii for native slides and Tailwind utilities. Run `pptx-ui guide theming`.
+- [Renderer capabilities](./renderer-conformance.v1.json) lists supported variants and which HTML and PowerPoint properties are exact or approximate. Read its JSON with `pptx-ui guide capabilities`. Actual viewer compatibility needs a separate viewer test.
+- [Illustrated lesson](./illustration.tsx) is the starting point for lessons, demos and visual stories. It draws four playable drum beats from native shapes. Read it with `pptx-ui guide illustration`.
+- [Worked briefing](./briefing.tsx) is a complete, runnable three-slide design with a decision, exact comparison and handoff. Read the source with `pptx-ui guide example`.
+- [Author a deck](./authoring.md) covers imports, a complete deck, stable component IDs, layout and checking the exported artifacts. Read it with `pptx-ui guide authoring`.
+- [Edit a deck](./editing.md) covers finding a text target, applying a revision-checked patch, reviewing one slide and undoing the change. Read it with `pptx-ui guide editing`.
+
+In a scaffolded project, start with `deck.tsx`. Run the installed CLI with `npm exec -- pptx-ui` or `pnpm exec pptx-ui`. Run `pptx-ui --help` for command options. An agent with an MCP client can start the same installation with `pptx-ui mcp` and use `tools/list` to discover its tools.
+
+For an application download, run `renderToPptx(deck)` in Node.js and return its `bytes` with its `mediaType`. Import from `@pptx-ui/node` for React-authored decks or `@pptx-ui/export` for plain functions and DeckSpec. The latter package ships a runnable route at `examples/weekly-report.mjs`. React, Vue, Angular and Solid clients can link to that route.
+
+## Starting with MCP
+
+Run `pptx-ui mcp` from the deck project. The server can only read and write files inside that directory. Its tools work on open decks by handle, so you never resend the whole document:
+
+- `open_deck`: open `deck.tsx`, a DeckSpec `.json`, or a new deck given as a JSON tree. Returns the handle, revision and slide outline.
+- `inspect_deck`: get the node IDs, roles and text on one slide.
+- `edit_deck`: apply typed operations against `baseRevision`. Returns diagnostics for the slides you touched.
+- `render_slide`: get a PNG of a slide (or `format: "html"` / `"layout"`).
+- `check_deck`: get every layout and lint diagnostic, measured the same way as `pptx-ui build`.
+- `undo_edit`, `save_deck` (writes literal edits back into the TSX or JSON file), `export_deck` (writes a `.pptx`).
+
+To start a deck from nothing, pass a tree to `open_deck`. Every node needs a unique `props.id`:
+
+```json
+{"tree":{"type":"deck","props":{"id":"workshop"},"children":[{"type":"slide","props":{"id":"welcome"},"children":[{"type":"box","props":{"id":"intro","style":{"gap":12}},"children":[{"type":"text","props":{"id":"headline","role":"title"},"children":["Welcome to the workshop."]}]}]}]}}
+```
+
+The handle is `deck:workshop`. Render `welcome` to see it, then `save_deck` with `path: "workshop.json"` to keep it or `export_deck` to write the PowerPoint. In plain JavaScript, `createDeckSpec(tree)` from `@pptx-ui/core` accepts the same tree. [Edit a deck](./editing.md) walks through a full edit.

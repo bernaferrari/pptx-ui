@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "..");
+const galleryRoot = join(repoRoot, "examples", "gallery");
+
+const GALLERY_DECKS = [
+  "title-deck",
+  "metrics-deck",
+  "timeline-deck",
+  "quote-deck",
+  "data-deck",
+];
+
+async function readJson(path) {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+// The verify pipeline cleans the tree before running tests, so the gallery
+// dist artifacts cannot be assumed to exist. Build them once per run; the
+// script fails nonzero on any diagnostic, which this test treats as its own
+// failure signal.
+let built = false;
+async function ensureGalleryBuilt() {
+  if (built) return;
+  execFileSync(process.execPath, [join(galleryRoot, "build.mjs")], { cwd: repoRoot, stdio: "pipe" });
+  built = true;
+}
+test("gallery build script compiles every deck with zero diagnostics and complete artifacts", async (t) => {
+  await ensureGalleryBuilt();
+  const dist = join(galleryRoot, "dist");
+  for (const deckName of GALLERY_DECKS) {
+    const deckDir = join(dist, deckName);
+    const pptx = await readFile(join(deckDir, `${deckName}.pptx`));
+    assert.ok(pptx.byteLength > 0, `${deckName}.pptx must be non-empty`);
+    // PK zip magic
+    assert.equal(pptx[0], 0x50, `${deckName}.pptx must be a ZIP container`);
+
+    const slides = await readJson(join(deckDir, `${deckName}.slides.json`));
+    assert.ok(Array.isArray(slides), `${deckName}.slides.json must be an array`);
+    assert.ok(slides.length >= 2, `${deckName} must have at least 2 slides`);
+    for (const slide of slides) {
+      assert.equal(typeof slide.index, "number");
+      assert.equal(typeof slide.html, "string");
+      assert.ok(slide.html.length > 0, `slide ${slide.index} of ${deckName} must carry markup`);
+    }
+
+    const manifest = await readJson(join(deckDir, `${deckName}.manifest.json`));
+    assert.ok(manifest && typeof manifest === "object");
+
+    const html = await readFile(join(deckDir, `${deckName}.html`), "utf8");
+    assert.ok(/class="slide"/u.test(html), `${deckName}.html must contain slide sections`);
+  }
+});
+
+test("gallery decks exercise the headline primitives", async (t) => {
+  const sources = await Promise.all(
+    GALLERY_DECKS.map((name) => readFile(join(galleryRoot, name, "deck.tsx"), "utf8")),
+  );
+  const all = sources.join("\n");
+
+  assert.match(all, /<Connector\b/u, "timeline deck must use Connector primitives");
+  assert.match(
+    all,
+    /kind:\s*"(area|doughnut|scatter)"|kind="(area|doughnut|scatter)"/u,
+    "charts must include a wave-2 chart kind",
+  );
+  for (const source of sources) {
+    assert.doesNotMatch(source, /\bany\b\s*:/iu, "no any annotations in showcase source");
+    assert.match(source, /@jsxImportSource @pptx-ui\/jsx/u);
+  }
+});
+
+test("every gallery deck source assigns explicit stable ids", async (t) => {
+  for (const deckName of GALLERY_DECKS) {
+    const raw = await readFile(join(galleryRoot, deckName, "deck.tsx"), "utf8");
+    const source = raw.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
+    const elementCount = (source.match(/<(Deck|Slide|Text|Box|Shape|Line|Image|Table|Chart|Group|Connector)\b/gu) ?? []).length;
+    const idCount = (source.match(/\bid=(?:"|\{)/gu) ?? []).length;
+    assert.ok(idCount >= elementCount, `${deckName}: every primitive needs an id (${idCount}/${elementCount})`);
+  }
+});

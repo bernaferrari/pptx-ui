@@ -6,19 +6,24 @@ import PptxGenJS from "pptxgenjs";
 
 const compilerOrigin = "http://127.0.0.1:5187";
 const unavailableOrigin = "http://127.0.0.1:5188";
+// Import inspection and preview generation both wait for a real render worker.
+const compileWait = { timeout: 45_000 };
 
 async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void> {
   const result = await new AxeBuilder({ page })
     // The compiler artifact has its own Proof/DeckSpec alternative. This gate
-    // audits the Studio UI and checks the iframe's name separately.
+    // audits the Studio UI and checks the iframe's name separately. Gallery
+    // snapshots are the same non-interactive compiler artifact rendered as a
+    // labeled image, so their internal presentation colors are out of scope.
     .exclude(".studio-preview-frame")
+    .exclude(".gallery-snapshot")
     .analyze();
   expect(result.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical")).toEqual([]);
 }
 
 async function openStudio(page: Page): Promise<void> {
   await page.goto("/");
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   const preview = page.locator(".studio-preview-frame");
   await expect(preview).toBeVisible();
   await expect(preview).toHaveAttribute("srcdoc", /A responsive source with native PowerPoint output\./u);
@@ -63,8 +68,36 @@ async function corporateTemplate(): Promise<Buffer> {
   return Buffer.from(await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" }));
 }
 
+test("the homepage pairs the hero source with its compiled, downloadable slide", async ({ page, request }) => {
+  await page.goto("/#top");
+  const example = page.locator(".hero-example");
+  await expect(example.locator("pre")).toContainText('<Table id="counts"');
+  await expect(example.locator('[data-node-id="counts"][data-node-type="table"]')).toHaveCount(1);
+  await expect(example.locator('[data-node-id="finding"]')).toContainText("Every mix grew better under cover.");
+  const link = page.getByRole("link", { name: "Download this slide (.pptx)" });
+  await expect(link).toHaveAttribute("download", "hero-deck.pptx");
+  const url = await link.getAttribute("href");
+  if (!url) throw new Error("Missing hero download URL.");
+  const response = await request.get(url);
+  expect(response.ok()).toBe(true);
+  const zip = await JSZip.loadAsync(await response.body());
+  const slide = await zip.file("ppt/slides/slide1.xml")?.async("string");
+  expect(slide).toContain("<a:tbl>");
+  expect(slide).toContain("Meadow mix");
+});
+
+test("the gallery downloads a deck with native charts", async ({ page, request }) => {
+  await page.goto("/#gallery");
+  const card = page.locator(".gallery-card").filter({ hasText: "Table and charts" });
+  await expect(card).toBeVisible();
+  const url = await card.getByRole("link", { name: ".pptx" }).getAttribute("href");
+  if (!url) throw new Error("Missing gallery download URL.");
+  const zip = await JSZip.loadAsync(await (await request.get(url)).body());
+  expect(zip.file(/^ppt\/charts\/chart[0-9]+\.xml$/u)).toHaveLength(2);
+});
+
 test("compiler unavailable and security headers are honest", async ({ page }) => {
-  const response = await page.goto(unavailableOrigin);
+  const response = await page.goto(`${unavailableOrigin}/#editor`);
   expect(response).not.toBeNull();
   const headers = response!.headers();
   expect(headers["content-security-policy"]).toContain("default-src 'self'");
@@ -101,7 +134,7 @@ test("real compile renders and all six authenticated artifacts have valid signat
   expect(runtime.headers()["content-type"]).toContain("text/javascript");
   expect(runtime.headers()["cache-control"]).toContain("no-store");
 
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   await expect(page.locator(".studio-preview-frame")).toHaveAttribute("srcdoc", /A responsive source with native PowerPoint output\./u);
   await expect(page.locator(".studio-preview-frame")).not.toHaveAttribute("srcdoc", /<script\b/iu);
   await expect(page.locator(".studio-preview-frame")).toHaveAttribute("sandbox", "allow-same-origin");
@@ -151,7 +184,7 @@ test("real compile renders and all six authenticated artifacts have valid signat
   phase = "import-preview";
   await uploadJson(page, "roundtrip.pptx-ui.json", exportedDeckSpec!);
   const dialog = page.getByRole("dialog", { name: "Open presentation source?" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible(compileWait);
   await expect(dialog).toContainText("Source files reopen exactly");
   await expect(dialog).toContainText("PowerPoints made here do too");
   await expect(dialog).toContainText("Other PowerPoint files can be used as templates");
@@ -230,6 +263,7 @@ test("compiler canvas selection follows stable IDs and generated TSX remains ava
 });
 
 test("editor, edited proof, and import decision surfaces have no serious accessibility violations", async ({ page }) => {
+  test.slow(); // Three axe audits and three real compiler runs share this test budget.
   await openStudio(page);
   await expect(page.locator(".studio-preview-frame")).toHaveAttribute("title", /native PowerPoint output/u);
   await expectNoSeriousAccessibilityViolations(page);
@@ -237,20 +271,21 @@ test("editor, edited proof, and import decision surfaces have no serious accessi
   const title = page.getByLabel("Title");
   await title.fill("Accessible verified revision");
   await title.blur();
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   await page.getByRole("button", { name: "View compiler proof" }).click();
   await expect(page.getByRole("region", { name: "Compiler proof" })).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);
 
   await uploadJson(page, "accessible.pptx-ui.json", JSON.stringify(studioStarterDeckSpec));
   const dialog = page.getByRole("dialog", { name: "Open presentation source?" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible(compileWait);
   await expectNoSeriousAccessibilityViolations(page);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
 
 test("template bridge explicitly maps fields, preserves the original, and exports a verified copy", async ({ page }) => {
+  test.slow(); // One accessibility audit plus inspection, export, and two downloads.
   await openStudio(page);
   const templateInput = page.locator('input[accept^=".pptx,"]').nth(1);
   await templateInput.setInputFiles({ name: "broken.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from("not a package") });
@@ -341,7 +376,7 @@ test("DeckSpec validation never mutates the current draft and confirmation opens
   const chooser = await chooserPromise;
   await chooser.setFiles({ name: "roundtrip.pptx-ui.json", mimeType: "application/json", buffer: validBytes });
   const dialog = page.getByRole("dialog", { name: "Open presentation source?" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeVisible(compileWait);
   expect(await dialog.evaluate((element: HTMLDialogElement) => element.matches(":modal"))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -355,13 +390,14 @@ test("DeckSpec validation never mutates the current draft and confirmation opens
 });
 
 test("autosave recovers after reload and two tabs never silently overwrite", async ({ page, context }) => {
+  test.slow(); // Both tabs compile independently before the conflict and accessibility checks.
   await openStudio(page);
   const title = page.getByLabel("Title");
   await title.fill("Recovered browser draft");
   await title.blur();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
   await page.reload();
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   await expect(page.getByLabel("Title")).toHaveValue("A responsive source with native PowerPoint output.");
   await page.getByRole("button", { name: "Drafts" }).click();
   await page.getByRole("button", { name: /Board update/u }).click();
@@ -380,7 +416,7 @@ test("autosave recovers after reload and two tabs never silently overwrite", asy
   await expectNoSeriousAccessibilityViolations(second);
   await expect(second.getByLabel("Title")).toHaveValue("Recovered browser draft");
   await second.getByRole("button", { name: "Open mine as a copy" }).click();
-  await second.getByRole("button", { name: "Saved" }).click();
+  await second.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(second.locator(".draft-row")).toHaveCount(2);
 });
 
@@ -404,7 +440,7 @@ test("keyboard, touch targets, stale gating, and 390px layout remain usable", as
   await expect(page.getByText(/Artifacts are stale/u)).toBeVisible();
   for (const row of await page.locator(".artifact-row").all()) await expect(row).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   await page.unroute("**/api/studio/runs");
 
   const geometry = await page.evaluate(() => {
@@ -422,7 +458,7 @@ test("keyboard, touch targets, stale gating, and 390px layout remain usable", as
 
   await page.getByRole("combobox", { name: "Slide size" }).click();
   await page.getByRole("option", { name: /Portrait 9:16/u }).click();
-  await expect(page.locator(".studio-save")).toContainText("Verified", { timeout: 45_000 });
+  await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
   await page.getByRole("button", { name: "Undo last semantic change" }).click();
   await expect(page.getByLabel("Title")).not.toHaveValue("Queued mobile revision");
 });

@@ -12,6 +12,7 @@ import {
   type TextMeasurer,
 } from "@pptx-ui/core";
 import type { Yoga as YogaModule, YogaConfig, YogaNode } from "yoga-layout/load";
+import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
 import { resolveTextVisuals, transformText } from "./style.js";
 
@@ -88,6 +89,7 @@ function enumValue(Yoga: YogaModule, ...names: string[]): number {
   throw new Error(`Yoga binding is missing enum ${names.join(" / ")}.`);
 }
 
+
 export class YogaLayoutEngine implements LayoutEngine {
   readonly name = "yoga-flex";
   private constructor(private readonly Yoga: YogaModule, private readonly options: YogaLayoutEngineOptions) {}
@@ -131,7 +133,7 @@ export class YogaLayoutEngine implements LayoutEngine {
       const records = slide.nodes.map((node) => this.build(node, root, config, Yoga, textMeasurer));
       root.calculateLayout(deck.size.width, deck.size.height, enumValue(Yoga, "DIRECTION_LTR"));
       const nodes = this.extractChildren(records, { x: 0, y: 0 }, textMeasurer);
-      return {
+      const slideResult: LayoutDeck["slides"][number] = {
         id: slide.id,
         ...(slide.title === undefined ? {} : { title: slide.title }),
         ...(slide.section === undefined ? {} : { section: slide.section }),
@@ -142,6 +144,8 @@ export class YogaLayoutEngine implements LayoutEngine {
         ...(slide.source === undefined ? {} : { source: slide.source }),
         nodes,
       };
+      resolveSlideConnectors(slideResult);
+      return slideResult;
     } finally {
       root.freeRecursive();
       config.free();
@@ -156,13 +160,22 @@ export class YogaLayoutEngine implements LayoutEngine {
     textMeasurer: TextMeasurer,
   ): YogaRecord {
     const yogaNode = Yoga.Node.create(config);
-    this.applyStyle(yogaNode, node.style, Yoga, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+    if (node.type === "connector") {
+      // Connectors have no intrinsic box: pin them out of the flex flow at the
+      // slide origin so they never perturb sibling layout.
+      yogaNode.setPositionType(enumValue(Yoga, "POSITION_TYPE_ABSOLUTE"));
+      yogaNode.setPosition(enumValue(Yoga, "EDGE_LEFT"), 0);
+      yogaNode.setPosition(enumValue(Yoga, "EDGE_TOP"), 0);
+    } else {
+      this.applyStyle(yogaNode, node.style, Yoga, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+    }
 
     if (node.type === "text") {
       const visuals = resolveTextVisuals(node);
       const text = transformText(node.text ?? "", visuals.textTransform);
       yogaNode.setMeasureFunc((width: number, widthMode: number, height: number, heightMode: number) => {
         const measured = textMeasurer.measure({
+          textWrap: visuals.textWrap,
           text,
           ...(widthMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { width }),
           ...(heightMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { height }),
@@ -261,15 +274,20 @@ export class YogaLayoutEngine implements LayoutEngine {
       }
     }
   }
-
   private extractChildren(
     records: readonly YogaRecord[],
     parent: { x: number; y: number },
     textMeasurer: TextMeasurer,
   ): LayoutNode[] {
-    return records
-      .map((record) => this.extract(record, parent, textMeasurer))
-      .sort((a, b) => (a.style.zIndex ?? 0) - (b.style.zIndex ?? 0));
+    // Regular children first (z-ordered); connectors appended last so they render on top.
+    const regular = records.filter((record) => record.node.type !== "connector");
+    const connectors = records.filter((record) => record.node.type === "connector");
+    return [
+      ...regular
+        .map((record) => this.extract(record, parent, textMeasurer))
+        .sort((a, b) => (a.style.zIndex ?? 0) - (b.style.zIndex ?? 0)),
+      ...connectors.map((record) => this.extract(record, parent, textMeasurer)),
+    ];
   }
 
   private extract(record: YogaRecord, parent: { x: number; y: number }, textMeasurer: TextMeasurer): LayoutNode {

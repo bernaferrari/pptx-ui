@@ -10,30 +10,54 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./studio": {
+      "types": "./dist/studio.d.ts",
+      "import": "./dist/studio.js"
+    },
+    "./guide": {
+      "types": "./dist/guide.d.ts",
+      "import": "./dist/guide.js"
+    },
+    "./docs/illustration.tsx": "./docs/illustration.tsx",
+    "./docs/renderer-conformance.v1.json": "./docs/renderer-conformance.v1.json",
+    "./docs/llms.txt": "./docs/llms.txt",
+    "./docs/authoring.md": "./docs/authoring.md",
+    "./docs/briefing.tsx": "./docs/briefing.tsx",
+    "./docs/typography.md": "./docs/typography.md",
+    "./docs/theming.md": "./docs/theming.md",
+    "./docs/editing.md": "./docs/editing.md",
+    "./jsx": {
+      "types": "./dist/jsx.d.ts",
+      "import": "./dist/jsx.js"
     }
   },
   "files": [
     "dist",
+    "docs",
     "!dist/.tsbuildinfo"
   ],
   "dependencies": {
+    "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/export": "workspace:*",
     "@pptx-ui/jsx": "workspace:*",
-    "@pptx-ui/layout": "workspace:*",
+    "@pptx-ui/react": "workspace:*",
     "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/render-pptx": "workspace:*",
     "@pptx-ui/testing": "workspace:*",
-    "@pptx-ui/text": "workspace:*",
-    "fast-xml-parser": "5.7.0",
-    "jszip": "3.10.1",
-    "typescript": "^5.8.3",
-    "yoga-layout": "^3.2.1"
+    "fast-xml-parser": "5.12.1",
+    "jszip": "3.10.2",
+    "@typescript/typescript6": "^6.0.2"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
   },
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false"
   },
   "optionalDependencies": {
-    "@office-kit/pptx": "0.12.0"
+    "@office-kit/pptx": "0.30.0"
   }
 }

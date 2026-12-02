@@ -4,6 +4,10 @@ import type { FontMeasureStyle } from "./wrap.js";
 export class HeuristicTextMeasurer extends BaseTextMeasurer {
   readonly name = "heuristic";
 
+  constructor() {
+    super();
+  }
+
   protected readonly measureWidth = (text: string, style: FontMeasureStyle): number => {
     let units = 0;
     for (const character of text) {

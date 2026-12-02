@@ -113,17 +113,16 @@ Keeping one canonical unit avoids browser-pixel and PowerPoint-inch drift.
 
 `@pptx-ui/cli` orchestrates the graph. `@pptx-ui/registry` distributes source-owned patterns without becoming a runtime dependency. `@pptx-ui/tailwind` is an optional authoring transform: the core compiler and renderers do not depend on it.
 
-The CLI's development server is intentionally thin: it watches a compiled deck
-module, rebuilds into generation-specific temporary directories, atomically swaps
-the served artifact set and exposes only fixed read endpoints. It does not serve
-the project filesystem or introduce a second TSX bundler. This keeps the compiler
-usable with `tsc -w`, Vite, tsup and future framework integrations.
+The CLI preview server builds each generation in a separate temporary directory
+and swaps the served artifacts after a successful render. It watches the entry
+module and the files it imports, including during recovery from a parse error.
 
-Direct single-file `.ts`, `.tsx`, and `.jsx` loading records project-relative
-primitive locations and carries them through source transforms, normalization,
-layout, and diagnostics. Portable sidecars never contain the project root; a
-source outside that root is reduced to its basename. Multi-file source graphs
-remain the responsibility of an external bundler.
+The source loader transpiles `.ts`, `.tsx`, and `.jsx` decks. It walks static
+imports and re-exports, preserves distinct source filenames in its temporary
+ES modules, and resolves package imports relative to the importing file.
+Projects can also supply JavaScript produced by their own build tools.
+Primitive source locations flow through normalization, layout, and diagnostics.
+Files outside the project root appear by basename in portable sidecars.
 
 ## Studio boundary
 
@@ -169,7 +168,7 @@ Benefits:
 
 `@pptx-ui/react` converts an already-created React element tree into the semantic
 tree through a private synchronous `react-reconciler` host. The current contract
-is React `^18.3.1`: host markers, fragments, pure function components, memo,
+is React `^19.3.1`: host markers, fragments, pure function components, memo,
 forwardRef, context, `useContext`, render-time `useState`, and `useMemo` are
 supported. Effects, Suspense, class components, and asynchronous components fail
 explicitly. Plain element-like objects use the lightweight expansion path and
@@ -317,7 +316,7 @@ The renderer is deliberately behind a narrow local adapter so PptxGenJS types an
 ## Renderer conformance
 
 Both renderers consume `LayoutDeck`. The machine-readable
-[`renderer-conformance.v1.json`](renderer-conformance.v1.json) classifies every
+[`renderer-conformance.v1.json`](../packages/node/docs/renderer-conformance.v1.json) classifies every
 public visual property as `exact-layout`, `preview-equivalent`,
 `native-approximate`, or `unsupported`. Exact layout covers shared resolved
 frames and compiler-selected text lines; it does not assert pixel identity.
@@ -352,8 +351,9 @@ and byte-identical parts; an unexplained change to an original part refuses the
 export.
 
 The exact-pinned adapter requires Node 22.18 while the repository supports Node
-20, so it is optional and runtime-gated. Node 20 retains the compiler and owned
-round-trip APIs and receives `TEMPLATE_RUNTIME_UNAVAILABLE` for this feature.
+22, so it is optional and runtime-gated. Node 22 users below 22.18 retain the
+compiler and owned round-trip APIs and receive `TEMPLATE_RUNTIME_UNAVAILABLE`
+for this feature.
 Unknown objects remain opaque package parts. They are never rendered as if they
 were editable semantic content and never enter the canonical DeckSpec tree.
 

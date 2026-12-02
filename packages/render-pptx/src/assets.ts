@@ -1,9 +1,11 @@
 import { access, readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
-import sharp from "sharp";
 import type { CompatibilityProfile } from "@pptx-ui/core";
 
 export interface PreparedImage {
+  /** Intrinsic pixel dimensions used to preserve the aspect ratio of the embedded image. */
+  width: number;
+  height: number;
   path?: string;
   data?: string;
   converted: boolean;
@@ -136,10 +138,13 @@ export async function prepareImage(
   cwd = process.cwd(),
 ): Promise<PreparedImage> {
   const normalized = await normalizeImageSource(source, cwd);
+  const { default: sharp } = await import("sharp");
   if (shouldRasterize(normalized.extension, exportAs, profile)) {
-    const buffer = await sharp(normalized.bytes).png({ compressionLevel: 9, palette: false }).toBuffer();
+    const { data, info } = await sharp(normalized.bytes).png({ compressionLevel: 9, palette: false }).toBuffer({ resolveWithObject: true });
     return {
-      data: `data:image/png;base64,${buffer.toString("base64")}`,
+      width: info.width,
+      height: info.height,
+      data: `data:image/png;base64,${data.toString("base64")}`,
       converted: true,
       // Keep manifests portable and avoid leaking the build machine's absolute
       // filesystem path. `path` is the renderer-only resolved location; `source`
@@ -153,32 +158,22 @@ export async function prepareImage(
     throw new Error("ICNS, HEIF, AVIF-container, and JPEG XL bytes are refused before the PPTX dependency boundary.");
   }
 
-  if (normalized.transport === "data") {
-    return {
-      data: normalized.source,
-      converted: false,
-      source: normalized.source,
-      manifestSource: normalized.manifestSource,
-      mediaType: normalized.mediaType,
-    };
-  }
-
-  if (normalized.extension === ".svg") {
-    return {
-      data: `data:image/svg+xml;base64,${Buffer.from(normalized.bytes).toString("base64")}`,
-      converted: false,
-      source: normalized.source,
-      manifestSource: normalized.manifestSource,
-      mediaType: "image/svg+xml",
-    };
-  }
-
-  if (!normalized.path) throw new Error("Normalized file image is missing its resolved path.");
-  return {
-    path: normalized.path,
+  const { width, height } = await sharp(normalized.bytes).metadata();
+  const metadata = {
+    width,
+    height,
     converted: false,
     source: normalized.source,
     manifestSource: normalized.manifestSource,
     mediaType: normalized.mediaType,
   };
+  if (normalized.transport === "data" || normalized.extension === ".svg") {
+    return {
+      ...metadata,
+      data: `data:${normalized.mediaType};base64,${Buffer.from(normalized.bytes).toString("base64")}`,
+    };
+  }
+
+  if (!normalized.path) throw new Error("Normalized file image is missing its resolved path.");
+  return { ...metadata, path: normalized.path };
 }

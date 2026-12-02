@@ -8,27 +8,8 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
 import { composeDocumentForTarget, metricGridPattern, metricGridSourceEditAdapter, patternRole } from "@pptx-ui/components";
-import {
-  generatePrimitiveTsx,
-  isDeckSpec,
-  isSourceMapSpec,
-  isStudioTemplateExportRequest,
-  parseStudioCompileRequest,
-  type DeckPatch,
-  type DeckSpec,
-  type Diagnostic,
-  type StudioArtifactDescriptor,
-  type StudioArtifactKind,
-  type StudioCompileFailure,
-  type StudioCompileRequest,
-  type StudioCompileResponse,
-  type StudioCompileSuccess,
-  type StudioOwnedPptxImportResponse,
-  type StudioTemplateExportResponse,
-  type StudioTemplateInspectResponse,
-  type TemplateSpec,
-  type SourceMapSpec,
-} from "@pptx-ui/core";
+import { generatePrimitiveTsx, isDeckSpec, isSourceMapSpec, type DeckPatch, type DeckSpec, type Diagnostic, type SourceMapSpec } from "@pptx-ui/core";
+import { isStudioTemplateExportRequest, parseStudioCompileRequest, type StudioArtifactDescriptor, type StudioArtifactKind, type StudioCompileFailure, type StudioCompileRequest, type StudioCompileResponse, type StudioCompileSuccess, type StudioOwnedPptxImportResponse, type StudioTemplateExportResponse, type StudioTemplateInspectResponse, type TemplateSpec } from "@pptx-ui/core/studio";
 import {
   readOwnedPptx,
   exportTemplateCopy,
@@ -36,7 +17,7 @@ import {
   TsxWritebackService,
   type PresentationRunArtifact,
   type TsxWritebackServiceOptions,
-} from "@pptx-ui/node";
+} from "@pptx-ui/node/studio";
 import type { StudioRenderWorkerMessage, StudioRenderWorkerResult } from "./studio-render-worker.js";
 
 const MEBIBYTE = 1024 * 1024;
@@ -135,7 +116,7 @@ interface StudioJob {
   stale: boolean;
   settled: boolean;
   queueTimer: ReturnType<typeof setTimeout> | undefined;
-  resolve(response: StudioCompileResponse): void;
+  readonly resolves: Array<(response: StudioCompileResponse) => void>;
 }
 
 interface StudioRenderExecution {
@@ -147,6 +128,7 @@ interface StudioRenderExecution {
 interface StudioServerTestHooks {
   /** Private compiled-module seam. It is not re-exported from @pptx-ui/cli. */
   readonly hangFirstRender?: Readonly<{ timeoutMs: number }>;
+  readonly beforeRender?: (documentId: string) => Promise<void>;
   readonly onWorkerReady?: () => void;
   readonly onPendingJobCount?: (count: number) => void;
 }
@@ -649,6 +631,7 @@ async function startStudioServerInternal(
   let activeRender: StudioRenderExecution | undefined;
   let hangFirstRender = testHooks?.hangFirstRender;
   let closed = false;
+  let closePromise: Promise<void> | undefined;
 
   const removeRun = async (run: StudioRun): Promise<void> => {
     if (!isDirectChild(sessionDirectory, run.directory)) throw new Error("Studio cleanup refused a directory outside its session root.");
@@ -692,7 +675,7 @@ async function startStudioServerInternal(
       clearTimeout(job.queueTimer);
       job.queueTimer = undefined;
     }
-    job.resolve(response);
+    for (const resolveJob of job.resolves.splice(0)) resolveJob(response);
   };
 
   const removeRunDirectory = async (directory: string): Promise<void> => {
@@ -717,6 +700,7 @@ async function startStudioServerInternal(
     let run: StudioRun | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      if (testHooks?.beforeRender) await testHooks.beforeRender(job.documentId);
       const renderTest = hangFirstRender;
       hangFirstRender = undefined;
       const render = startRenderWorker({
@@ -754,7 +738,14 @@ async function startStudioServerInternal(
         settle(job, failure("LIMIT_EXCEEDED", "Studio compilation exceeded the request time limit.", job.request.sourceRevision));
         return;
       }
-      if ("failed" in outcome) throw new Error("Studio render worker failed.");
+      if ("failed" in outcome) {
+        if (job.stale) {
+          await removeRunDirectory(directory);
+          settle(job, failure("REVISION_MISMATCH", "Studio compilation was superseded by a newer revision.", job.request.sourceRevision));
+          return;
+        }
+        throw new Error("Studio render worker failed.");
+      }
       const rendered = outcome.rendered;
       if (closed) {
         await render.terminate();
@@ -764,6 +755,11 @@ async function startStudioServerInternal(
       const expectedPaths = new Set(Object.entries(artifactFiles).map(([kind, item]) => `${kind}:${resolve(directory, item.filename)}`));
       if (rendered.artifacts.some((artifact) => !expectedPaths.has(`${artifact.kind}:${artifact.path}`))) {
         throw new Error("Studio artifact facade returned an unexpected artifact path.");
+      }
+      if (job.stale || latestSequenceByDocument.get(job.documentId) !== job.sequence) {
+        await removeRunDirectory(directory);
+        settle(job, failure("REVISION_MISMATCH", "Studio compilation was superseded by a newer revision.", job.request.sourceRevision));
+        return;
       }
       run = {
         id,
@@ -777,15 +773,11 @@ async function startStudioServerInternal(
         stats: rendered.stats,
         createdAt: Date.now(),
         completedAt: Date.now(),
-        status: job.stale || latestSequenceByDocument.get(job.documentId) !== job.sequence ? "stale" : "complete",
+        status: "complete",
       };
       runs.set(run.id, run);
-      if (run.status === "stale") {
-        settle(job, failure("REVISION_MISMATCH", "Studio compilation was superseded by a newer revision.", job.request.sourceRevision));
-      } else {
-        currentRunByDocument.set(job.documentId, run.id);
-        settle(job, successfulRun(run));
-      }
+      currentRunByDocument.set(job.documentId, run.id);
+      settle(job, successfulRun(run));
       await evictCompletedRuns();
     } catch {
       if (!job.settled && !closed) {
@@ -831,6 +823,20 @@ async function startStudioServerInternal(
       return;
     }
     const documentId = request.documentKey ?? request.document.structure.rootId;
+    const isIdentical = (job: StudioJob): boolean => !job.stale
+      && job.documentId === documentId
+      && job.request.sourceRevision === request.sourceRevision
+      && job.request.target === request.target
+      && (job.request.strict ?? true) === (request.strict ?? true);
+    if (active && isIdentical(active)) {
+      active.resolves.push(resolveJob);
+      return;
+    }
+    const identicalPending = pending.find(isIdentical);
+    if (identicalPending) {
+      identicalPending.resolves.push(resolveJob);
+      return;
+    }
     const existingIndex = pending.findIndex((item) => item.documentId === documentId);
     if (existingIndex < 0 && pending.length >= limits.maxPendingJobs) {
       resolveJob(failure("LIMIT_EXCEEDED", "Studio compilation queue is full.", request.sourceRevision));
@@ -844,10 +850,13 @@ async function startStudioServerInternal(
       stale: false,
       settled: false,
       queueTimer: undefined,
-      resolve: resolveJob,
+      resolves: [resolveJob],
     };
     latestSequenceByDocument.set(documentId, job.sequence);
-    if (active && active.documentId === documentId && active.request.sourceRevision !== request.sourceRevision) active.stale = true;
+    if (active && active.documentId === documentId) {
+      active.stale = true;
+      void activeRender?.terminate().catch(() => undefined);
+    }
     if (existingIndex >= 0) {
       const existing = pending[existingIndex];
       if (existing) settle(existing, failure("REVISION_MISMATCH", "Studio compilation was superseded before it started.", existing.request.sourceRevision));
@@ -1230,13 +1239,8 @@ async function startStudioServerInternal(
   const cleanupTimer = setInterval(() => void evictCompletedRuns().catch(() => undefined), Math.min(limits.runTtlMs, 60_000));
   cleanupTimer.unref();
 
-  return {
-    url,
-    host,
-    port: address.port,
-    token,
-    sessionDirectory,
-    async close(): Promise<void> {
+  const close = (): Promise<void> => {
+    closePromise ??= (async () => {
       if (closed) return;
       closed = true;
       clearInterval(cleanupTimer);
@@ -1248,13 +1252,31 @@ async function startStudioServerInternal(
       const serverClosed = new Promise<void>((resolveClose, rejectClose) => {
         server.close((error) => error ? rejectClose(error) : resolveClose());
       });
-      if (activeRender) await activeRender.terminate();
-      if (activePromise) await activePromise.catch(() => undefined);
-      for (const socket of sockets) socket.destroy();
-      await serverClosed;
+      const forceClose = setTimeout(() => {
+        for (const socket of sockets) socket.destroy();
+      }, limits.closeTimeoutMs);
+      forceClose.unref();
+      try {
+        if (activeRender) await activeRender.terminate();
+        if (activePromise) await activePromise.catch(() => undefined);
+        for (const socket of sockets) socket.destroy();
+        await serverClosed;
+      } finally {
+        clearTimeout(forceClose);
+      }
       templates.clear();
       await rm(sessionDirectory, { recursive: true, force: true });
-    },
+    })();
+    return closePromise;
+  };
+
+  return {
+    url,
+    host,
+    port: address.port,
+    token,
+    sessionDirectory,
+    close,
   };
 }
 

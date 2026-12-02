@@ -1,0 +1,29 @@
+# @pptx-ui/mcp
+
+An MCP server that lets an agent open a deck, read its IDs, make revision-checked edits, look at the result and save or export it.
+
+Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui mcp`). Run it from the deck project so relative paths and assets resolve against that workspace.
+
+## Tools
+
+| Tool | Job |
+| --- | --- |
+| `read_guide` | Read the guide that ships with this installation. Start with topic `index`. |
+| `open_deck` | Open a `.tsx` deck, a DeckSpec `.json` file, a JSON tree or a DeckSpec object. Returns a handle, the slide outline and the current revision. |
+| `inspect_deck` | List slides, or one slide's nodes with their IDs, roles, text and props. |
+| `check_deck` | Compile exactly as `pptx-ui build` does and return diagnostics: overflow, overlap, contrast, undersized text and unsupported features. |
+| `edit_deck` | Apply typed operations against `baseRevision`. A stale revision is rejected. Returns the new revision and diagnostics for the touched slides. |
+| `undo_edit` | Revert the most recent edits made since the deck was opened. |
+| `render_slide` | Render one slide as a PNG to look at, as standalone HTML, or as measured layout frames. |
+| `save_deck` | Write the edits back to the source file. For TSX it changes only literal text and props and explains any edit it refuses. `dryRun` shows the diff. |
+| `export_deck` | Write a native `.pptx` inside the workspace, optionally with the HTML preview, diagnostics, layout and manifest. |
+
+## A typical loop
+
+1. `open_deck` with `path: "deck.tsx"`, and keep the returned handle and revision.
+2. `inspect_deck` on the slide to edit, and pick explicit source IDs such as `results--finding`. Never target generated IDs like `text-14`.
+3. `edit_deck` with that revision and the smallest operation that does the job.
+4. `check_deck`, then `render_slide` to look at the slide.
+5. `save_deck`, or `undo_edit` if the result is wrong. `export_deck` when the user wants the file.
+
+Call `tools/list` for the input schemas. In a Node integration, `listMcpTools()` and `callMcpTool(name, args)` expose the same tools. See [Edit a slide](../node/docs/editing.md) for the patch operations.

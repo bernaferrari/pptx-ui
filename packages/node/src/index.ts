@@ -1,30 +1,33 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
-import {
-  compile,
-  fromDeckSpec,
-  parseStudioCompileRequest,
-  type DeckSpec,
-  type CompileInput,
-  type CompileResult,
-  type LayoutEngine,
-  type TextMeasurer,
-} from "@pptx-ui/core";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import type { CompileResult } from "@pptx-ui/core";
 
 export {
   applyDeckPatch,
+  createDeckSpec,
   compile,
   computeDeckRevision,
+  defineTheme,
   fromDeckSpec,
   isDeckSpec,
   toDeckSpec,
+  token,
 } from "@pptx-ui/core";
-export type { CompileInput, DeckSpec } from "@pptx-ui/core";
+export { CHART_KINDS, PRIMITIVE_TYPES, SHAPE_KINDS } from "@pptx-ui/core";
+export type {
+  BaseStyle, ChartKind, ChartProps, CompileInput, ConnectorArrow, ConnectorArrowSize, ConnectorEndpoint, ConnectorPoint, ConnectorProps, ConnectorRouting,
+  DeckOperation, DeckPatch, DeckSpec, LineProps,
+  SerializedRawElement, ShapeKind, ShapeProps, TableBorders, TableProps, TextProps, TextRole, TextRoleName, TextStyle, TextWrap, ThemeOverride, TypographyToken,
+} from "@pptx-ui/core";
+export { readGuide, type GuideTopic } from "./guide.js";
+
 export {
   Box,
+  Connector,
   Column,
   Deck,
   Grid,
+  Group,
   Image,
   Line,
   Notes,
@@ -36,26 +39,69 @@ export {
   Chart,
   Text,
   ThemeProvider,
-} from "@pptx-ui/jsx";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
+  renderReactDeck,
+  renderReactTree,
+  semanticToReactNode,
+  useTheme,
+} from "@pptx-ui/react";
+export {
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  CodeBlock,
+  FeatureRow,
+  Flowchart,
+  HeroSlide,
+  Mark,
+  MetricCard,
+  MetricGridSlide,
+  Pill,
+  PipelineSlide,
+  SlideFooter,
+  SlideHeader,
+  Separator,
+  StepCard,
+  Surface,
+  TextBlock,
+} from "@pptx-ui/components/react";
+export { createBrandTheme, midnightTheme, researchTheme, zincTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
+export type {
+  BadgeProps,
+  CardPartProps,
+  CardProps,
+  CardTextProps,
+  CodeBlockProps,
+  FeatureRowProps,
+  FlowchartEdge,
+  FlowchartNode,
+  FlowchartProps,
+  FlowchartTone,
+  HeroSlideProps,
+  MarkProps,
+  MetricCardProps,
+  MetricGridSlideProps,
+  PatternFooter,
+  PillProps,
+  PipelineSlideProps,
+  SeparatorProps,
+  SlideFooterProps,
+  SlideHeaderProps,
+  StepCardProps,
+  SurfaceProps,
+  TextBlockProps,
+} from "@pptx-ui/components/react";
+import { compilePresentation, type LayoutSelection, type PresentationInput, type TextSelection } from "@pptx-ui/export";
+export { compilePresentation, renderToPptx } from "@pptx-ui/export";
+export type { LayoutSelection, PresentationInput, TextSelection, PptxExportOptions, PptxExportResult } from "@pptx-ui/export";
 import { renderHtml } from "@pptx-ui/render-html";
-import {
-  readOwnedSourcePackage,
-  renderPptx,
-  type EmbeddedPptxSourceOptions,
-  type OwnedPptxInvalidCode,
-  type OwnedPptxSafetyLimits,
-  type OwnedSourcePatternVersion,
-  type PptxRenderResult,
-} from "@pptx-ui/render-pptx";
+import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "@pptx-ui/render-pptx";
 import { createLayoutSnapshot } from "@pptx-ui/testing";
 
-export * from "./tsx-writeback.js";
-export * from "./template-bridge.js";
-
-export type LayoutSelection = "static" | "yoga" | LayoutEngine;
-export type TextSelection = "skia" | "heuristic" | TextMeasurer;
+export { renderHtmlDocument } from "@pptx-ui/render-html";
 
 export interface RenderPresentationOptions {
   readonly outputPath: string;
@@ -84,63 +130,13 @@ export interface RenderPresentationResult {
   readonly layoutSnapshotPath?: string;
 }
 
-export type PresentationRunArtifactKind =
-  | "pptx"
-  | "html"
-  | "manifest"
-  | "diagnostics"
-  | "layout"
-  | "deckspec";
-
-export interface PresentationRunArtifact {
-  readonly kind: PresentationRunArtifactKind;
-  readonly path: string;
-  readonly mediaType: string;
-  readonly bytes: number;
-}
-
-export interface RenderPresentationRunOptions {
-  /** Internally selected run directory. Never accept this value from a browser request. */
-  readonly outputDirectory: string;
-  /** Canonical source document to preserve beside a target-derived compile document. */
-  readonly sourceDocument?: import("@pptx-ui/core").DeckSpec;
-  readonly cwd?: string;
-  readonly layout?: LayoutSelection;
-  readonly text?: TextSelection;
-  readonly strict?: boolean;
-  readonly lint?: boolean;
-  readonly showFrames?: boolean;
-  readonly compression?: boolean;
-  /** Required to embed `sourceDocument` into the Studio-owned PPTX artifact. */
-  readonly ownedSource?: Readonly<{
-    target: import("@pptx-ui/core").StudioTarget;
-    targetComposerVersion: number;
-    patterns?: readonly OwnedSourcePatternVersion[];
-    externalSource?: string;
-  }>;
-}
-
-export interface RenderPresentationRunResult {
-  readonly compile: CompileResult;
-  readonly sourceRevision: string;
-  readonly compiledRevision: string;
-  readonly artifacts: readonly PresentationRunArtifact[];
-}
-
-async function resolveLayout(selection: LayoutSelection | undefined): Promise<LayoutEngine> {
-  if (typeof selection === "object") return selection;
-  if (selection === "static") return new StaticLayoutEngine();
-  return YogaLayoutEngine.create();
-}
-
-function resolveText(selection: TextSelection | undefined): TextMeasurer {
-  if (typeof selection === "object") return selection;
-  if (selection === "heuristic") return new HeuristicTextMeasurer();
-  return new SkiaTextMeasurer();
-}
-
 function defaultSidecar(outputPath: string, suffix: string): string {
   return outputPath.replace(/\.pptx$/iu, "") + suffix;
+}
+
+function reproducibleStats(stats: CompileResult["stats"]): Omit<CompileResult["stats"], "durationMs"> {
+  const { durationMs: _durationMs, ...stable } = stats;
+  return stable;
 }
 
 /**
@@ -148,17 +144,12 @@ function defaultSidecar(outputPath: string, suffix: string): string {
  * complete compile result and renderer manifest data.
  */
 export async function renderPresentation(
-  element: CompileInput,
+  element: PresentationInput,
   options: RenderPresentationOptions,
 ): Promise<RenderPresentationResult> {
   const outputPath = resolve(options.outputPath);
   await mkdir(dirname(outputPath), { recursive: true });
-  const compiled = compile(element, {
-    layoutEngine: await resolveLayout(options.layout),
-    textMeasurer: resolveText(options.text),
-    strict: options.strict ?? false,
-    lint: options.lint ?? true,
-  });
+  const compiled = await compilePresentation(element, options);
   const pptx = await renderPptx(compiled.deck, {
     outputPath,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -183,7 +174,7 @@ export async function renderPresentation(
     diagnosticsPath = resolve(options.diagnosticsPath ?? defaultSidecar(outputPath, ".diagnostics.json"));
     await mkdir(dirname(diagnosticsPath), { recursive: true });
     await writeFile(diagnosticsPath, `${JSON.stringify({
-      stats: compiled.stats,
+      stats: reproducibleStats(compiled.stats),
       diagnostics: compiled.diagnostics,
       convertedAssets: pptx.convertedAssets,
     }, null, 2)}\n`, "utf8");
@@ -205,189 +196,4 @@ export async function renderPresentation(
     ...(diagnosticsPath === undefined ? {} : { diagnosticsPath }),
     ...(layoutSnapshotPath === undefined ? {} : { layoutSnapshotPath }),
   };
-}
-
-/**
- * Writes the complete, fixed-name artifact set for one isolated Studio run.
- *
- * This facade intentionally accepts a directory only from trusted Node callers.
- * HTTP clients receive allowlisted artifact descriptors and never provide paths.
- */
-export async function renderPresentationRun(
-  compiledDocument: import("@pptx-ui/core").DeckSpec,
-  options: RenderPresentationRunOptions,
-): Promise<RenderPresentationRunResult> {
-  if (!isAbsolute(options.outputDirectory)) {
-    throw new Error("renderPresentationRun requires an internally selected absolute outputDirectory.");
-  }
-  const outputDirectory = resolve(options.outputDirectory);
-  await mkdir(outputDirectory, { recursive: true });
-
-  const outputPath = resolve(outputDirectory, "deck.pptx");
-  const previewPath = resolve(outputDirectory, "preview.html");
-  const diagnosticsPath = resolve(outputDirectory, "diagnostics.json");
-  const layoutSnapshotPath = resolve(outputDirectory, "layout.json");
-  const deckSpecPath = resolve(outputDirectory, "document.pptx-ui.json");
-
-  const rendered = await renderPresentation(compiledDocument, {
-    outputPath,
-    previewPath,
-    diagnosticsPath,
-    layoutSnapshotPath,
-    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-    ...(options.layout === undefined ? {} : { layout: options.layout }),
-    ...(options.text === undefined ? {} : { text: options.text }),
-    strict: options.strict ?? false,
-    lint: options.lint ?? true,
-    writeManifest: true,
-    showFrames: options.showFrames ?? false,
-    compression: options.compression ?? true,
-    ...(options.sourceDocument === undefined || options.ownedSource === undefined ? {} : {
-      embeddedSource: {
-        document: options.sourceDocument,
-        target: options.ownedSource.target,
-        targetComposerVersion: options.ownedSource.targetComposerVersion,
-        ...(options.ownedSource.patterns === undefined ? {} : { patterns: options.ownedSource.patterns }),
-        ...(options.ownedSource.externalSource === undefined ? {} : { externalSource: options.ownedSource.externalSource }),
-      },
-    }),
-  });
-
-  const sourceDocument = options.sourceDocument ?? compiledDocument;
-  await writeFile(deckSpecPath, `${JSON.stringify(sourceDocument, null, 2)}\n`, "utf8");
-
-  const candidates: Array<Omit<PresentationRunArtifact, "bytes">> = [
-    {
-      kind: "pptx",
-      path: rendered.outputPath,
-      mediaType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    },
-    ...(rendered.previewPath === undefined ? [] : [{
-      kind: "html" as const,
-      path: rendered.previewPath,
-      mediaType: "text/html; charset=utf-8",
-    }]),
-    ...(rendered.manifestPath === undefined ? [] : [{
-      kind: "manifest" as const,
-      path: rendered.manifestPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
-    ...(rendered.diagnosticsPath === undefined ? [] : [{
-      kind: "diagnostics" as const,
-      path: rendered.diagnosticsPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
-    ...(rendered.layoutSnapshotPath === undefined ? [] : [{
-      kind: "layout" as const,
-      path: rendered.layoutSnapshotPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
-    {
-      kind: "deckspec",
-      path: deckSpecPath,
-      mediaType: "application/vnd.pptx-ui.deckspec+json; charset=utf-8",
-    },
-  ];
-
-  const artifacts = await Promise.all(candidates.map(async (artifact) => ({
-    ...artifact,
-    bytes: (await stat(artifact.path)).size,
-  })));
-
-  if (artifacts.some((artifact) => {
-    const pathFromRun = relative(outputDirectory, artifact.path);
-    return pathFromRun === "" || pathFromRun === ".." || pathFromRun.startsWith("../") || pathFromRun.startsWith("..\\") || isAbsolute(pathFromRun);
-  })) {
-    throw new Error("renderPresentationRun produced an artifact outside its run directory.");
-  }
-
-  return {
-    compile: rendered.compile,
-    sourceRevision: sourceDocument.provenance.revision,
-    compiledRevision: rendered.compile.deck.sourceRevision,
-    artifacts,
-  };
-}
-
-export type OwnedPptxReadResult =
-  | Readonly<{
-    status: "owned";
-    document: DeckSpec;
-    metadata: Readonly<{
-      schemaVersion: 1;
-      revision: string;
-      payloadSha256: string;
-      target: import("@pptx-ui/core").StudioTarget;
-      targetComposerVersion: number;
-      patterns: readonly OwnedSourcePatternVersion[];
-      generator: Readonly<{ package: string; version: string }>;
-      externalSource?: string;
-    }>;
-  }>
-  | Readonly<{ status: "no-source" }>
-  | Readonly<{ status: "invalid"; code: OwnedPptxInvalidCode | "DECKSPEC_REVISION_MISMATCH"; message: string }>;
-
-export type OwnedPptxInput = Uint8Array | ArrayBuffer | Readonly<{ arrayBuffer(): Promise<ArrayBuffer> }>;
-
-async function ownedPptxBytes(input: OwnedPptxInput): Promise<Uint8Array> {
-  if (input instanceof Uint8Array) return input;
-  if (input instanceof ArrayBuffer) return new Uint8Array(input);
-  return new Uint8Array(await input.arrayBuffer());
-}
-
-/**
- * Recovers only the authenticated-by-hash semantic payload carried by a PPTX
- * UI-owned file. It never reconstructs DeckSpec from native OOXML objects.
- */
-export async function readOwnedPptx(
-  input: OwnedPptxInput,
-  limits: OwnedPptxSafetyLimits = {},
-): Promise<OwnedPptxReadResult> {
-  const packaged = await readOwnedSourcePackage(await ownedPptxBytes(input), limits);
-  if (packaged.status !== "owned") return packaged;
-  let document: DeckSpec;
-  try {
-    document = parseStudioCompileRequest({
-      schemaVersion: 1,
-      document: packaged.document,
-      target: packaged.envelope.target,
-      sourceRevision: packaged.envelope.revision,
-    }).document;
-  } catch {
-    return Object.freeze({
-      status: "invalid",
-      code: "DECKSPEC_INVALID",
-      message: "Owned PPTX DeckSpec graph or declared revision is invalid.",
-    });
-  }
-  if (document.provenance.revision !== packaged.envelope.revision) {
-    return Object.freeze({
-      status: "invalid",
-      code: "DECKSPEC_REVISION_MISMATCH",
-      message: "Owned PPTX envelope revision does not match the embedded DeckSpec.",
-    });
-  }
-  try {
-    fromDeckSpec(document);
-  } catch {
-    return Object.freeze({
-      status: "invalid",
-      code: "DECKSPEC_REVISION_MISMATCH",
-      message: "Owned PPTX DeckSpec semantic revision verification failed.",
-    });
-  }
-  return Object.freeze({
-    status: "owned",
-    document,
-    metadata: Object.freeze({
-      schemaVersion: packaged.envelope.schemaVersion,
-      revision: packaged.envelope.revision,
-      payloadSha256: packaged.envelope.payloadSha256,
-      target: packaged.envelope.target,
-      targetComposerVersion: packaged.envelope.targetComposerVersion,
-      patterns: packaged.envelope.patterns,
-      generator: packaged.envelope.generator,
-      ...(packaged.envelope.externalSource === undefined ? {} : { externalSource: packaged.envelope.externalSource }),
-    }),
-  });
 }

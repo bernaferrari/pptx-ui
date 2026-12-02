@@ -1,20 +1,5 @@
-import {
-  DECK_PATCH_SCHEMA_VERSION,
-  PPTX_UI_ELEMENT,
-  applyDeckPatch,
-  fromDeckSpec,
-  serializeRawElement,
-  type BaseStyle,
-  type DeckOperation,
-  type DeckPatch,
-  type DeckSpec,
-  type DeckSpecNode,
-  type Diagnostic,
-  type RawChild,
-  type RawElement,
-  type StudioTarget,
-  type TextStyle,
-} from "@pptx-ui/core";
+import { DECK_PATCH_SCHEMA_VERSION, PPTX_UI_ELEMENT, applyDeckPatch, fromDeckSpec, serializeRawElement, type BaseStyle, type DeckOperation, type DeckPatch, type DeckSpec, type DeckSpecNode, type Diagnostic, type RawChild, type RawElement, type TextStyle } from "@pptx-ui/core";
+import { type StudioTarget } from "@pptx-ui/core/studio";
 import { Column, Row } from "@pptx-ui/jsx";
 
 export interface PresentationTargetDescriptor {
@@ -164,7 +149,7 @@ const wideMetricStyles = Object.freeze({
   accent: { width: 36, height: 5 },
   value: { height: 56, fontSize: 40, minFontSize: 30 },
   label: { height: 46, fontSize: 18, minFontSize: 16 },
-  detail: { height: 54, fontSize: 13, minFontSize: 12 },
+  detail: { margin: 0, height: 54, fontSize: 13, minFontSize: 12 },
 } satisfies MetricStyles);
 
 const standardMetricStyles = Object.freeze({
@@ -172,7 +157,7 @@ const standardMetricStyles = Object.freeze({
   accent: { width: 28, height: 4 },
   value: { height: 38, fontSize: 30, minFontSize: 30 },
   label: { height: 34, fontSize: 16, minFontSize: 16 },
-  detail: { height: 36, fontSize: 12, minFontSize: 12 },
+  detail: { margin: 0, height: 36, fontSize: 12, minFontSize: 12 },
 } satisfies MetricStyles);
 
 const portraitMetricStyles = Object.freeze({
@@ -180,7 +165,7 @@ const portraitMetricStyles = Object.freeze({
   accent: { width: 34, height: 5 },
   value: { height: 54, fontSize: 38, minFontSize: 30 },
   label: { height: 48, fontSize: 18, minFontSize: 16 },
-  detail: { height: 58, fontSize: 13, minFontSize: 12 },
+  detail: { margin: 0, height: 58, fontSize: 13, minFontSize: 12 },
 } satisfies MetricStyles);
 
 function metricCards(wrapper: RawElement, styles: MetricStyles): RawElement[] {

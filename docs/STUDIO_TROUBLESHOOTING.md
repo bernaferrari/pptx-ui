@@ -75,8 +75,8 @@ source part and may be considered for the narrower template bridge.
 ## The foreign-template bridge is unavailable
 
 The optional bridge requires Node 22.18 or newer and exact
-`@office-kit/pptx` 0.12.0 support. The rest of PPTX UI remains compatible with
-Node 20. A template must be a bounded, unencrypted standard `.pptx`; macro files,
+`@office-kit/pptx` 0.30.0 support. The rest of PPTX UI remains compatible with
+Node 22. A template must be a bounded, unencrypted standard `.pptx`; macro files,
 password-protected files, ZIP-limit violations, and malformed packages are
 refused.
 

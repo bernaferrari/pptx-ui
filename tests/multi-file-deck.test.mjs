@@ -1,0 +1,152 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PPTX_UI_ELEMENT } from "@pptx-ui/core";
+import { buildDeck, loadDeckModule, startDevServer } from "@pptx-ui/cli";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const fixtureDirectory = resolve(root, "tests/fixtures/multi-file-deck");
+const entry = resolve(fixtureDirectory, "deck.tsx");
+
+const themeSource = "export const accentColor = \"2563EB\";\nexport const themeLabel = \"theme\";\n";
+
+test("loadDeckModule bundles a multi-file deck graph with nested relative imports", async () => {
+  const element = await loadDeckModule(entry);
+  assert.equal(element.$$typeof, PPTX_UI_ELEMENT);
+  assert.equal(element.type, "deck");
+  const statsSlide = element.children[1];
+  assert.equal(statsSlide.type, "slide");
+  const card = statsSlide.children[0];
+  assert.equal(card.type, "box");
+  const valueText = card.children[0];
+  assert.deepEqual(valueText.children, ["82% theme"]);
+});
+
+test("buildDeck renders multi-file deck text into HTML output", async () => {
+  // Private copy: sibling suites may transiently mutate the checked-in
+  // fixture, and this assertion needs the exact baseline text.
+  const fixtureCopy = await mkdtemp(resolve(tmpdir(), "pptx-ui-multi-build-fixture-"));
+  const outputDirectory = await mkdtemp(resolve(tmpdir(), "pptx-ui-multi-build-"));
+  try {
+    await cp(fixtureDirectory, fixtureCopy, { recursive: true });
+    await writeFile(resolve(fixtureCopy, "theme.ts"), themeSource, "utf8");
+    const result = await buildDeck({
+      modulePath: resolve(fixtureCopy, "deck.tsx"),
+      outputDirectory,
+      name: "multi-deck",
+      layout: "static",
+      text: "heuristic",
+    });
+    const html = await readFile(result.htmlPath, "utf8");
+    assert.match(html, /82% theme/u);
+    assert.match(html, /Multi-file decks/u);
+    assert.match(html, /data-node-id="stat-reach--value"/u);
+  } finally {
+    await rm(outputDirectory, { recursive: true, force: true });
+    await rm(fixtureCopy, { recursive: true, force: true });
+  }
+});
+
+test("missing relative dependency names importer and specifier", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-missing-"));
+  const path = resolve(directory, "deck.tsx");
+  await writeFile(
+    path,
+    `/** @jsxImportSource @pptx-ui/jsx */\nimport { Deck } from "@pptx-ui/jsx";\nimport { gone } from "./missing.ts";\nexport const deck = Deck({ id: "gone" + String(gone) });\n`,
+    "utf8",
+  );
+  await assert.rejects(() => loadDeckModule(path), /Cannot resolve "\.\/missing\.ts" imported by deck\.tsx/u);
+});
+
+test("circular imports reject with the full cycle chain", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cycle-"));
+  await writeFile(resolve(directory, "a.ts"), `import { b } from "./b.ts";\nexport const a = b;\n`, "utf8");
+  await writeFile(
+    resolve(directory, "b.ts"),
+    `import { a } from "./a.ts";\nexport const b = a ?? 1;\nexport function cycle(): number {\n  return b + (typeof a === "number" ? a : 0);\n}\n`,
+    "utf8",
+  );
+  const path = resolve(directory, "a.ts");
+  await assert.rejects(() => loadDeckModule(path), /Circular deck module import: a\.ts -> b\.ts -> a\.ts/u);
+});
+
+test("preview server rebuilds when an imported theme file changes", async () => {
+  // Copy the fixture into a private temp directory so mutating theme.ts
+  // never races with other tests or suites reading the shared fixture.
+  const fixtureCopy = await mkdtemp(resolve(tmpdir(), "pptx-ui-multi-preview-"));
+  let handle;
+  try {
+    await cp(fixtureDirectory, fixtureCopy, { recursive: true });
+    // Sibling suites may transiently mutate the checked-in fixture while
+    // this copy is taken; normalize the theme so the baseline is exact.
+    const themePath = resolve(fixtureCopy, "theme.ts");
+    await writeFile(themePath, themeSource, "utf8");
+    handle = await startDevServer({
+      modulePath: resolve(fixtureCopy, "deck.tsx"),
+      host: "127.0.0.1",
+      port: 0,
+      layout: "static",
+      text: "heuristic",
+    });
+    const before = await fetch(`${handle.url}/`);
+    assert.equal(before.status, 200);
+    assert.match(await before.text(), /82% theme/u);
+
+    await writeFile(themePath, themeSource.replace('"theme"', '"rebuilt"'), "utf8");
+    await handle.rebuild();
+    const after = await fetch(`${handle.url}/`);
+    assert.equal(after.status, 200);
+    assert.match(await after.text(), /82% rebuilt/u);
+  } finally {
+    if (handle) await handle.close();
+    await rm(fixtureCopy, { recursive: true, force: true });
+  }
+});
+
+test("deck content, sibling source extensions, and imports outside the entry remain distinct", async (t) => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-deck-modules-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  for (const subdirectory of ["slides", "first", "second"]) {
+    await mkdir(resolve(directory, subdirectory));
+  }
+  for (const [path, value] of [
+    ["slides/data.ts", "Planned"], ["slides/data.js", "Actual"],
+    ["first/labels.ts", "Q1"], ["second/labels.ts", "Q2"],
+  ]) {
+    await writeFile(resolve(directory, path), `export const label = ${JSON.stringify(value)};`);
+  }
+  await writeFile(resolve(directory, "slides/deck.tsx"), `/** @jsxImportSource @pptx-ui/jsx */
+import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { label as planned } from "./data.ts";
+import { label as actual } from "./data.js";
+import { label as q1 } from "../first/labels.ts";
+import { label as q2 } from "../second/labels.ts";
+// Read from "./not-a-module.ts"
+const caption = 'Import data from "./budget.csv"';
+export const deck = <Deck id="deck"><Slide id="slide"><Text id="text">{[planned, actual, q1, q2, caption].join(" | ")}</Text></Slide></Deck>;
+`);
+  const deck = await loadDeckModule(resolve(directory, "slides/deck.tsx"));
+  assert.deepEqual(deck.children[0].children[0].children, ['Planned | Actual | Q1 | Q2 | Import data from "./budget.csv"']);
+});
+
+test("bare imports use the deck project's ESM export conditions", async (t) => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-project-deps-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const pkg = resolve(directory, "node_modules/deck-content");
+  await mkdir(pkg, { recursive: true });
+  await writeFile(resolve(pkg, "package.json"), JSON.stringify({
+    name: "deck-content", type: "module", exports: { import: "./esm.js", require: "./other.cjs" },
+  }));
+  await writeFile(resolve(pkg, "esm.js"), 'export default "from this deck";');
+  await writeFile(resolve(pkg, "other.cjs"), 'module.exports = "wrong condition";');
+  const entry = resolve(directory, "deck.tsx");
+  await writeFile(entry, `/** @jsxImportSource @pptx-ui/jsx */
+import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import label from "deck-content";
+export default <Deck id="deck"><Slide id="slide"><Text id="text">{label}</Text></Slide></Deck>;`);
+  const deck = await loadDeckModule(entry);
+  assert.deepEqual(deck.children[0].children[0].children, ["from this deck"]);
+});

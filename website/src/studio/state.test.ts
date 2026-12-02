@@ -1,6 +1,7 @@
-import type { StudioCompileSuccess } from "@pptx-ui/core";
+import type { StudioCompileSuccess } from "@pptx-ui/core/studio";
 import { describe, expect, it } from "vitest";
-import { createRemoveNodePatch, createSetTextPatch } from "./patches";
+import { createInsertChildPatch, createRemoveNodePatch, createReorderPatch, createSetTextPatch } from "./patches";
+import { serializeDeckSpecSubtree } from "./nodes";
 import { boundText } from "./selectors";
 import { parseDeckSpec, serializeDeckSpec } from "./serialization";
 import { createStudioState, studioReducer } from "./state";
@@ -24,6 +25,24 @@ function success(sourceRevision: string, target: StudioCompileSuccess["target"])
 }
 
 describe("Studio reducer", () => {
+  it("remaps connector endpoints on duplicate and preserves arbitrary descendant IDs on reorder", () => {
+    const original = studioTestDocument();
+    const state = studioReducer(createStudioState(original), { type: "apply-patch", patch: createInsertChildPatch(original, "slide-one", {
+      type: "group", props: { id: "diagram" }, children: [
+        { type: "box", props: { id: "start" }, children: [] },
+        { type: "connector", props: { id: "edge", from: { node: "start", point: "right" }, to: { node: "slide-one--header" } }, children: [] },
+      ],
+    }) });
+    const copy = serializeDeckSpecSubtree(state.document, "diagram", { rootId: "copy" });
+    const duplicated = studioReducer(state, { type: "apply-patch", patch: createInsertChildPatch(state.document, "slide-one", copy) });
+    expect(duplicated.document.structure.nodes["copy--edge"]?.props).toMatchObject({
+      from: { node: "copy--start", point: "right" }, to: { node: "slide-one--header" },
+    });
+    const reordered = studioReducer(state, { type: "apply-patch", patch: createReorderPatch(state.document, "diagram", "slide-one--header") });
+    expect(reordered.document.structure.nodes.diagram?.childIds).toEqual(["start", "edge"]);
+    expect(reordered.document.structure.nodes.edge?.props).toEqual(state.document.structure.nodes.edge?.props);
+  });
+
   it("applies revision-checked patches and preserves reversible undo/redo", () => {
     const document = studioTestDocument();
     const patch = createSetTextPatch(document, "slide-one--header--title", "A better title");

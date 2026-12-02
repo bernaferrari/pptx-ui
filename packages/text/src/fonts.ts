@@ -36,7 +36,7 @@ export function resolveFontFamily(
   requested: string,
   aliases: Readonly<Record<string, string>> = DEFAULT_FONT_ALIASES,
 ): ResolvedFontFamily {
-  const alias = aliases[requested];
+  const alias = Object.hasOwn(aliases, requested) ? aliases[requested] : undefined;
   if (alias && alias !== requested) {
     return { requested, used: alias, substituted: true, missing: false };
   }

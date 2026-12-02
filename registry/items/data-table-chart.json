@@ -1,0 +1,34 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "data-table-chart",
+  "title": "Data table + chart combo",
+  "description": "A quarterly review built from Card, Badge and an Office-native table, plus stacked area and stacked bar charts in cards. Tables and charts stay editable Office objects.",
+  "type": "registry:component",
+  "registryDependencies": [
+    "card",
+    "research-theme"
+  ],
+  "dependencies": [
+    "@pptx-ui/core",
+    "@pptx-ui/jsx"
+  ],
+  "files": [
+    {
+      "path": "../../examples/gallery/data-deck/deck.tsx",
+      "target": "components/presentation/data-table-chart.tsx",
+      "type": "registry:component"
+    }
+  ],
+  "metadata": {
+    "component": "Chart",
+    "chartKinds": [
+      "area",
+      "bar"
+    ],
+    "notes": {
+      "stacked": "stacked is valid for bar and area kinds only.",
+      "scatter": "scatter requires one xs entry per category when provided."
+    }
+  }
+}

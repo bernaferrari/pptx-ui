@@ -1,11 +1,14 @@
 import { createContext, createElement, isValidElement, useContext } from "react";
 import type { Context, ReactElement, ReactNode } from "react";
+export type { ReactElement, ReactNode } from "react";
 import { PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM, toDeckSpec } from "@pptx-ui/core";
 import type {
   BoxProps,
   ChartProps,
+  ConnectorProps,
   DeckProps,
   DeckSpec,
+  GroupProps,
   ImageProps,
   LineProps,
   NotesProps,
@@ -28,6 +31,7 @@ import {
   REACT_SEMANTIC_PROPS_PROP,
   reactTreeEvaluator,
   sanitizeReactSource,
+  unsupportedHtmlElement,
 } from "./evaluator.js";
 
 const HOST = Symbol.for("pptx-ui.react-host");
@@ -73,9 +77,11 @@ export const Deck = host<DeckProps>("deck", "PptxDeck");
 export const Slide = host<SlideProps>("slide", "PptxSlide");
 const ThemeScope = host<ThemeScopeProps>("theme", "PptxThemeProvider");
 export const Box = host<BoxProps>("box", "PptxBox");
+export const Group = host<GroupProps>("group", "PptxGroup");
 export const Text = host<TextProps>("text", "PptxText");
 export const Shape = host<ShapeProps>("shape", "PptxShape");
 export const Line = host<LineProps>("line", "PptxLine");
+export const Connector = host<ConnectorProps>("connector", "PptxConnector");
 export const Image = host<ImageProps>("image", "PptxImage");
 export const Notes = host<NotesProps>("notes", "PptxNotes");
 export const Table = host<TableProps>("table", "PptxTable");
@@ -114,6 +120,46 @@ export function Stack(props: BoxProps & { children?: ReactNode }): ReactElement 
     { ...rest, style: { position: "relative", allowOverlap: true, ...(style ?? {}) } },
     children,
   );
+}
+
+const semanticHosts: Readonly<Record<PrimitiveType, ReactHostComponent<object>>> = {
+  deck: Deck as ReactHostComponent<object>,
+  slide: Slide as ReactHostComponent<object>,
+  theme: ThemeScope as ReactHostComponent<object>,
+  box: Box as ReactHostComponent<object>,
+  group: Group as ReactHostComponent<object>,
+  text: Text as ReactHostComponent<object>,
+  shape: Shape as ReactHostComponent<object>,
+  line: Line as ReactHostComponent<object>,
+  connector: Connector as ReactHostComponent<object>,
+  image: Image as ReactHostComponent<object>,
+  notes: Notes as ReactHostComponent<object>,
+  table: Table as ReactHostComponent<object>,
+  chart: Chart as ReactHostComponent<object>,
+};
+
+/**
+ * Adapts a semantic JSX subtree into real React host elements. This is the
+ * interoperability seam used by source-owned components that are implemented
+ * once against the semantic runtime and exposed through a React entry point.
+ */
+export function semanticToReactNode(value: unknown): ReactNode {
+  if (Array.isArray(value)) return value.map((child) => semanticToReactNode(child));
+  if (value === null || value === undefined || typeof value === "boolean"
+    || typeof value === "string" || typeof value === "number") return value as ReactNode;
+  if (isValidElement(value)) return value;
+  if (!isPptxElement(value)) {
+    throw new Error("semanticToReactNode expected a PPTX UI semantic element, React element, primitive child, or array.");
+  }
+  const component = semanticHosts[value.type];
+  const children = value.children.map((child) => semanticToReactNode(child));
+  const source = value.source;
+  const props = {
+    ...value.props,
+    ...(source === undefined ? {} : { source }),
+    ...(value.key === undefined ? {} : { key: value.key }),
+  };
+  return createElement(component, props, ...children);
 }
 
 export interface GridProps extends BoxProps {
@@ -292,7 +338,7 @@ function convert(value: unknown, stack: string[]): RawChild {
   }
 
   if (typeof type === "string") {
-    throw new Error(`HTML element <${type}> is not part of the presentation primitive set. Use Box, Text, Shape, Line, or Image.`);
+    throw unsupportedHtmlElement(type);
   }
   throw new Error(`Unsupported React element type at ${stack.join(" > ") || "root"}.`);
 }

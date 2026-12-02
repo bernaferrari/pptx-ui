@@ -25,6 +25,8 @@ const componentNames = Object.freeze({
   notes: "Notes",
   table: "Table",
   chart: "Chart",
+  group: "Group",
+  connector: "Connector",
 } as const);
 
 function quote(value: string): string {

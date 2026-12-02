@@ -1,4 +1,7 @@
+export { createDeckSpec } from "./authoring.js";
 export * from "./types.js";
+export * from "./connector-geometry.js";
+export * from "./table-geometry.js";
 export * from "./color.js";
 export * from "./tokens.js";
 export * from "./theme.js";
@@ -14,6 +17,3 @@ export * from "./deckspec.js";
 export * from "./source-map.js";
 export * from "./tsx-codegen.js";
 export * from "./pattern-writeback.js";
-export * from "./studio-protocol.js";
-export * from "./studio-metrics.js";
-export * from "./template-spec.js";

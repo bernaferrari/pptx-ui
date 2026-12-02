@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
@@ -53,7 +53,7 @@ function structuralFingerprint(pptxPath) {
     .split("\n")
     .map(normalizePartName)
     .sort();
-  const slideXml = execFileSync("tar", ["-xOf", pptxPath, "ppt/slides/slide1.xml"], { encoding: "utf8" });
+  const slideXml = execFileSync("unzip", ["-p", pptxPath, "ppt/slides/slide1.xml"], { encoding: "utf8" });
   return {
     entries,
     objectNames: [...slideXml.matchAll(/name="([^"]+)"/gu)].map((match) => match[1]).sort(),
@@ -133,7 +133,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
       "--nologo",
       "--nolockcheck",
       "--convert-to",
-      "pdf:writer_pdf_Export",
+      "pdf:impress_pdf_Export",
       "--outdir",
       dir,
       first.outputPath,
@@ -144,6 +144,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
       "utf8",
     );
     assert.equal(converted.status, 0);
+    assert.equal((await readFile(join(dir, "viewer.pdf"))).subarray(0, 5).toString(), "%PDF-");
   } else {
     await writeFile(
       `${SCRATCH}/libreoffice-missing.txt`,
@@ -161,5 +162,39 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
     );
   } else {
     await writeFile(`${SCRATCH}/powerpoint-missing.txt`, `${powerpoint.detail}\n`, "utf8");
+  }
+});
+
+test("viewer matrix: Keynote leg validates report structure or skips honestly", async (t) => {
+  const { buildViewerMatrixReport, keynoteAvailability, keynoteProbe, renderViewerFixture } = await import("./helpers/viewer-probes.mjs");
+  const availability = keynoteAvailability();
+  if (!availability.installed) {
+    t.skip(`Keynote is not installed on this host (${availability.detail}); proprietary-viewer evidence is unavailable.`);
+    return;
+  }
+
+  const dir = await mkdtemp(join(tmpdir(), "pptx-ui-keynote-"));
+  const rendered = await renderViewerFixture(join(dir, "viewer.pptx"));
+  const record = await keynoteProbe(rendered.outputPath, join(dir, "viewer.pdf"));
+  assert.equal(record.target, "keynote-macos");
+  assert.ok(["verified", "unavailable", "error"].includes(record.status));
+  if (record.status === "verified") {
+    assert.equal(record.slideCount, 1);
+    assert.match(record.hashes.sourcePptx, /^[0-9a-f]{64}$/u);
+    assert.match(record.hashes.exportedPdf, /^[0-9a-f]{64}$/u);
+  } else {
+    assert.ok(typeof record.detail === "string" && record.detail.length > 0);
+  }
+
+  await writeFile(`${SCRATCH}/keynote-evidence.json`, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+
+  const report = await buildViewerMatrixReport([Promise.resolve(record)]);
+  assert.equal(report.schema, "pptx-ui/viewer-matrix@1");
+  assert.equal(report.targets.length, 1);
+  for (const entry of report.targets) {
+    assert.ok(typeof entry.target === "string" && entry.target.length > 0);
+    assert.ok(["verified", "unavailable", "error"].includes(entry.status));
+    assert.equal(typeof entry.timestamp, "string");
+    assert.ok(!Number.isNaN(Date.parse(entry.timestamp)));
   }
 });

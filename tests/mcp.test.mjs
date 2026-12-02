@@ -1,156 +1,318 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyDeckPatch, DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { callMcpTool, listMcpTools } from "@pptx-ui/mcp";
-import { createScratchDirectory } from "./helpers/scratch.mjs";
+import { DeckSourceLoader } from "@pptx-ui/cli";
+import { createMcpServer, listMcpTools, McpToolHost, SUPPORTED_PROTOCOL_VERSIONS } from "@pptx-ui/mcp";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const SCRATCH = await createScratchDirectory("mcp-evidence");
 
-function sampleSpec(title = "Inspect me") {
-  return toDeckSpec(Deck({
-    id: "mcp-deck",
-    layout: { width: 320, height: 180 },
-    theme: { slide: { padding: 0 } },
-    children: Slide({
-      id: "mcp-slide",
-      style: { padding: 0 },
-      children: Text({ id: "mcp-title", children: title }),
-    }),
-  }));
+async function workspace() {
+  return realpath(await mkdtemp(join(tmpdir(), "pptx-ui-mcp-")));
 }
 
-async function rpc(serverPath, messages) {
-  const child = spawn(process.execPath, [serverPath], { stdio: ["pipe", "pipe", "pipe"] });
-  const expectedIds = new Set(messages.flatMap((message) => message.id === undefined ? [] : [message.id]));
-  const lines = [];
-  let stdoutBuffer = "";
-  let stderr = "";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+const tree = {
+  type: "deck",
+  props: { id: "workshop", layout: { width: 480, height: 270 } },
+  children: [{
+    type: "slide",
+    props: { id: "welcome", style: { padding: 24, gap: 12 } },
+    children: [
+      { type: "text", props: { id: "headline", role: "title" }, children: ["Welcome to the workshop."] },
+      { type: "text", props: { id: "detail", role: "body" }, children: ["Bring a laptop."] },
+    ],
+  }],
+};
 
-  const responses = new Promise((resolveResponses, rejectResponses) => {
-    const timer = setTimeout(() => {
-      child.kill("SIGTERM");
-      rejectResponses(new Error(`Timed out waiting for MCP responses: ${[...expectedIds].join(", ")}\n${stderr}`));
-    }, 15_000);
-    const finishIfComplete = () => {
-      if (expectedIds.size > 0) return;
-      clearTimeout(timer);
-      resolveResponses();
-    };
-    child.stdout.on("data", (chunk) => {
-      stdoutBuffer += chunk;
-      const chunks = stdoutBuffer.split("\n");
-      stdoutBuffer = chunks.pop() ?? "";
-      for (const raw of chunks) {
-        const line = raw.trim();
-        if (!line) continue;
-        const parsed = JSON.parse(line);
-        lines.push(parsed);
-        if (parsed.id !== undefined) expectedIds.delete(parsed.id);
-      }
-      finishIfComplete();
-    });
-    child.once("error", (error) => {
-      clearTimeout(timer);
-      rejectResponses(error);
-    });
-    child.once("close", () => {
-      if (expectedIds.size === 0) return;
-      clearTimeout(timer);
-      rejectResponses(new Error(`MCP server exited before responses: ${[...expectedIds].join(", ")}\n${stderr}`));
-    });
-  });
-
-  const closed = new Promise((resolveExit) => {
-    child.once("close", (code) => resolveExit(code ?? 0));
-  });
-  for (const message of messages) {
-    child.stdin.write(`${JSON.stringify(message)}\n`);
-  }
-  await responses;
-  child.stdin.end();
-  const exit = await closed;
-  return { lines, stderr, exit };
+function data(result) {
+  assert.ok(!result.isError, JSON.stringify(result.structuredContent));
+  return result.structuredContent;
 }
 
-test("MCP tools inspect, compile, lint, patch, render and export a real DeckSpec", async () => {
-  const spec = sampleSpec("Original MCP title");
-  const tools = listMcpTools().map((tool) => tool.name);
-  for (const name of ["inspect_deck", "compile_deck", "lint_deck", "patch_deck", "render_slide", "export_deck"]) {
-    assert.ok(tools.includes(name), `missing tool ${name}`);
+function error(result) {
+  assert.equal(result.isError, true, JSON.stringify(result.structuredContent));
+  return result.structuredContent.error;
+}
+
+test("tools advertise titles, safety annotations and typed patch operations", () => {
+  const tools = listMcpTools();
+  assert.deepEqual(tools.map((tool) => tool.name), [
+    "read_guide", "open_deck", "inspect_deck", "check_deck", "edit_deck", "undo_edit", "render_slide", "save_deck", "export_deck",
+  ]);
+  for (const tool of tools) {
+    assert.ok(tool.title && tool.annotations.title, `${tool.name} needs a title`);
+    assert.equal(tool.annotations.openWorldHint, false);
+    assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} must reject unknown arguments`);
   }
-
-  const inspected = await callMcpTool("inspect_deck", { spec });
-  assert.equal(inspected.structuredContent.revision, spec.provenance.revision);
-  assert.ok(inspected.structuredContent.nodeIds.includes("mcp-title"));
-
-  const compiled = await callMcpTool("compile_deck", { spec, layout: "static", text: "heuristic" });
-  assert.equal(compiled.structuredContent.slideCount, 1);
-  assert.ok(Array.isArray(compiled.structuredContent.diagnostics));
-
-  const linted = await callMcpTool("lint_deck", { spec, layout: "static" });
-  assert.ok("diagnostics" in linted.structuredContent);
-
-  const patched = await callMcpTool("patch_deck", {
-    spec,
-    patch: {
-      schemaVersion: DECK_PATCH_SCHEMA_VERSION,
-      id: "mcp-set-text",
-      baseRevision: spec.provenance.revision,
-      operations: [{ type: "set-text", targetId: "mcp-title", text: "Patched MCP title" }],
-    },
-  });
-  assert.equal(patched.structuredContent.document.data["mcp-title"], "Patched MCP title");
-  const restored = applyDeckPatch(patched.structuredContent.document, patched.structuredContent.inverse);
-  assert.equal(restored.document.data["mcp-title"], "Original MCP title");
-  assert.equal(restored.revision, spec.provenance.revision);
-
-  const rendered = await callMcpTool("render_slide", { spec, slideId: "mcp-slide", layout: "static" });
-  assert.equal(rendered.structuredContent.slideId, "mcp-slide");
-  assert.ok(rendered.structuredContent.nodes.some((node) => node.id === "mcp-title"));
-
-  const dir = await mkdtemp(join(tmpdir(), "pptx-ui-mcp-export-"));
-  const exported = await callMcpTool("export_deck", {
-    spec,
-    outputPath: join(dir, "mcp.pptx"),
-    layout: "static",
-    text: "heuristic",
-  });
-  assert.match(String(exported.structuredContent.outputPath), /mcp\.pptx$/u);
+  const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+  assert.equal(byName.export_deck.annotations.destructiveHint, true);
+  assert.equal(byName.save_deck.annotations.destructiveHint, true);
+  assert.equal(byName.render_slide.annotations.readOnlyHint, true);
+  const operations = byName.edit_deck.inputSchema.$defs.operation.oneOf;
+  const setText = operations.find((operation) => operation.title === "set-text");
+  assert.deepEqual(setText.required, ["type", "targetId", "text"]);
+  assert.deepEqual(setText.properties.type, { const: "set-text" });
+  assert.deepEqual(operations.map((operation) => operation.title), ["set-text", "set-props", "replace-node", "remove-node", "insert-child"]);
 });
 
-test("MCP stdio server launches twice and answers tool calls", async () => {
-  const spec = sampleSpec("stdio");
-  const serverPath = resolve(root, "packages/mcp/dist/stdio.js");
-  const messages = [
-    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "1" } } },
-    { jsonrpc: "2.0", method: "notifications/initialized" },
-    { jsonrpc: "2.0", id: 2, method: "tools/list" },
-    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "inspect_deck", arguments: { spec } } },
-  ];
+test("open_deck requires explicit unique IDs on every tree node", async () => {
+  const host = new McpToolHost({ root: await workspace() });
+  const missing = structuredClone(tree);
+  delete missing.props.layout;
+  missing.children[0].children.push({ type: "text", props: { role: "caption" }, children: ["No id"] });
+  assert.match(error(await host.call("open_deck", { tree: missing })), /tree\.children\[0\]\.children\[2\] \(text\) needs props\.id/u);
 
-  const first = await rpc(serverPath, messages);
-  const second = await rpc(serverPath, messages);
-  await writeFile(`${SCRATCH}/mcp-run-1.log`, `${JSON.stringify(first.lines, null, 2)}\n${first.stderr}`, "utf8");
-  await writeFile(`${SCRATCH}/mcp-run-2.log`, `${JSON.stringify(second.lines, null, 2)}\n${second.stderr}`, "utf8");
+  const duplicate = structuredClone(tree);
+  duplicate.children[0].children[1].props.id = "headline";
+  assert.match(error(await host.call("open_deck", { tree: duplicate })), /Duplicate ID "headline"/u);
 
-  for (const run of [first, second]) {
-    assert.equal(run.exit, 0, run.stderr);
-    const init = run.lines.find((line) => line.id === 1);
-    const listed = run.lines.find((line) => line.id === 2);
-    const inspected = run.lines.find((line) => line.id === 3);
-    assert.equal(init?.result?.serverInfo?.name, "pptx-ui");
-    assert.ok(listed?.result?.tools?.some((tool) => tool.name === "compile_deck"));
-    assert.equal(inspected?.result?.structuredContent?.revision, spec.provenance.revision);
-    assert.ok(inspected?.result?.structuredContent?.nodeIds?.includes("mcp-title"));
+  assert.match(error(await host.call("open_deck", {})), /exactly one of path, tree or document/u);
+  assert.match(error(await host.call("open_deck", { tree, spec: {} })), /Unknown argument: spec/u);
+});
+
+test("an agent can open, inspect, edit, see, check, undo and export a deck by handle", async () => {
+  const dir = await workspace();
+  const host = new McpToolHost({ root: dir });
+  const opened = data(await host.call("open_deck", { tree }));
+  assert.equal(opened.deck, "deck:workshop");
+  assert.equal(opened.slides[0].title, "Welcome to the workshop.");
+  assert.equal(opened.source.saveable, false);
+
+  const inspected = data(await host.call("inspect_deck", { deck: "deck:workshop", slideId: "welcome" }));
+  assert.deepEqual(inspected.nodes.map((node) => node.id), ["welcome", "headline", "detail"]);
+  assert.equal(inspected.nodes[1].text, "Welcome to the workshop.");
+  assert.equal(inspected.nodes[1].parentId, "welcome");
+
+  const stale = await host.call("edit_deck", {
+    deck: "deck:workshop", baseRevision: "sha256:stale", operations: [{ type: "set-text", targetId: "headline", text: "x" }],
+  });
+  assert.match(error(stale), /baseRevision is stale/u);
+  assert.match(error(await host.call("edit_deck", {
+    deck: "deck:workshop", baseRevision: opened.revision, operations: [{ type: "insert-child", parentId: "welcome", node: { type: "text", props: {}, children: ["x"] } }],
+  })), /operations\[0\]\.node \(text\) needs props\.id/u);
+
+  const edited = data(await host.call("edit_deck", {
+    deck: "deck:workshop",
+    baseRevision: opened.revision,
+    reason: "Shorter headline",
+    operations: [{ type: "set-text", targetId: "headline", text: "Welcome!" }],
+  }));
+  assert.notEqual(edited.revision, opened.revision);
+  assert.deepEqual(edited.affectedSlides, ["welcome"]);
+  assert.equal(edited.undoDepth, 1);
+  assert.ok(Array.isArray(edited.diagnostics));
+
+  const png = await host.call("render_slide", { deck: "deck:workshop", slideId: "welcome" });
+  const image = png.content.find((item) => item.type === "image");
+  assert.equal(image.mimeType, "image/png");
+  const bytes = Buffer.from(image.data, "base64");
+  assert.deepEqual([...bytes.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+  assert.equal(data(png).width, 480);
+
+  const layout = data(await host.call("render_slide", { deck: "deck:workshop", slideId: "welcome", format: "layout" }));
+  assert.deepEqual(layout.nodes[0].lines, ["Welcome!"]);
+  const html = data(await host.call("render_slide", { deck: "deck:workshop", slideId: "welcome", format: "html" }));
+  assert.match(html.html, /data-node-id="headline"/u);
+
+  const crowded = data(await host.call("edit_deck", {
+    deck: "deck:workshop",
+    baseRevision: edited.revision,
+    operations: [{ type: "set-text", targetId: "detail", text: "Bring a laptop. ".repeat(80) }],
+  }));
+  assert.ok(crowded.diagnostics.some((item) => item.code === "text/overflow" && item.nodeId === "detail"), JSON.stringify(crowded.diagnostics));
+  const checked = data(await host.call("check_deck", { deck: "deck:workshop" }));
+  assert.deepEqual(checked.measurement, { text: "skia", layout: "yoga" });
+  assert.ok(checked.errors + checked.warnings > 0);
+
+  const undone = data(await host.call("undo_edit", { deck: "deck:workshop" }));
+  assert.equal(undone.revision, edited.revision);
+  assert.match(error(await host.call("undo_edit", { deck: "deck:workshop", steps: 5 })), /Only 1 edit can be undone/u);
+
+  const exported = data(await host.call("export_deck", { deck: "deck:workshop", outputPath: "out/workshop.pptx" }));
+  assert.equal(exported.outputPath, "out/workshop.pptx");
+  assert.deepEqual(exported.files, ["out/workshop.pptx"]);
+  const zip = await readFile(join(dir, "out/workshop.pptx"));
+  assert.equal(zip.subarray(0, 2).toString("latin1"), "PK");
+});
+
+test("export and save are confined to the workspace and never overwrite silently", async () => {
+  const dir = await workspace();
+  const outside = await workspace();
+  await symlink(outside, join(dir, "escape"));
+  const host = new McpToolHost({ root: dir });
+  data(await host.call("open_deck", { tree }));
+  const deck = "deck:workshop";
+
+  assert.match(error(await host.call("export_deck", { deck, outputPath: "../stolen.pptx" })), /inside the workspace/u);
+  assert.match(error(await host.call("export_deck", { deck, outputPath: join(outside, "abs.pptx") })), /inside the workspace/u);
+  assert.match(error(await host.call("export_deck", { deck, outputPath: "escape/linked.pptx" })), /symbolic link/u);
+  assert.match(error(await host.call("export_deck", { deck, outputPath: "deck.txt" })), /must end with \.pptx/u);
+
+  data(await host.call("export_deck", { deck, outputPath: "deck.pptx" }));
+  assert.match(error(await host.call("export_deck", { deck, outputPath: "deck.pptx" })), /already exists\. Pass overwrite: true/u);
+  data(await host.call("export_deck", { deck, outputPath: "deck.pptx", overwrite: true }));
+  const withSidecars = data(await host.call("export_deck", { deck, outputPath: "full.pptx", sidecars: true }));
+  assert.deepEqual(withSidecars.files.sort(), ["full.diagnostics.json", "full.html", "full.layout.json", "full.manifest.json", "full.pptx"]);
+
+  assert.match(error(await host.call("save_deck", { deck })), /no source file/u);
+  const saved = data(await host.call("save_deck", { deck, path: "decks/workshop.json" }));
+  assert.equal(saved.deck, "decks/workshop.json");
+  assert.match(error(await host.call("inspect_deck", { deck })), /No open deck "deck:workshop"/u);
+
+  const reopened = data(await host.call("open_deck", { path: "decks/workshop.json" }));
+  const edit = data(await host.call("edit_deck", {
+    deck: "decks/workshop.json", baseRevision: reopened.revision, operations: [{ type: "set-text", targetId: "detail", text: "Bring water." }],
+  }));
+  assert.equal(edit.unsavedEdits, 1);
+  data(await host.call("save_deck", { deck: "decks/workshop.json" }));
+  const onDisk = JSON.parse(await readFile(join(dir, "decks/workshop.json"), "utf8"));
+  assert.equal(onDisk.data.detail, "Bring water.");
+
+  await writeFile(join(dir, "decks/workshop.json"), JSON.stringify(onDisk), "utf8");
+  data(await host.call("edit_deck", {
+    deck: "decks/workshop.json", baseRevision: edit.revision,
+    operations: [{ type: "set-text", targetId: "detail", text: "Changed elsewhere." }],
+  }));
+  assert.match(error(await host.call("save_deck", { deck: "decks/workshop.json" })), /STALE_SOURCE/u);
+});
+
+test("TSX decks round-trip literal edits into the source file and refuse structural ones", async () => {
+  const dir = await workspace();
+  const previous = process.cwd();
+  process.chdir(dir);
+  try {
+    const source = `/** @jsxImportSource @pptx-ui/jsx */
+import { Deck, Slide, Text } from "@pptx-ui/jsx";
+
+export const deck = (
+  <Deck id="plan" layout="wide">
+    <Slide id="intro" style={{ padding: 48, gap: 16 }}>
+      <Text id="title" role="title">Plan the spring trial</Text>
+      <Text id="note" role="body">Sow on Monday.</Text>
+    </Slide>
+  </Deck>
+);
+`;
+    await writeFile(join(dir, "deck.tsx"), source, "utf8");
+    const loader = new DeckSourceLoader();
+    const host = new McpToolHost({ root: dir, loadSource: (path, onSource) => loader.load(path, onSource) });
+    const opened = data(await host.call("open_deck", { path: "deck.tsx" }));
+    assert.deepEqual(opened.source, { kind: "tsx", path: "deck.tsx", saveable: true });
+
+    const edited = data(await host.call("edit_deck", {
+      deck: "deck.tsx", baseRevision: opened.revision, operations: [{ type: "set-text", targetId: "note", text: "Sow on Tuesday." }],
+    }));
+    const preview = data(await host.call("save_deck", { deck: "deck.tsx", dryRun: true }));
+    assert.match(preview.diff, /-\s+<Text id="note" role="body">Sow on Monday\.<\/Text>/u);
+    assert.match(preview.diff, /\+.*Sow on Tuesday\./u);
+    assert.equal(await readFile(join(dir, "deck.tsx"), "utf8"), source);
+
+    const saved = data(await host.call("save_deck", { deck: "deck.tsx" }));
+    assert.equal(saved.saved, true);
+    assert.equal(saved.revision, edited.revision);
+    assert.match(await readFile(join(dir, "deck.tsx"), "utf8"), /Sow on Tuesday\./u);
+    assert.equal(saved.unsavedEdits, 0);
+
+    const structural = data(await host.call("edit_deck", {
+      deck: "deck.tsx", baseRevision: saved.revision, operations: [{ type: "remove-node", targetId: "note" }],
+    }));
+    const refused = data(await host.call("save_deck", { deck: "deck.tsx" }));
+    assert.equal(refused.saved, false);
+    assert.equal(refused.reason, "UNSUPPORTED_OPERATION");
+    assert.equal(structural.unsavedEdits, 1);
+
+    const reverted = data(await host.call("undo_edit", { deck: "deck.tsx" }));
+    assert.equal(reverted.revision, saved.revision);
+    assert.equal(data(await host.call("save_deck", { deck: "deck.tsx" })).saved, false);
+
+    const outsideHost = new McpToolHost({ root: dir });
+    assert.match(error(await outsideHost.call("open_deck", { path: "deck.tsx" })), /pptx-ui mcp/u);
+  } finally {
+    process.chdir(previous);
   }
+});
+
+test("read_guide serves the installed guide and rejects unknown topics", async () => {
+  const host = new McpToolHost({ root: await workspace() });
+  const index = data(await host.call("read_guide", {}));
+  assert.match(index.text, /open_deck/u);
+  const catalog = data(await host.call("read_guide", { topic: "capabilities" })).catalog;
+  assert.equal(catalog.format, "pptx-ui-renderer-conformance/v1");
+  assert.match(error(await host.call("read_guide", { topic: "../secret" })), /topic must be one of/u);
+});
+
+test("the guide's MCP example opens as written", async () => {
+  const host = new McpToolHost({ root: await workspace() });
+  const guide = data(await host.call("read_guide", { topic: "index" })).text;
+  const example = JSON.parse(guide.match(/```json\n([\s\S]+?)\n```/u)[1]);
+  const opened = data(await host.call("open_deck", example));
+  const slide = opened.slides[0].id;
+  const png = await host.call("render_slide", { deck: opened.deck, slideId: slide });
+  assert.ok(png.content.some((item) => item.type === "image"));
+});
+
+test("the JSON-RPC server negotiates versions, serializes pipelined calls and reports protocol errors", async () => {
+  const server = createMcpServer({ root: await workspace() });
+  const init = await server.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26" } });
+  assert.equal(init.result.protocolVersion, "2025-03-26");
+  assert.match(init.result.instructions, /open_deck/u);
+  const future = await server.handle({ jsonrpc: "2.0", id: 2, method: "initialize", params: { protocolVersion: "2099-01-01" } });
+  assert.equal(future.result.protocolVersion, SUPPORTED_PROTOCOL_VERSIONS[0]);
+  assert.equal(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" }), undefined);
+  assert.equal((await server.handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "nope" } })).error.code, -32602);
+  assert.equal((await server.handle({ jsonrpc: "2.0", id: 4, method: "resources/list" })).error.code, -32601);
+
+  const opened = server.handle({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "open_deck", arguments: { tree } } });
+  const inspected = server.handle({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "inspect_deck", arguments: { deck: "deck:workshop" } } });
+  const [first, second] = await Promise.all([opened, inspected]);
+  assert.equal(first.result.isError, undefined);
+  assert.equal(second.result.structuredContent.slides[0].id, "welcome", "pipelined calls must run in order");
+
+  const batch = await server.handle([
+    { jsonrpc: "2.0", id: 7, method: "ping" },
+    { jsonrpc: "2.0", method: "notifications/cancelled" },
+  ]);
+  assert.deepEqual(batch, [{ jsonrpc: "2.0", id: 7, result: {} }]);
+});
+
+test("`pptx-ui mcp` speaks MCP over stdio and opens TSX from its working directory", async () => {
+  const dir = await workspace();
+  await mkdir(join(dir, "slides"));
+  await writeFile(join(dir, "slides/deck.tsx"), `/** @jsxImportSource @pptx-ui/jsx */
+import { Deck, Slide, Text } from "@pptx-ui/jsx";
+export const deck = <Deck id="stdio"><Slide id="only"><Text id="t" role="title">Over stdio</Text></Slide></Deck>;
+`, "utf8");
+  const child = spawn(process.execPath, [resolve(root, "packages/cli/dist/bin.js"), "mcp"], { cwd: dir, stdio: ["pipe", "pipe", "pipe"] });
+  const responses = new Map();
+  let buffer = "";
+  let stderr = "";
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const done = new Promise((resolveDone, reject) => {
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`MCP stdio timed out\n${stderr}`)); }, 20_000);
+    child.stdout.on("data", (chunk) => {
+      buffer += chunk;
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines.filter(Boolean)) {
+        const message = JSON.parse(line);
+        responses.set(message.id, message);
+      }
+      if (responses.size >= 4) { clearTimeout(timer); resolveDone(); }
+    });
+  });
+  const send = (message) => child.stdin.write(`${JSON.stringify(message)}\n`);
+  send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+  send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+  send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "open_deck", arguments: { path: "slides/deck.tsx" } } });
+  send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "render_slide", arguments: { deck: "slides/deck.tsx", slideId: "only" } } });
+  await done;
+  child.stdin.end();
+  assert.equal(responses.get(1).result.protocolVersion, "2025-06-18");
+  assert.equal(responses.get(2).result.tools.length, 9);
+  assert.equal(responses.get(3).result.structuredContent.slides[0].title, "Over stdio", JSON.stringify(responses.get(3)));
+  assert.equal(responses.get(4).result.content[0].type, "image");
 });

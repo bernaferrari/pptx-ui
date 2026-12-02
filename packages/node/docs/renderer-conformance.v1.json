@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "format": "pptx-ui-renderer-conformance/v1",
+  "sourceOfTruth": "LayoutDeck",
+  "classifications": {
+    "exact-layout": "Both renderers consume the same resolved frame or compiler-selected value.",
+    "preview-equivalent": "HTML must express the same resolved visual intent using browser-native markup.",
+    "native-approximate": "PPTX remains editable, but HTML is a schematic preview of viewer-owned behavior.",
+    "unsupported": "Compilation must diagnose or fail; a renderer may not silently omit the property."
+  },
+  "propertyGroups": [
+    {
+      "id": "slide-layout",
+      "primitives": ["slide"],
+      "properties": ["size.width", "size.height", "background"],
+      "classification": "exact-layout"
+    },
+    {
+      "id": "slide-native-state",
+      "primitives": ["slide"],
+      "properties": ["hidden", "notes"],
+      "classification": "native-approximate",
+      "artifactFidelity": "native-slide-state"
+    },
+    {
+      "id": "resolved-frame",
+      "primitives": ["box", "text", "shape", "line", "image", "table", "chart"],
+      "properties": ["frame.x", "frame.y", "frame.width", "frame.height"],
+      "classification": "exact-layout"
+    },
+    {
+      "id": "layout-inputs",
+      "primitives": ["box", "text", "shape", "line", "image", "table", "chart"],
+      "properties": [
+        "style.width", "style.height", "style.minWidth", "style.maxWidth", "style.minHeight", "style.maxHeight",
+        "style.position", "style.top", "style.right", "style.bottom", "style.left", "style.flexDirection",
+        "style.flexGrow", "style.flexShrink", "style.flexBasis", "style.justifyContent", "style.alignItems",
+        "style.alignSelf", "style.gap", "style.rowGap", "style.columnGap", "style.padding", "style.margin"
+      ],
+      "classification": "exact-layout"
+    },
+    {
+      "id": "surface-paint",
+      "primitives": ["box", "text", "shape", "line", "image", "table", "chart"],
+      "properties": ["style.backgroundColor", "style.borderColor", "style.borderWidth", "style.opacity", "style.rotate", "style.zIndex"],
+      "classification": "preview-equivalent"
+    },
+    {
+      "id": "surface-effects",
+      "primitives": ["box", "text", "shape", "line", "image", "table", "chart"],
+      "properties": ["style.borderRadius", "style.shadow"],
+      "classification": "native-approximate",
+      "artifactFidelity": "surface-effects"
+    },
+    {
+      "id": "text-resolved-lines",
+      "primitives": ["text"],
+      "properties": [
+        "text.text", "text.lines", "text.textWrap", "text.minFontSize", "text.maxLines", "text.overflow", "text.textTransform",
+        "text.overflowed", "text.truncated"
+      ],
+      "classification": "exact-layout"
+    },
+    {
+      "id": "text-visuals",
+      "primitives": ["text"],
+      "properties": ["text.fontSize", "text.italic", "text.lineHeight", "text.letterSpacing", "text.color", "text.textAlign", "text.verticalAlign"],
+      "classification": "preview-equivalent"
+    },
+    {
+      "id": "text-viewer-metrics",
+      "primitives": ["text"],
+      "properties": ["text.fontFamily", "text.fontWeight", "text.naturalWidth", "text.naturalHeight"],
+      "classification": "native-approximate",
+      "artifactFidelity": "viewer-text-metrics"
+    },
+    {
+      "id": "shape-paint",
+      "primitives": ["shape"],
+      "properties": ["shape.fill", "shape.stroke", "shape.strokeWidth"],
+      "classification": "preview-equivalent"
+    },
+    {
+      "id": "line-paint",
+      "primitives": ["line"],
+      "properties": ["line.color", "line.width", "line.dash", "line.beginArrow", "line.endArrow", "line.arrowSize"],
+      "classification": "preview-equivalent"
+    },
+    {
+      "id": "image-semantic",
+      "primitives": ["image"],
+      "properties": ["image.src", "image.alt", "image.exportAs"],
+      "classification": "preview-equivalent"
+    },
+    {
+      "id": "image-fitting",
+      "primitives": ["image"],
+      "properties": ["image.fit"],
+      "classification": "native-approximate",
+      "artifactFidelity": "image-fit"
+    },
+    {
+      "id": "native-table",
+      "primitives": ["table"],
+      "properties": [
+        "table.columns", "table.rows", "table.header", "table.fontSize", "table.headerFill", "table.headerColor",
+        "table.borderColor", "table.borderWidth", "table.borders", "table.striped", "table.pagination", "table.column.width", "table.column.align",
+        "table.cell.align", "table.cell.bold", "table.cell.fill", "table.cell.color"
+      ],
+      "classification": "native-approximate",
+      "artifactFidelity": "native-table"
+    },
+    {
+      "id": "native-chart",
+      "primitives": ["chart"],
+      "properties": [
+        "chart.kind", "chart.title", "chart.categories", "chart.series", "chart.series.name", "chart.series.values",
+        "chart.series.color", "chart.showLegend", "chart.legendPos", "chart.stacked", "chart.xs"
+      ],
+      "classification": "native-approximate",
+      "artifactFidelity": "native-chart"
+    }
+  ],
+  "variantGroups": [
+    {
+      "property": "shape.kind",
+      "classification": "preview-equivalent",
+      "values": ["rect", "roundRect", "ellipse", "triangle", "diamond", "hexagon", "arc", "chevron"]
+    },
+    {
+      "property": "line.dash",
+      "classification": "preview-equivalent",
+      "values": ["solid", "dash", "dot"]
+    },
+    {
+      "property": "line.beginArrow",
+      "classification": "preview-equivalent",
+      "values": ["none", "triangle", "stealth", "arrow", "diamond", "oval"]
+    },
+    {
+      "property": "line.endArrow",
+      "classification": "preview-equivalent",
+      "values": ["none", "triangle", "stealth", "arrow", "diamond", "oval"]
+    },
+    {
+      "property": "line.arrowSize",
+      "classification": "preview-equivalent",
+      "values": ["sm", "md", "lg"]
+    },
+    {
+      "property": "image.fit",
+      "classification": "native-approximate",
+      "artifactFidelity": "image-fit",
+      "values": ["contain", "cover", "fill"]
+    },
+    {
+      "property": "text.textAlign",
+      "classification": "preview-equivalent",
+      "values": ["left", "center", "right", "justify"]
+    },
+    {
+      "property": "text.verticalAlign",
+      "classification": "preview-equivalent",
+      "values": ["top", "middle", "bottom"]
+    },
+    {
+      "property": "chart.kind",
+      "classification": "native-approximate",
+      "artifactFidelity": "native-chart",
+      "values": ["bar", "line", "pie", "area", "doughnut", "scatter"]
+    },
+    {
+      "property": "chart.legendPos",
+      "classification": "native-approximate",
+      "artifactFidelity": "native-chart",
+      "values": ["b", "t", "l", "r"]
+    }
+  ],
+  "excludedAuthoringMetadata": ["id", "role", "source", "className", "style.allowOverlap", "style.allowOutside", "style.debugLabel"]
+}

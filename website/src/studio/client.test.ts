@@ -1,9 +1,4 @@
-import {
-  TEMPLATE_BINDING_FORMAT,
-  TEMPLATE_BINDING_SCHEMA_VERSION,
-  type StudioCompileSuccess,
-  type StudioTemplateInspectSuccess,
-} from "@pptx-ui/core";
+import { TEMPLATE_BINDING_FORMAT, TEMPLATE_BINDING_SCHEMA_VERSION, type StudioCompileSuccess, type StudioTemplateInspectSuccess } from "@pptx-ui/core/studio";
 import { describe, expect, it, vi } from "vitest";
 import { createStudioClient, StudioClientError } from "./client";
 import { createSetTextPatch } from "./patches";
@@ -20,6 +15,15 @@ function success(sourceRevision: string): StudioCompileSuccess {
     diagnostics: [],
     stats: { slideCount: 2, nodeCount: 11, textNodeCount: 5, overflowCount: 0 },
   };
+}
+
+function blobText(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(String(reader.result)), { once: true });
+    reader.addEventListener("error", () => reject(reader.error), { once: true });
+    reader.readAsText(blob);
+  });
 }
 
 describe("Studio protocol client", () => {
@@ -54,7 +58,7 @@ describe("Studio protocol client", () => {
       url: "/api/studio/runs/run-1/artifacts/html",
       mediaType: "text/html",
     });
-    expect(await artifact.text()).toContain("Preview");
+    expect(await blobText(artifact)).toContain("Preview");
   });
 
   it("uses fixed source routes and never accepts a browser-selected filesystem path", async () => {
@@ -138,7 +142,7 @@ describe("Studio protocol client", () => {
       },
       previewSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
       originalUrl: "/api/studio/templates/template-1/original",
-      adapter: { package: "@office-kit/pptx", version: "0.12.0" },
+      adapter: { package: "@office-kit/pptx", version: "0.30.0" },
     };
     const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
       if (input === "/api/studio/templates/inspect") return new Response(JSON.stringify(inspected), { status: 201 });

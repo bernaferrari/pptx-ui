@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec, token } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/node";
+import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/node/studio";
 import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "@pptx-ui/components";
 
 const relativeFile = "src/deck.tsx";
@@ -250,6 +250,57 @@ export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow
     patternAdapters: [metricGridSourceEditAdapter],
   });
   assert.equal(analysis.supported, true, analysis.explanation);
+});
+
+test("write-back validates staged changes and preserves edits made during validation", async (t) => {
+  const projectRoot = await mkdtemp(join(tmpdir(), "pptx-ui-staged-writeback-"));
+  t.after(() => rm(projectRoot, { recursive: true, force: true }));
+  await mkdir(join(projectRoot, "src"));
+  const sourceFile = join(projectRoot, relativeFile);
+  const edited = source.replace("Original", "Saved in the editor");
+  for (const validationFails of [true, false]) {
+    await writeFile(sourceFile, source);
+    const service = new TsxWritebackService({ projectRoot, validate: async ({ file, sourceFile: authored, sourceText }) => {
+      assert.equal(authored, sourceFile);
+      assert.notEqual(file, sourceFile);
+      assert.equal(await readFile(file, "utf8"), sourceText);
+      assert.equal(await readFile(sourceFile, "utf8"), source);
+      await writeFile(sourceFile, edited);
+      if (validationFails) throw new Error("validation failed");
+    } });
+    const input = { relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Candidate" }]) };
+    const preview = await service.preview(input);
+    await assert.rejects(service.apply(preview.token, true), validationFails ? /validation failed/u : /STALE_SOURCE/u);
+    assert.equal(await readFile(sourceFile, "utf8"), edited);
+    assert.deepEqual(await readdir(join(projectRoot, "src")), ["deck.tsx"]);
+  }
+});
+
+test("only one concurrent preview of the same base revision can commit", async (t) => {
+  const projectRoot = await mkdtemp(join(tmpdir(), "pptx-ui-competing-writeback-"));
+  t.after(() => rm(projectRoot, { recursive: true, force: true }));
+  await mkdir(join(projectRoot, "src"));
+  const file = join(projectRoot, relativeFile);
+  await writeFile(file, source);
+  let release;
+  const barrier = new Promise((resolve) => { release = resolve; });
+  let waiting = 0;
+  const validate = async () => {
+    if (++waiting === 2) release();
+    await barrier;
+  };
+  const results = await Promise.allSettled(["First", "Second"].map(async (text) => {
+    const service = new TsxWritebackService({ projectRoot, validate });
+    const preview = await service.preview({ relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text }]) });
+    await service.apply(preview.token, true);
+    return text;
+  }));
+  const successes = results.filter((result) => result.status === "fulfilled");
+  const failures = results.filter((result) => result.status === "rejected");
+  assert.equal(successes.length, 1);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].reason.message, /STALE_SOURCE/u);
+  assert.ok((await readFile(file, "utf8")).includes(JSON.stringify(successes[0].value)));
 });
 
 test("write-back service is diff-first, hash-bound, confined, atomic and rolls back validation failures", async () => {

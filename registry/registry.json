@@ -12,7 +12,12 @@
     {
       "name": "research-theme",
       "path": "items/research-theme.json",
-      "description": "A complete semantic research theme and brand-theme factory."
+      "description": "The brand-theme factory plus the Research Teal, Midnight and neutral Zinc themes."
+    },
+    {
+      "name": "card",
+      "path": "items/card.json",
+      "description": "shadcn-style Card, Badge and Separator parts that read semantic theme tokens."
     },
     {
       "name": "metric-grid",
@@ -33,6 +38,21 @@
       "name": "research-deck",
       "path": "items/research-deck.json",
       "description": "The eight-slide alpha showcase, including optional presentation-safe Tailwind authoring."
+    },
+    {
+      "name": "quote-layout",
+      "path": "items/quote-layout.json",
+      "description": "A pull-quote slide and a row of quote cards built from Card, Badge and Separator."
+    },
+    {
+      "name": "connector-flow",
+      "path": "items/connector-flow.json",
+      "description": "A Flowchart process plus cards joined by connectors with rounded elbows and labels."
+    },
+    {
+      "name": "data-table-chart",
+      "path": "items/data-table-chart.json",
+      "description": "Stat cards, a native table and two chart cards that stay editable Office objects."
     }
   ]
 }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import { computeDeckRevision, generatePrimitiveTsx, toDeckSpec } from "@pptx-ui/core";
 import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 

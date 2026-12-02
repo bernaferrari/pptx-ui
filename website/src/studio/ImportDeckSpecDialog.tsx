@@ -7,7 +7,7 @@ export function ImportDeckSpecDialog({ diagnosticCount, onCancel, onConfirm, ret
   readonly diagnosticCount?: number;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
-  readonly returnFocusRef?: RefObject<HTMLElement>;
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
   readonly summary: DeckSpecImportSummary;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);

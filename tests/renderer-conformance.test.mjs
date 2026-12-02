@@ -13,7 +13,7 @@ import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { rendererConformanceFixture } from "./fixtures/renderer-conformance.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const matrixPath = join(root, "docs/renderer-conformance.v1.json");
+const matrixPath = join(root, "packages/node/docs/renderer-conformance.v1.json");
 
 function interfaceFields(source, name) {
   const match = source.match(new RegExp(`export interface ${name}[^\\{]*\\{([\\s\\S]*?)\\n\\}`, "u"));
@@ -52,7 +52,7 @@ test("renderer conformance matrix covers every public visual property and enum v
     ...interfaceFields(publicTypes, "BaseStyle").filter((field) => !excludedBaseStyle.has(field)).map((field) => `style.${field}`),
     ...interfaceFields(publicTypes, "TextStyle").map((field) => `text.${field}`),
     ...interfaceFields(publicTypes, "ShapeProps").filter((field) => ["kind", "fill", "stroke", "strokeWidth"].includes(field)).map((field) => `shape.${field}`),
-    ...interfaceFields(publicTypes, "LineProps").filter((field) => ["color", "width", "dash", "beginArrow", "endArrow"].includes(field)).map((field) => `line.${field}`),
+    ...interfaceFields(publicTypes, "LineProps").filter((field) => ["color", "width", "dash", "beginArrow", "endArrow", "arrowSize"].includes(field)).map((field) => `line.${field}`),
     ...interfaceFields(publicTypes, "ImageProps").filter((field) => ["src", "alt", "fit", "exportAs"].includes(field)).map((field) => `image.${field}`),
     ...interfaceFields(publicTypes, "TableProps").filter((field) => !["id", "style", "source", "className"].includes(field)).map((field) => `table.${field}`),
     ...interfaceFields(publicTypes, "ChartProps").filter((field) => !["id", "style", "source", "className"].includes(field)).map((field) => `chart.${field}`),
@@ -69,8 +69,9 @@ test("renderer conformance matrix covers every public visual property and enum v
 
   const variants = new Map(matrix.variantGroups.map((group) => [group.property, group.values]));
   assert.deepEqual(variants.get("shape.kind"), ["rect", "roundRect", "ellipse", "triangle", "diamond", "hexagon", "arc", "chevron"]);
-  assert.deepEqual(variants.get("line.beginArrow"), ["none", "triangle", "oval"]);
-  assert.deepEqual(variants.get("line.endArrow"), ["none", "triangle", "oval"]);
+  assert.deepEqual(variants.get("line.beginArrow"), ["none", "triangle", "stealth", "arrow", "diamond", "oval"]);
+  assert.deepEqual(variants.get("line.endArrow"), ["none", "triangle", "stealth", "arrow", "diamond", "oval"]);
+  assert.deepEqual(variants.get("line.arrowSize"), ["sm", "md", "lg"]);
   assert.deepEqual(variants.get("chart.legendPos"), ["b", "t", "l", "r"]);
 });
 
@@ -93,10 +94,12 @@ test("HTML and PPTX preserve exact frames and the audited preview-equivalent str
   assert.match(html, /data-shape-kind="arc"/u);
   assert.match(html, /<path data-shape-kind="arc"[^>]+ A [^>]+fill="#DDEEFF" stroke="#123456"/u);
   assert.match(html, /data-node-id="arrow-line"[^>]+data-begin-arrow="triangle" data-end-arrow="oval"/u);
-  assert.match(html, /marker-start="url\(#pptx-ui-[^)]+-begin-triangle\)"/u);
-  assert.match(html, /marker-end="url\(#pptx-ui-[^)]+-end-oval\)"/u);
+  // Arrowheads are drawn as shapes (core's arrowHeadShape), not SVG markers,
+  // so every renderer sizes them the same way PowerPoint does.
+  assert.match(html, /data-node-id="arrow-line"[^]*?<polygon points="[^"]+" fill="#[0-9A-Fa-f]{6}"[^]*?<circle cx=/u);
   assert.match(html, /data-node-id="theme-table"[^>]+data-preview-fidelity="native-approximate"/u);
-  assert.match(html, /data-header-fill="ABCDEF"/u);
+  // Headers are unfilled unless `headerFill` is set; a heavier rule separates them.
+  assert.doesNotMatch(html, /data-node-id="theme-table"[^]*?data-header-fill=/u);
   assert.match(html, /data-header-color="123456"/u);
   assert.match(html, /data-border-color="654321"/u);
   assert.match(html, /data-node-id="exact-frame"[^>]+data-preview-fidelity="native-approximate" data-preview-approximations="surface-effects"/u);
@@ -121,7 +124,8 @@ test("HTML and PPTX preserve exact frames and the audited preview-equivalent str
   assert.match(slideXml, new RegExp(`name="exact-frame__surface"[\\s\\S]*?<a:off x="${emu(exactFrame.x)}" y="${emu(exactFrame.y)}"\\/>[\\s\\S]*?<a:ext cx="${emu(exactFrame.width)}" cy="${emu(exactFrame.height)}"\\/>`, "u"));
   assert.match(slideXml, /name="shape-arc"[\s\S]*?<a:prstGeom prst="arc"/u);
   assert.match(slideXml, /name="shape-arc"[\s\S]*?<a:solidFill><a:srgbClr val="DDEEFF"/u);
-  assert.match(slideXml, /name="arrow-line"[\s\S]*?<a:headEnd type="triangle"\/>[\s\S]*?<a:tailEnd type="oval"\/>/u);
+  assert.match(slideXml, /name="arrow-line"[\s\S]*?<a:headEnd type="triangle" w="med" len="med"\/>[\s\S]*?<a:tailEnd type="oval" w="med" len="med"\/>/u);
+  assert.match(slideXml, /name="arrow-line"[\s\S]*?<a:ln w="\d+" cap="rnd">[\s\S]*?<a:custDash><a:ds d="400000" sp="400000"\/><\/a:custDash><a:round\/>/u, "dashed lines get round caps and a dash pattern matching the preview");
   assert.match(slideXml, /name="exact-frame__surface"[\s\S]*?<a:prstGeom prst="roundRect"[\s\S]*?<a:outerShdw/u);
   assert.match(slideXml, /name="conformance-text"[\s\S]*?<a:latin typeface="Arial"/u);
   assert.match(slideXml, /name="fit-image" descr="Image fitting proof"[\s\S]*?<a:blip r:embed=/u);

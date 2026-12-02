@@ -1,4 +1,5 @@
-import { fromDeckSpec, type DeckSpec, type StudioTarget } from "@pptx-ui/core";
+import { fromDeckSpec, type DeckSpec } from "@pptx-ui/core";
+import { type StudioTarget } from "@pptx-ui/core/studio";
 import { slides } from "./selectors";
 import { parseDeckSpec } from "./serialization";
 

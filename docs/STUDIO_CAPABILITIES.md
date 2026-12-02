@@ -13,7 +13,7 @@ arbitrary PowerPoint coordinates.
 | React/TSX | Compile through the Node API or CLI | Edit the resulting DeckSpec in Studio | HTML, layout, manifest, and diagnostics | Native editable PPTX plus proof artifacts | Generate primitive TSX for any DeckSpec; apply a previewed patch only to supported mapped literals | Direct single-file TSX carries portable source locations. Multi-file graphs need an external bundler. In-place write-back supports direct primitive literals and the registered `MetricGridSlide` adapter; expressions and arbitrary component internals are refused |
 | DeckSpec JSON | Lossless validated import | Full supported semantic editing, undo/redo, local drafts, and target switching | Same compiler-backed proof as TSX | Native editable PPTX plus DeckSpec and proof bundle | Lossless DeckSpec export/import | Schema v1 only; malformed or over-limit documents are refused before replacing the current draft |
 | PPTX UI-owned PPTX | Recover the embedded, hashed DeckSpec when its source envelope remains intact | Same as DeckSpec after recovery | Recompiled from recovered source | A new native PPTX and proof bundle | Lossless for unchanged PPTX UI-owned files whose envelope validates | Some third-party viewers, including the tested LibreOfficeDev build, strip custom XML on save; keep DeckSpec JSON as the durable escape hatch |
-| Foreign PPTX template | Inspect bounded theme, font, master, layout, and placeholder metadata | Map current text or embedded images to supported placeholders | Schematic mapping preview and preservation diagnostics | A new copy with a bound slide; original remains unchanged and downloadable for the local session | Re-open as a template bridge input; this is not DeckSpec reconstruction | Requires optional `@office-kit/pptx` 0.12.0 and Node 22.18 or newer; SmartArt, animations, charts, OLE, media, and unknown extensions stay opaque |
+| Foreign PPTX template | Inspect bounded theme, font, master, layout, and placeholder metadata | Map current text or embedded images to supported placeholders | Schematic mapping preview and preservation diagnostics | A new copy with a bound slide; original remains unchanged and downloadable for the local session | Re-open as a template bridge input; this is not DeckSpec reconstruction | Requires optional `@office-kit/pptx` 0.30.0 and Node 22.18 or newer; SmartArt, animations, charts, OLE, media, and unknown extensions stay opaque |
 | Arbitrary foreign PPTX | Classified as foreign/no owned source | Not reconstructed into semantic nodes | Original can be retained by the bounded template workflow only | No claim of arbitrary object editing or lossless semantic round trip | None | Use the explicit template-placeholder bridge or rebuild the content as source-owned components |
 
 ## Delivery targets
@@ -29,7 +29,7 @@ arbitrary PowerPoint coordinates.
 | Apple Keynote | Open/import the emitted PPTX | No automated Keynote viewer matrix yet; viewer-specific line wrapping remains possible |
 | Proof bundle | HTML, manifest, diagnostics, layout, DeckSpec, and PPTX | Every downloadable artifact is tied to the same compile run and source revision |
 
-The [renderer conformance matrix](renderer-conformance.v1.json) distinguishes
+The [renderer conformance matrix](../packages/node/docs/renderer-conformance.v1.json) distinguishes
 `exact-layout`, `preview-equivalent`, `native-approximate`, and `unsupported`.
 Exact means both renderers consume the same resolved compiler value; it does not
 mean proprietary viewers produce identical pixels. PowerPoint, Google Slides,
@@ -51,10 +51,10 @@ that can be terminated at the request deadline. Both engines emit the same
 non-geometric `LayoutNode` contract and are differentially tested on the
 supported flex subset.
 
-`@pptx-ui/react` is currently a React 18.3-only contract. Real React elements
+`@pptx-ui/react` uses the React 19.3 synchronous evaluator. Real React elements
 support the synchronous hooks and context listed in
 [ADR 0010](decisions/0010-react-18-synchronous-evaluator.md). Effects, Suspense,
-class components, async components, and React 19 are not claimed.
+class components and async components produce diagnostics.
 
 Every editable object needs a stable semantic ID. The compiler carries those IDs
 through diagnostics, layout, manifest records, PowerPoint object names, visual
@@ -82,8 +82,8 @@ return-to-flow are generated TSX only.
   document. Rendering runs in a worker that is terminated on timeout or close,
   and partial output is removed before later work proceeds.
 - Source write-back is disabled unless a trusted launcher supplies a project
-  root. It is non-evaluating, diff-first, hash-checked, confirmed, atomic, and
-  rolled back when validation fails.
+  root. Studio shows a diff for confirmation and validates a staged copy. It
+  checks the authored file against the preview again before atomically replacing it.
 - Product metrics are disabled by default and structurally reject content,
   filenames, paths, URLs, IDs, revisions, source locations, and serialized
   errors. See [Studio metrics](STUDIO_METRICS.md).

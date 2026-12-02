@@ -1,4 +1,5 @@
-import { applyDeckPatch, type DeckSpec, type StudioTarget } from "@pptx-ui/core";
+import { applyDeckPatch, type DeckSpec } from "@pptx-ui/core";
+import { type StudioTarget } from "@pptx-ui/core/studio";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useStudioDraftController, type UseStudioDraftControllerOptions } from "./draft-controller";
@@ -13,6 +14,16 @@ function memoryRepository(initial: readonly StoredStudioDraftV1[]): StudioDraftR
     async list() { return [...records.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); },
     async get(id) { return records.get(id); },
     async put(draft) { records.set(draft.id, draft); },
+    async compareAndSwap(draft, expected) {
+      const current = records.get(draft.id);
+      if (expected === undefined
+        ? current !== undefined
+        : current?.document.provenance.revision !== expected.revision || current.target !== expected.target) {
+        return current === undefined ? { status: "conflict" as const } : { status: "conflict" as const, current };
+      }
+      records.set(draft.id, draft);
+      return { status: "saved" as const };
+    },
     async delete(id) { records.delete(id); memory.delete(id); },
     async deleteAll() { records.clear(); memory.clear(); },
     async getPlacementMemory(draftId) {
@@ -55,6 +66,78 @@ interface HookProps {
 }
 
 describe("Studio draft conflicts", () => {
+  it.each([false, true])("persists a fresh import without conflicting with its first edit (edited: %s)", async (editDuringImport) => {
+    const original = studioTestDocument();
+    const backing = memoryRepository([]);
+    let releaseImport!: () => void;
+    const release = new Promise<void>((resolve) => { releaseImport = resolve; });
+    const compareAndSwap = vi.fn<StudioDraftRepository["compareAndSwap"]>(async (draft, expected) => {
+      await release;
+      return backing.compareAndSwap(draft, expected);
+    });
+    const repository = { ...backing, compareAndSwap };
+    const openDocument = vi.fn();
+    const hook = renderHook(({ document, target, hasLocalHistory }: HookProps) =>
+      useStudioDraftController({ document, target, hasLocalHistory, openDocument, repository, autosaveDelayMs: 0 }),
+    { initialProps: { document: original, target: "wide", hasLocalHistory: false } });
+    act(() => hook.result.current.createDraftFromDocument(original, "wide", "Presentation source"));
+    await waitFor(() => expect(compareAndSwap).toHaveBeenCalledTimes(1));
+    const latest = editDuringImport
+      ? applyDeckPatch(original, createSetTextPatch(original, "slide-one--header--title", "Edited during import")).document
+      : original;
+    if (editDuringImport) hook.rerender({ document: latest, target: "wide", hasLocalHistory: true });
+    releaseImport();
+    await waitFor(() => expect(hook.result.current.saveState.status).toBe("saved"));
+    expect(hook.result.current.conflict).toBeUndefined();
+    expect(compareAndSwap).toHaveBeenCalledTimes(editDuringImport ? 2 : 1);
+    expect((await backing.list())[0]).toMatchObject({ name: "Presentation source", document: latest });
+  });
+
+  it("serializes rapid save intents without treating its own in-flight write as a remote conflict", async () => {
+    const original = studioTestDocument();
+    const initial = createStudioDraft({ id: "serialized_draft", name: "Serialized", target: "wide", document: original });
+    const backing = memoryRepository([initial]);
+    const compare = backing.compareAndSwap.bind(backing);
+    let releaseFirst!: () => void;
+    let markFirstStarted!: () => void;
+    const firstStarted = new Promise<void>((resolve) => { markFirstStarted = resolve; });
+    const release = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    let calls = 0;
+    const repository: StudioDraftRepository = {
+      ...backing,
+      async compareAndSwap(draft, expected) {
+        calls += 1;
+        if (calls === 1) {
+          markFirstStarted();
+          await release;
+        }
+        return compare(draft, expected);
+      },
+    };
+    const openDocument = vi.fn();
+    const useDrafts = ({ document, target, hasLocalHistory }: HookProps) => useStudioDraftController({
+      document,
+      target,
+      hasLocalHistory,
+      openDocument,
+      repository,
+      autosaveDelayMs: 0,
+    });
+    const hook = renderHook(useDrafts, { initialProps: { document: original, target: "wide", hasLocalHistory: false } });
+    await waitFor(() => expect(hook.result.current.drafts).toHaveLength(1));
+    await act(async () => { await hook.result.current.restoreDraft("serialized_draft"); });
+
+    const first = applyDeckPatch(original, createSetTextPatch(original, "slide-one--header--title", "First local edit")).document;
+    hook.rerender({ document: first, target: "wide", hasLocalHistory: true });
+    await firstStarted;
+    const second = applyDeckPatch(first, createSetTextPatch(first, "slide-one--header--title", "Newest local edit")).document;
+    hook.rerender({ document: second, target: "wide", hasLocalHistory: true });
+    releaseFirst();
+
+    await waitFor(async () => expect((await repository.get("serialized_draft"))?.document.provenance.revision).toBe(second.provenance.revision));
+    expect(hook.result.current.conflict).toBeUndefined();
+  });
+
   it("warns two active tabs, can reload remote work, and can preserve local work as a copy", async () => {
     const original = studioTestDocument();
     const repository = memoryRepository([createStudioDraft({

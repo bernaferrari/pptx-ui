@@ -60,7 +60,9 @@
             "image",
             "notes",
             "table",
-            "chart"
+            "chart",
+            "group",
+            "connector"
           ]
         },
         "key": {

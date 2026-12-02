@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { applyDeckPatch, toDeckSpec } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { renderPresentationRun } from "@pptx-ui/node";
+import { renderPresentationRun } from "@pptx-ui/node/studio";
 
 function sourceDocument() {
   return toDeckSpec(Deck({

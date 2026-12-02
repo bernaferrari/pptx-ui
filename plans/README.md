@@ -23,6 +23,25 @@ and verified; the plan files remain as an implementation and review record.
 | 020 | Bound queued Studio work and terminate timed-out renders | DONE |
 | 021 | Reconcile capabilities, documentation, and release evidence | DONE |
 
+## Advisor plans (2026-08-24 audit)
+
+Written against commit `5560d5b`. Focus: external adoption surface (CI,
+demonstration, onboarding) — no compiler-architecture changes.
+
+| Plan | Title | Status | Depends on |
+|---|---|---|---|
+| 022 | Wire the verification gate into GitHub Actions CI | DONE | — |
+| 023 | Upgrade `pptx-ui preview` into a hot-reload demo-grade workbench | DONE | — |
+| 024 | Showcase gallery: one deck that makes people want it | DONE | — |
+
+All three advisor plans were implemented and verified on 2026-08-25. Plan 025
+(scaffold + first-deck funnel) was delivered as the `@pptx-ui/create` package
+and `pptx-ui init` and its plan file has been removed.
+
+Execution order was 022 → 023 → 024: the CI gate first because it protects
+everything after it, then the preview workbench, with the gallery landing last
+on top of both.
+
 ## Durable contract
 
 - The semantic deck tree is canonical; HTML and PPTX are render targets.

@@ -1,13 +1,16 @@
 import {
+  defaultTheme,
+  extendTheme,
   PPTX_UI_ELEMENT,
   PPTX_UI_TREE_TRANSFORM,
+  type DeckProps,
   type RawChild,
   type RawElement,
 } from "@pptx-ui/core";
 import { compileClassName, resolveTailwindConfig } from "./compiler.js";
 import type { ResolvedTailwindConfig, TailwindConfig } from "./types.js";
 
-const REACT_ELEMENT = Symbol.for("react.element");
+const REACT_ELEMENT = Symbol.for("react.transitional.element");
 const REACT_TRANSFORM_HOST_TYPE = "pptx-ui-internal-transform";
 const REACT_SEMANTIC_PROPS_PROP = "__pptxUiProps";
 const REACT_TREE_TRANSFORM_PROP = "__pptxUiTreeTransform";
@@ -93,8 +96,17 @@ export function transformTailwindTree(
   configInput: TailwindConfig = {},
 ): RawChild {
   const config = resolveTailwindConfig(configInput);
-  const transformed = flattenChildren(children)
-    .map((child, index) => transformChild(child, config, `Tailwind[${index}]`));
+  const transformed = flattenChildren(children).map((child, index) => {
+    if (config.deckTheme) {
+      if (!isRawElement(child) || child.type !== "deck") {
+        throw new Error("A Tailwind config with a deckTheme must wrap the Deck itself.");
+      }
+      const explicit = (child.props as DeckProps).theme;
+      const theme = explicit ? extendTheme(extendTheme(defaultTheme, config.deckTheme), explicit) : config.deckTheme;
+      child = { ...child, props: { ...child.props, theme } };
+    }
+    return transformChild(child, config, `Tailwind[${index}]`);
+  });
   return transformed.length === 1 ? transformed[0] ?? null : transformed;
 }
 

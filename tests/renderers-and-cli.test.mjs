@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { compile } from "@pptx-ui/core";
-import { Deck, Image, Slide, Text } from "@pptx-ui/jsx";
+import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { renderHtml } from "@pptx-ui/render-html";
@@ -36,6 +36,20 @@ test("CLI exposes stable help/version output and validates enum flags", () => {
   ], { encoding: "utf8" });
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.stderr, /--layout must be one of: static, yoga/u);
+});
+
+test("CLI build rejects output names that escape the requested directory", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cli-name-"));
+  await assert.rejects(
+    () => buildDeck({
+      modulePath: resolve(root, "examples/research-deck/dist/deck.js"),
+      outputDirectory: directory,
+      name: "../outside",
+      layout: "static",
+      text: "heuristic",
+    }),
+    /single filename without path separators/u,
+  );
 });
 
 test("live preview server serves reloadable HTML and fixed artifact endpoints", async () => {
@@ -121,6 +135,33 @@ test("PPTX renderer keeps semantic objects native and normalizes risky SVG media
   assert.match(html, /data-node-id="native-title"/u);
   assert.match(html, /data:image\/svg\+xml;base64/iu);
   assert.doesNotMatch(html, /style="undefined/iu);
+});
+
+test("HTML renderer treats layout frames as absolute in the slide and local in nested containers", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-html-nesting-"));
+  const source = Deck({
+    id: "nested-html-deck",
+    layout: { width: 320, height: 180 },
+    theme: { slide: { padding: 0 } },
+    children: Slide({
+      id: "nested-html-slide",
+      style: { padding: 0 },
+      children: Box({
+        id: "outer",
+        style: { position: "absolute", left: 40, top: 30, width: 160, height: 100, padding: 0 },
+        children: Box({
+          id: "inner",
+          style: { position: "absolute", left: 12, top: 8, width: 60, height: 30, padding: 0 },
+        }),
+      }),
+    }),
+  });
+  const compiled = compile(source, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer(), strict: true });
+  await renderHtml(compiled.deck, { outputPath: resolve(directory, "nested.html") });
+  const html = await readFile(resolve(directory, "nested.html"), "utf8");
+  assert.match(html, /data-node-id="outer"[^>]*left:40px;top:30px/u);
+  assert.match(html, /data-node-id="inner"[^>]*left:12px;top:8px/u);
+  assert.doesNotMatch(html, /data-node-id="inner"[^>]*left:52px;top:38px/u);
 });
 
 test("image preparation applies compatibility policy equally to file and data-URL sources", async () => {
@@ -247,7 +288,7 @@ test("CLI services load the compiled showcase and validate the registry", async 
 
   const registry = await validateRegistry(resolve(root, "registry/registry.json"));
   assert.equal(registry.name, "pptx-ui-alpha");
-  assert.equal(registry.items, 6);
+  assert.equal(registry.items, 10);
 });
 
 

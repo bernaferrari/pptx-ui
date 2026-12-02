@@ -79,7 +79,7 @@ Planned mitigations:
 
 ## Current validation status
 
-The machine-readable [renderer conformance matrix](renderer-conformance.v1.json)
+The machine-readable [renderer conformance matrix](../packages/node/docs/renderer-conformance.v1.json)
 classifies every current primitive and public visual property. Both renderers
 consume the same `LayoutDeck`, so resolved frames and compiler-selected text
 lines are exact layout evidence. Browser-native equivalents cover ordinary
@@ -92,6 +92,12 @@ Hidden slides remain visible but labeled and visually muted in the inspection
 preview; notes are preserved in inert hidden markup. The PPTX manifest repeats
 the fidelity and reason codes for each slide and node, so downstream tools do
 not need to infer confidence from HTML styling.
+
+For an automatically sized, single-line text box that exactly fits its contents,
+PPTX export disables soft wrapping. This keeps a label on one line when a viewer
+measures its last character slightly wider. Editing it in PowerPoint can extend
+the line beyond the original frame. Give the text an explicit width when you
+want longer replacement copy to wrap inside a bounded region.
 
 The matrix is a coverage contract, not proprietary-viewer evidence. New visual
 properties must be classified and tested in the same change.
@@ -119,7 +125,12 @@ The alpha has been validated in this environment by:
 - LibreOffice headless conversion to PDF;
 - image rendering and montage inspection.
 
-It has **not** yet run an automated proprietary-viewer matrix. PowerPoint Windows/macOS, Google Slides desktop/Android and Keynote must be treated as unverified until those fixtures run.
+The proprietary-viewer matrix is partially validated: Keynote has been driven
+for real by [`scripts/viewer-matrix.mjs`](VIEWER_VALIDATION.md) on a macOS host
+(open → PDF export → close, with the Keynote version recorded at run time and
+SHA-256 hashes of both files written to `artifacts/viewers/`). PowerPoint
+Windows/macOS and Google Slides must still be treated as unverified until their
+automation workers exist; see [`VIEWER_VALIDATION.md`](VIEWER_VALIDATION.md).
 
 ## PPTX UI-owned source recovery
 
@@ -157,8 +168,9 @@ adding the bound slide. Every export includes a part-hash preservation report;
 the original upload remains unchanged and downloadable until the local session
 expires.
 
-`@office-kit/pptx` 0.12.0 is exact-pinned behind a Node >=22.18 runtime check.
-The main PPTX UI runtime remains Node >=20. LibreOfficeDev 26.8 produced a copy
+`@office-kit/pptx` 0.30.0 is exact-pinned behind a Node >=22.18 runtime check.
+The main PPTX UI runtime requires Node >=22 (matching CI and the verified dev
+environment). LibreOfficeDev 26.8 produced a copy
 that remained inspectable in the automated probe. PowerPoint 14.5 was detected
 but not automated; Keynote and Google Slides remain unverified. Dependency,
 license, performance, preservation, and viewer evidence is recorded in

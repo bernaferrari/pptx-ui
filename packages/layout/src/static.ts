@@ -13,6 +13,7 @@ import {
   type NormalizedSlide,
   type TextMeasurer,
 } from "@pptx-ui/core";
+import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
 import { contentBox, resolveTextVisuals, transformText } from "./style.js";
 
@@ -94,6 +95,7 @@ function intrinsicSize(
     const visuals = resolveTextVisuals(node);
     const text = transformText(node.text ?? "", visuals.textTransform);
     const measured = textMeasurer.measure({
+      textWrap: visuals.textWrap,
       text,
       width: width ?? availableWidth,
       ...(height === undefined ? {} : { height }),
@@ -117,7 +119,7 @@ function intrinsicSize(
     };
   }
 
-  if (node.type !== "box") {
+  if (node.type !== "box" && node.type !== "group") {
     return {
       width: clamp(width ?? 0, minWidth, maxWidth),
       height: clamp(height ?? 0, minHeight, maxHeight),
@@ -188,7 +190,7 @@ function renderNode(
   frame: Frame,
   textMeasurer: TextMeasurer,
 ): LayoutNode {
-  const children = node.type === "box"
+  const children = node.type === "box" || node.type === "group"
     ? layoutChildren(node.children, frame, node.style, textMeasurer)
     : [];
   return decorateLayoutNode(node, frame, children, textMeasurer);
@@ -221,8 +223,9 @@ function layoutChildren(
   const content = contentBox(parentFrame, parentStyle);
   const direction = parentStyle.flexDirection ?? "column";
   const gap = gapFor(parentStyle, direction);
-  const inFlow = nodes.filter((node) => node.style.position !== "absolute");
-  const absolute = nodes.filter((node) => node.style.position === "absolute");
+  const inFlow = nodes.filter((node) => node.style.position !== "absolute" && node.type !== "connector");
+  const absolute = nodes.filter((node) => node.style.position === "absolute" && node.type !== "connector");
+  const connectors = nodes.filter((node) => node.type === "connector");
   const mainAvailable = direction === "row" ? content.width : content.height;
   const crossAvailable = direction === "row" ? content.height : content.width;
 
@@ -365,10 +368,13 @@ function layoutChildren(
 
   for (const node of absolute) output.push(layoutAbsolute(node, content, textMeasurer));
   output.sort((a, b) => (a.style.zIndex ?? 0) - (b.style.zIndex ?? 0));
+  // Connectors have no intrinsic box; give them a zero frame at parent origin and
+  // append last so they render on top of (after) regular children.
+  for (const node of connectors) output.push(renderNode(node, { x: content.x, y: content.y, width: 0, height: 0 }, textMeasurer));
   return output;
 }
 
-function layoutSlide(slide: NormalizedSlide, size: NormalizedDeck["size"], textMeasurer: TextMeasurer) {
+function layoutSlideNodes(slide: NormalizedSlide, size: NormalizedDeck["size"], textMeasurer: TextMeasurer) {
   const rootFrame: Frame = { x: 0, y: 0, width: size.width, height: size.height };
   return {
     id: slide.id,
@@ -381,6 +387,12 @@ function layoutSlide(slide: NormalizedSlide, size: NormalizedDeck["size"], textM
     ...(slide.source === undefined ? {} : { source: slide.source }),
     nodes: layoutChildren(slide.nodes, rootFrame, slide.style, textMeasurer),
   };
+}
+
+function layoutSlide(slide: NormalizedSlide, size: NormalizedDeck["size"], textMeasurer: TextMeasurer) {
+  const result = layoutSlideNodes(slide, size, textMeasurer);
+  resolveSlideConnectors(result);
+  return result;
 }
 
 export class StaticLayoutEngine implements LayoutEngine {

@@ -6,22 +6,15 @@ import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
-import {
-  isTemplateBindingSpec,
-  isTemplateSpec,
-  isStudioTemplateExportResponse,
-  isStudioTemplateInspectResponse,
-  isStudioTemplateArtifactUrl,
-  toDeckSpec,
-  validateTemplateBindings,
-} from "@pptx-ui/core";
+import { toDeckSpec } from "@pptx-ui/core";
+import { isTemplateBindingSpec, isTemplateSpec, isStudioTemplateExportResponse, isStudioTemplateInspectResponse, isStudioTemplateArtifactUrl, validateTemplateBindings } from "@pptx-ui/core/studio";
 import { Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 import {
   createTemplateBinding,
   exportTemplateCopy,
   inspectForeignPptxTemplate,
   templateBridgeRuntimeSupport,
-} from "@pptx-ui/node";
+} from "@pptx-ui/node/studio";
 import { startStudioServer } from "@pptx-ui/cli";
 
 const tinyPng = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
