@@ -42,6 +42,10 @@ pptx-ui build deck.tsx --out dist
 
 ## Getting started
 
+**Using an existing React app?** [Install the alpha packages and export your first slide](docs/GETTING_STARTED.md#add-slides-to-an-existing-react-app).
+
+To preview the example directly in this repository:
+
 ```sh
 git clone https://github.com/bernaferrari/pptx-ui.git && cd pptx-ui
 pnpm install && pnpm build

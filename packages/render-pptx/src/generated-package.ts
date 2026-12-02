@@ -48,17 +48,37 @@ function roundLineEnds(xml: string, roundLines: ReadonlySet<string>): string {
   });
 }
 
+// Generated marker shapes delimit each composited container in paint order.
+// Retain their allocated native ID for the group. All child objects stay editable.
+function groupOpacity(xml: string, marker: string): string {
+  if (!xml.includes(marker)) return xml;
+  return xml.replace(/<p:sp>[\s\S]*?<\/p:sp>/gu, (shape) => {
+    const props = /<p:cNvPr id="(\d+)" name="([^"]*)"/u.exec(shape);
+    const name = props?.[2];
+    if (!name?.startsWith(marker)) return shape;
+    if (name === marker + "end") return "</p:grpSp>";
+    const match = /^start:([^:]+):(.*)$/u.exec(name.slice(marker.length));
+    if (!match) return shape;
+    const opacity = Number(match[1]);
+    const effect =
+      opacity === 0 ? "" : `<a:effectDag><a:alphaModFix amt="${Math.round(opacity * 100000)}"/></a:effectDag>`;
+    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${props?.[1]}" name="${match[2]}"${opacity === 0 ? ' hidden="1"' : ""}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12700" cy="12700"/><a:chOff x="0" y="0"/><a:chExt cx="12700" cy="12700"/></a:xfrm>${effect}</p:grpSpPr>`;
+  });
+}
+
 /** Only for freshly generated Office files. A user's template retains its metadata. */
 export async function serializeGeneratedPackage(
   bytes: Uint8Array,
   compression: boolean,
   roundLines: ReadonlySet<string> = new Set(),
+  marker?: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const zip = await JSZip.loadAsync(bytes);
-  if (roundLines.size > 0) {
+  if (roundLines.size > 0 || marker) {
     for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
       const xml = await part.async("string");
-      const updated = roundLineEnds(xml, roundLines);
+      const rounded = roundLines.size ? roundLineEnds(xml, roundLines) : xml;
+      const updated = marker ? groupOpacity(rounded, marker) : rounded;
       if (updated !== xml) zip.file(part.name, updated);
     }
   }

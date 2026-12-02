@@ -22,7 +22,9 @@ let entries;
 try {
   entries = await readdir(distDir, { withFileTypes: true });
 } catch (error) {
-  console.warn(`[gallery] Could not read ${distDir}: ${error.message}. Skipping .pptx copy.`);
+  console.warn(
+    `[gallery] Could not read ${distDir}: ${error instanceof Error ? error.message : String(error)}. Skipping .pptx copy.`,
+  );
   process.exit(0);
 }
 

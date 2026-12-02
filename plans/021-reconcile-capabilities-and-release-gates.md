@@ -5,7 +5,7 @@
 > or a site without separate operator authorization.
 >
 > **Drift check (run first)**:
-> `shasum -a 256 README.md docs/ROADMAP.md docs/FIRST_TWO_WEEKS.md docs/SEMANTIC_DIRECT_MANIPULATION.md docs/STUDIO_CAPABILITIES.md scripts/check-docs.mjs plans/README.md`
+> `shasum -a 256 README.md docs/ROADMAP.md docs/FIRST_TWO_WEEKS.md docs/SEMANTIC_DIRECT_MANIPULATION.md docs/STUDIO_CAPABILITIES.md scripts/check-docs.ts plans/README.md`
 > Planned hashes include README
 > `c3d6d65ff311c597a2a5fb6f400fffd4640900a689be372d84717b3a3d4abbcf`,
 > roadmap
@@ -36,7 +36,7 @@ before the alpha can make a credible React Email-style promise.
 
 ## Current state
 
-- `scripts/check-docs.mjs:18-33` checks every Markdown link.
+- `scripts/check-docs.ts:18-33` checks every Markdown link.
 - `docs/SEMANTIC_DIRECT_MANIPULATION.md` contains many obsolete
   `pptx-ui-alpha-v2/` link targets.
 - `README.md:388` says hooks/context are absent although the React adapter tests
@@ -44,7 +44,7 @@ before the alpha can make a credible React Email-style promise.
   template bridge as future despite shipped packages/tests.
 - `docs/FIRST_TWO_WEEKS.md` is a delivery log but lacks a prominent frozen-date
   warning and now reads like current capability documentation.
-- `scripts/release-studio-alpha.mjs` already sequences docs, compiler/visual,
+- `scripts/release-studio-alpha.ts` already sequences docs, compiler/visual,
   dependency, Studio unit/E2E, smoke, benchmark, and package gates.
 
 ## Commands you will need

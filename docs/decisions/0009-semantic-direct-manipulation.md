@@ -44,12 +44,12 @@ an unbounded editor.
 
 If any gate is red, set the flag to `"0"` or revert the overlay-verb work.
 
-| Gate            | Command / suite                                                                   | Owner                                                  |
-| --------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Compiler        | `pnpm verify` red on `@pptx-ui/core`, `@pptx-ui/layout`, `@pptx-ui/render-pptx`   | Compiler maintainers                                   |
-| Patch protocol  | `tests/lint-and-patch.test.mjs`, `tests/schema-contracts.test.mjs`                | `@pptx-ui/core`                                        |
-| Compatibility   | viewer/compat suite (`tests/viewer-matrix.test.mjs` and documented compat checks) | Compat owners                                          |
-| Studio contract | `website/src/editor.test.tsx`, `website/e2e/studio.spec.ts`                       | Studio maintainers (`website` + `@pptx-ui/components`) |
+| Gate            | Command / suite                                                                  | Owner                                                  |
+| --------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Compiler        | `pnpm verify` red on `@pptx-ui/core`, `@pptx-ui/layout`, `@pptx-ui/render-pptx`  | Compiler maintainers                                   |
+| Patch protocol  | `tests/lint-and-patch.test.mjs`, `tests/schema-contracts.test.mjs`               | `@pptx-ui/core`                                        |
+| Compatibility   | viewer/compat suite (`tests/viewer-matrix.test.ts` and documented compat checks) | Compat owners                                          |
+| Studio contract | `website/src/editor.test.tsx`, `website/e2e/studio.spec.ts`                      | Studio maintainers (`website` + `@pptx-ui/components`) |
 
 ## Consequences
 

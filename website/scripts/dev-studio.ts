@@ -27,7 +27,7 @@ const vite = spawn(packageManager, ["exec", "vite", "--host", viteHost, "--port"
   stdio: "inherit",
 });
 
-let closing;
+let closing: Promise<void> | undefined;
 function close() {
   if (closing) return closing;
   closing = (async () => {

@@ -5,7 +5,7 @@
 > runtime. Update the index only after every declared React version passes.
 >
 > **Drift check (run first)**:
-> `shasum -a 256 packages/react/src/index.ts packages/react/package.json tests/react-authoring.test.mjs scripts/package-smoke.mjs`
+> `shasum -a 256 packages/react/src/index.ts packages/react/package.json tests/react-authoring.test.mjs scripts/package-smoke.ts`
 > Planned hashes: adapter
 > `36df2564d1c9489b97413922262f7ac3daf31c45bbd227b18c7f3ad39e43be74`,
 > manifest
@@ -39,7 +39,7 @@ peer compatibility need an explicit, tested host-renderer contract.
   possible duplicate React installations.
 - `tests/react-authoring.test.mjs` proves hooks, context, and `useMemo` only under
   the workspace's React 18 resolution.
-- `scripts/package-smoke.mjs` installs packed packages but exercises only the
+- `scripts/package-smoke.ts` installs packed packages but exercises only the
   zero-dependency JSX runtime.
 - Core and all renderers must remain React-independent.
 

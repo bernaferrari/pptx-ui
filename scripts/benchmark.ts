@@ -9,17 +9,17 @@ import { deck } from "../examples/research-deck/dist/deck.js";
 const runs = Math.max(5, Number.parseInt(process.env.PPTX_UI_BENCH_RUNS ?? "40", 10));
 const warmups = Math.min(8, Math.max(3, Math.floor(runs / 8)));
 
-function percentile(values, fraction) {
+function percentile(values: readonly number[], fraction: number) {
   const sorted = [...values].sort((a, b) => a - b);
   const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * fraction) - 1));
   return sorted[index] ?? 0;
 }
 
-function round(value) {
+function round(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-function runCase(name, createMeasurer) {
+function runCase(name: string, createMeasurer: () => import("@pptx-ui/core").TextMeasurer) {
   const layout = new StaticLayoutEngine();
   const measurer = createMeasurer();
   for (let index = 0; index < warmups; index += 1) {

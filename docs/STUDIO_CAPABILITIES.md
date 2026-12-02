@@ -32,8 +32,7 @@ arbitrary PowerPoint coordinates.
 The [renderer conformance matrix](../packages/node/docs/renderer-conformance.v1.json) distinguishes
 `exact-layout`, `preview-equivalent`, `native-approximate`, and `unsupported`.
 Exact means both renderers consume the same resolved compiler value; it does not
-mean proprietary viewers produce identical pixels. PowerPoint, Google Slides,
-and Keynote remain unverified until their automated viewer fixtures run.
+mean proprietary viewers produce identical pixels. See [viewer results](VIEWER_VALIDATION.md) for the observed Keynote and Google Slides behavior and the outstanding PowerPoint check.
 
 ## Supported authoring surface
 

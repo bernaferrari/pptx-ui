@@ -19,7 +19,9 @@ const diagnosticsPath = resolve(artifacts, "pptx-ui-alpha-showcase.diagnostics.j
 const manifestPath = resolve(artifacts, "pptx-ui-alpha-showcase.manifest.json");
 const renderDirectory = resolve(artifacts, "render");
 
-const diagnostics = JSON.parse(await readFile(diagnosticsPath, "utf8"));
+const diagnostics: { diagnostics: import("@pptx-ui/core").Diagnostic[]; stats: { overflowCount: number } } = JSON.parse(
+  await readFile(diagnosticsPath, "utf8"),
+);
 const errors = diagnostics.diagnostics.filter((entry) => entry.severity === "error");
 const warnings = diagnostics.diagnostics.filter((entry) => entry.severity === "warning");
 if (errors.length > 0 || warnings.length > 0 || diagnostics.stats.overflowCount > 0) {

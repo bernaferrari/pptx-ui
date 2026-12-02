@@ -1,16 +1,6 @@
 #!/usr/bin/env node
-/**
- * Proprietary-viewer validation harness.
- *
- * Renders the shared viewer-matrix fixture deck, probes each proprietary
- * viewer honestly (Keynote for real via AppleScript; PowerPoint, LibreOffice,
- * and Google Slides recorded at their true availability), and writes
- * machine-readable evidence under artifacts/viewers/.
- *
- * Always exits 0: this is an evidence runner, not a gate. Read the summary
- * table and artifacts/viewers/report.json to see what actually ran.
- */
-import { mkdir, writeFile } from "node:fs/promises";
+// Collect native viewer observations, including unavailable viewers, in one report.
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,15 +11,14 @@ import {
   libreofficeProbeRecord,
   powerpointProbeRecord,
   renderViewerFixture,
-} from "../tests/helpers/viewer-probes.mjs";
+} from "../tests/helpers/viewer-probes.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const viewersDirectory = resolve(root, "artifacts", "viewers");
-const workDirectory = join(tmpdir(), `pptx-ui-viewer-matrix-${process.pid}`);
+const workDirectory = await mkdtemp(join(tmpdir(), "pptx-ui-viewer-matrix-"));
 const pptxPath = join(workDirectory, "viewer-fixture.pptx");
 const pdfPath = join(workDirectory, "viewer-fixture.pdf");
 
-await mkdir(workDirectory, { recursive: true });
 await mkdir(viewersDirectory, { recursive: true });
 
 const rendered = await renderViewerFixture(pptxPath);
@@ -37,14 +26,28 @@ console.log(`Rendered fixture deck (${rendered.compile.stats.slideCount} slide) 
 
 const report = await buildViewerMatrixReport([
   keynoteProbe(pptxPath, pdfPath),
-  Promise.resolve(powerpointProbeRecord()),
-  Promise.resolve(libreofficeProbeRecord()),
+  powerpointProbeRecord(pptxPath, join(workDirectory, "powerpoint.pdf")),
+  libreofficeProbeRecord(pptxPath, join(workDirectory, "libreoffice")),
   Promise.resolve(googleSlidesProbeRecord()),
 ]);
 
-for (const entry of report.targets.filter((item) => item.target === "keynote-macos" && item.status === "verified")) {
-  await writeFile(join(viewersDirectory, "keynote-macos.json"), `${JSON.stringify(entry, null, 2)}\n`, "utf8");
+await copyFile(pptxPath, join(viewersDirectory, "fixture.pptx"));
+for (const entry of report.targets) {
+  const output = join(viewersDirectory, `${entry.target}.pdf`);
+  if (entry.status === "verified") {
+    const pdf =
+      entry.target === "keynote-macos"
+        ? pdfPath
+        : entry.target === "libreoffice"
+          ? join(workDirectory, "libreoffice", "viewer-fixture.pdf")
+          : join(workDirectory, "powerpoint.pdf");
+    await copyFile(pdf, output);
+  } else {
+    await rm(output, { force: true });
+  }
+  await writeFile(join(viewersDirectory, `${entry.target}.json`), `${JSON.stringify(entry, null, 2)}\n`);
 }
+await rm(workDirectory, { recursive: true, force: true });
 await writeFile(join(viewersDirectory, "report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 
 const targetWidth = Math.max(...report.targets.map((entry) => entry.target.length));
@@ -58,3 +61,11 @@ for (const entry of report.targets) {
 }
 console.log("");
 console.log(`Evidence written to ${join(viewersDirectory, "report.json")}`);
+
+const required = process.argv
+  .slice(2)
+  .find((arg) => arg.startsWith("--require="))
+  ?.slice("--require=".length);
+if (required && !report.targets.some((entry) => entry.target === required && entry.status === "verified")) {
+  throw new Error(`Missing successful PDF export from ${required}. See artifacts/viewers/report.json.`);
+}

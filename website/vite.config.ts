@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
 
-import { docsPlugin } from "./scripts/docs-plugin.mjs";
+import { docsPlugin } from "./scripts/docs-plugin.ts";
 
 const studioUrl = process.env.PPTX_UI_STUDIO_URL;
 const studioToken = process.env.PPTX_UI_STUDIO_TOKEN;

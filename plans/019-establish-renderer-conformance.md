@@ -44,11 +44,11 @@ surface until exact and approximate features are named and tested.
 
 ## Commands you will need
 
-| Purpose        | Command                                                                                                       | Expected on success                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Focused tests  | `node --test tests/renderers-and-cli.test.mjs tests/native-table-chart.test.mjs tests/viewer-matrix.test.mjs` | all pass                                      |
-| Visual example | `npm run visual:example`                                                                                      | LibreOffice render exits 0; montage generated |
-| Full gate      | `npm run bootstrap:local && npm run verify`                                                                   | exit 0                                        |
+| Purpose        | Command                                                                                                      | Expected on success                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| Focused tests  | `node --test tests/renderers-and-cli.test.mjs tests/native-table-chart.test.mjs tests/viewer-matrix.test.ts` | all pass                                      |
+| Visual example | `npm run visual:example`                                                                                     | LibreOffice render exits 0; montage generated |
+| Full gate      | `npm run bootstrap:local && npm run verify`                                                                  | exit 0                                        |
 
 ## Scope
 

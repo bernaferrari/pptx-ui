@@ -11,7 +11,7 @@ const galleryRoot = join(repoRoot, "examples", "gallery");
 
 const GALLERY_DECKS = ["title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
 
-async function readJson(path) {
+async function readJson(path: string) {
   return JSON.parse(await readFile(path, "utf8"));
 }
 
@@ -22,7 +22,7 @@ async function readJson(path) {
 let built = false;
 async function ensureGalleryBuilt() {
   if (built) return;
-  execFileSync(process.execPath, [join(galleryRoot, "build.mjs")], { cwd: repoRoot, stdio: "pipe" });
+  execFileSync(process.execPath, [join(galleryRoot, "build.ts")], { cwd: repoRoot, stdio: "pipe" });
   built = true;
 }
 test("gallery build script compiles every deck with zero diagnostics and complete artifacts", async () => {

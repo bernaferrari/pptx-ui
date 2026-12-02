@@ -1,11 +1,12 @@
-import { docsCatalog } from "./docs-catalog.mjs";
+import type { Plugin } from "vite";
+import { docsCatalog } from "./docs-catalog.ts";
 
 const manifest = "virtual:pptx-docs";
 const prefix = "virtual:pptx-doc-page/";
-const escape = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-export function docsPlugin() {
-  let pages;
+export function docsPlugin(): Plugin {
+  let pages: ReturnType<typeof docsCatalog> | undefined;
   const catalog = () => (pages ??= docsCatalog());
   return {
     name: "pptx-ui-docs",
@@ -35,7 +36,7 @@ export function docsPlugin() {
       order: "post",
       handler(_, bundle) {
         const shell = bundle["docs/index.html"];
-        if (!shell) return;
+        if (!shell || shell.type !== "asset") return;
         const template = String(shell.source);
         for (const page of catalog()) {
           const title = escape(page.title);
@@ -47,7 +48,7 @@ export function docsPlugin() {
             .join("");
           const content =
             page.html ??
-            `<p>${escape(page.description)}</p><h2 id="example">Example</h2><pre><code>${escape(page.example)}</code></pre><h2 id="props">Props</h2><table><thead><tr><th>Prop</th><th>Type</th><th>Description</th></tr></thead><tbody>${propRows}</tbody></table>`;
+            `<p>${escape(page.description ?? "")}</p><h2 id="example">Example</h2><pre><code>${escape(page.example ?? "")}</code></pre><h2 id="props">Props</h2><table><thead><tr><th>Prop</th><th>Type</th><th>Description</th></tr></thead><tbody>${propRows}</tbody></table>`;
           const source = template
             .replace("<title>PPTX UI documentation</title>", `<title>${title} · PPTX UI</title>`)
             .replace(

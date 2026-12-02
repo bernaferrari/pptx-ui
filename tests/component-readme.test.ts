@@ -13,7 +13,7 @@ const readme = fileURLToPath(new URL("../packages/components/README.md", import.
 test("components README deck examples compile", async () => {
   const markdown = await readFile(readme, "utf8");
   const blocks = [...markdown.matchAll(/```tsx\n([\s\S]*?)```/gu)]
-    .map((match) => match[1])
+    .map((match) => match[1] ?? "")
     .filter(
       (source) => source.startsWith("/** @jsxImportSource @pptx-ui/jsx */") && source.includes("export const deck"),
     );

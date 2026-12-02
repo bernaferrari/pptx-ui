@@ -2,7 +2,7 @@
 import type { RawElement } from "@pptx-ui/core";
 import { Box, Deck, Row, Slide, Text } from "@pptx-ui/jsx";
 import { Tailwind } from "@pptx-ui/tailwind";
-import { EvidenceGapContributionSlide, HeroSlide, MetricGridSlide, PipelineSlide } from "@pptx-ui/components";
+import { EvidenceGapContributionSlide, HeroSlide, MetricGridSlide } from "@pptx-ui/components";
 import { researchTheme } from "./theme.js";
 import { CompatibilitySlide, NativeDataSlide, ThemeSystemSlide } from "./showcase.js";
 
@@ -73,43 +73,30 @@ export const deck = (
         ]}
       />
 
-      <PipelineSlide
-        id="architecture"
-        eyebrow="COMPILER ARCHITECTURE"
-        title="One semantic tree, deliberately separated stages."
-        description="Each boundary is replaceable, testable and usable by agents without coupling the project to PowerPoint internals."
-        page="03 / 08"
-        steps={[
-          {
-            number: 1,
-            title: "Author",
-            description: "JSX primitives and source-owned slide patterns produce a semantic tree.",
-            output: "RawElement tree",
-            tone: "primary",
-          },
-          {
-            number: 2,
-            title: "Normalize",
-            description: "Themes cascade, IDs stabilize and typography roles resolve.",
-            output: "Semantic IR",
-            tone: "accent",
-          },
-          {
-            number: 3,
-            title: "Layout",
-            description: "Yoga or the static fallback computes fixed-point frames with measured text.",
-            output: "Layout IR",
-            tone: "info",
-          },
-          {
-            number: 4,
-            title: "Render + lint",
-            description: "Native PPTX and HTML renderers emit artifacts plus machine-readable diagnostics.",
-            output: "PPTX · HTML · manifest",
-            tone: "warning",
-          },
-        ]}
-      />
+      <Slide id="architecture" title="How a slide becomes a PowerPoint file" style={{ padding: 42, gap: 24 }}>
+        <Text id="architecture--title" role="title">
+          How a slide becomes a PowerPoint file
+        </Text>
+        <Box id="architecture--steps" style={{ gap: 18 }}>
+          {(
+            [
+              ["author", "Author", "Describe the slide in JSX."],
+              ["normalize", "Normalize", "Resolve themes, text roles and object IDs."],
+              ["layout", "Lay out", "Measure the text and position each object."],
+              ["render", "Render", "Write editable PowerPoint objects and an HTML preview."],
+            ] as const
+          ).map(([id, label, description]) => (
+            <Row id={`architecture--${id}`} style={{ gap: 24, alignItems: "center" }}>
+              <Text id={`architecture--${id}--label`} style={{ width: 170, fontSize: 26, fontWeight: 700 }}>
+                {label}
+              </Text>
+              <Text id={`architecture--${id}--description`} style={{ flexGrow: 1, fontSize: 22 }}>
+                {description}
+              </Text>
+            </Row>
+          ))}
+        </Box>
+      </Slide>
 
       <ThemeSystemSlide id="theming" title="Global theming behaves like a semantic design system." page="04 / 08" />
 

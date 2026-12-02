@@ -5,26 +5,37 @@ import { studioStarterDeckSpec } from "@pptx-ui/components";
 import { applyDeckPatch, fromDeckSpec } from "@pptx-ui/core";
 import { isStudioCompileResponse } from "@pptx-ui/core/studio";
 
-const origin = "http://studio-smoke.local";
-const targets = ["wide", "standard", "portrait"];
-const expectedArtifacts = new Set(["pptx", "html", "manifest", "diagnostics", "layout", "deckspec"]);
-const startedAt = Date.now();
-const timings = {};
-let sessionDirectory;
-let server;
+type Server = Awaited<ReturnType<typeof startStudioServer>>;
+import type { DeckSpec } from "@pptx-ui/core";
+import type { StudioCompileSuccess, StudioTarget, StudioArtifactKind } from "@pptx-ui/core/studio";
 
-function invariant(condition, message) {
+const origin = "http://studio-smoke.local";
+const targets = ["wide", "standard", "portrait"] as const;
+const expectedArtifacts = new Set<StudioArtifactKind>([
+  "pptx",
+  "html",
+  "manifest",
+  "diagnostics",
+  "layout",
+  "deckspec",
+]);
+const startedAt = Date.now();
+const timings: Record<string, number> = {};
+let sessionDirectory;
+let server: Server | undefined;
+
+function invariant(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-async function authenticatedFetch(url, token, init = {}) {
+async function authenticatedFetch(url: string, token: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Origin", origin);
   return fetch(url, { ...init, headers, cache: "no-store" });
 }
 
-async function compile(document, target) {
+async function compile(server: Server, document: DeckSpec, target: StudioTarget) {
   const response = await authenticatedFetch(`${server.url}/api/studio/runs`, server.token, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -61,7 +72,7 @@ async function compile(document, target) {
   return payload;
 }
 
-async function downloadArtifact(run, kind) {
+async function downloadArtifact(server: Server, run: StudioCompileSuccess, kind: StudioArtifactKind) {
   const descriptor = run.artifacts.find((item) => item.kind === kind);
   invariant(descriptor, `Smoke run has no ${kind} artifact.`);
   const response = await authenticatedFetch(`${server.url}${descriptor.url}`, server.token);
@@ -77,16 +88,17 @@ try {
   sessionDirectory = server.sessionDirectory;
   timings.serviceStartupMs = Date.now() - serviceStart;
 
-  const runs = {};
+  const runs: Partial<Record<StudioTarget, StudioCompileSuccess>> = {};
   for (const target of targets) {
     const targetStart = Date.now();
-    runs[target] = await compile(studioStarterDeckSpec, target);
+    runs[target] = await compile(server, studioStarterDeckSpec, target);
     timings[`${target}CompileMs`] = Date.now() - targetStart;
   }
 
   const wide = runs.wide;
+  invariant(wide, "Missing wide run.");
   for (const kind of expectedArtifacts) {
-    const bytes = await downloadArtifact(wide, kind);
+    const bytes = await downloadArtifact(server, wide, kind);
     if (kind === "pptx") invariant(bytes[0] === 0x50 && bytes[1] === 0x4b, "PPTX artifact is not a ZIP package.");
     if (kind === "html")
       invariant(
@@ -95,7 +107,7 @@ try {
       );
   }
 
-  const deckSpecBytes = await downloadArtifact(wide, "deckspec");
+  const deckSpecBytes = await downloadArtifact(server, wide, "deckspec");
   const imported = JSON.parse(new TextDecoder().decode(deckSpecBytes));
   fromDeckSpec(imported);
   invariant(
@@ -122,7 +134,7 @@ try {
     "Smoke patch did not change the semantic revision.",
   );
   const incrementalStart = Date.now();
-  const patchedRun = await compile(patched.document, "wide");
+  const patchedRun = await compile(server, patched.document, "wide");
   timings.incrementalCompileMs = Date.now() - incrementalStart;
   invariant(patchedRun.sourceRevision === patched.revision, "Incremental compile did not use the patch revision.");
   const restored = applyDeckPatch(patched.document, patched.inverse);

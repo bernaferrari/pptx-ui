@@ -390,7 +390,7 @@ export const deck = <Deck id="stdio"><Slide id="only"><Text id="t" role="title">
   const done = new Promise((resolveDone, reject) => {
     const timer = setTimeout(() => {
       child.kill();
-      reject(new Error(`MCP stdio timed out\n${stderr}`));
+      reject(new Error(`MCP stdio stopped responding after replies [${[...responses.keys()].join(", ")}]\n${stderr}`));
     }, 20_000);
     child.stdout.on("data", (chunk) => {
       buffer += chunk;
@@ -399,6 +399,7 @@ export const deck = <Deck id="stdio"><Slide id="only"><Text id="t" role="title">
       for (const line of lines.filter(Boolean)) {
         const message = JSON.parse(line);
         responses.set(message.id, message);
+        timer.refresh();
       }
       if (responses.size >= 4) {
         clearTimeout(timer);

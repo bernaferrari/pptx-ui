@@ -135,7 +135,9 @@ function renderArc(node: LayoutNode, frame: readonly string[], debug: string): s
 
 function approximationReasons(node: LayoutNode): string[] {
   const reasons: string[] = [];
-  if ((node.style.borderRadius ?? 0) > 0 || node.style.shadow) reasons.push("surface-effects");
+  const groupOpacity = node.children.length ? (node.style.opacity ?? 1) : 1;
+  if ((node.style.borderRadius ?? 0) > 0 || node.style.shadow || (groupOpacity > 0 && groupOpacity < 1))
+    reasons.push("surface-effects");
   if (node.text) reasons.push("viewer-text-metrics");
   if (node.image) reasons.push("image-fit");
   if (node.table) reasons.push("native-table");
@@ -553,6 +555,9 @@ function renderPieChart(width: number, height: number, node: LayoutNode, palette
   const total = values.reduce((sum, value) => sum + Math.max(0, value), 0) || 1;
   let angle = -Math.PI / 2;
   const slices = values.map((value, index) => {
+    if (value > 0 && value === total) {
+      return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#${colors[index] ?? colors[0]}"/>`;
+    }
     const slice = (Math.max(0, value) / total) * Math.PI * 2;
     const start = angle;
     angle += slice;
@@ -606,6 +611,9 @@ function renderDoughnutChart(width: number, height: number, node: LayoutNode, pa
   const total = values.reduce((sum, value) => sum + Math.max(0, value), 0) || 1;
   let angle = -Math.PI / 2;
   const segments = values.map((value, index) => {
+    if (value > 0 && value === total) {
+      return `<circle class="chart-doughnut-segment" data-series="${escapeHtml(chart.series[0]?.name ?? "")}" cx="${cx}" cy="${cy}" r="${(outer + inner) / 2}" fill="none" stroke="#${colors[index] ?? colors[0]}" stroke-width="${outer - inner}"/>`;
+    }
     const slice = (Math.max(0, value) / total) * Math.PI * 2;
     const start = angle;
     angle += slice;

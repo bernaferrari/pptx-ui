@@ -7,6 +7,9 @@ import { startStudioServer } from "@pptx-ui/cli";
 import { studioStarterDeckSpec } from "@pptx-ui/components";
 import { applyDeckPatch, fromDeckSpec, toDeckSpec } from "@pptx-ui/core";
 
+import type { DeckSpec, RawElement } from "@pptx-ui/core";
+import { isStudioCompileResponse, type StudioTarget } from "@pptx-ui/core/studio";
+type Server = Awaited<ReturnType<typeof startStudioServer>>;
 const origin = "http://studio-benchmark.local";
 const sampleCount = Math.max(5, Number.parseInt(process.env.PPTX_UI_STUDIO_BENCH_RUNS ?? "10", 10));
 const editCount = Math.max(20, Number.parseInt(process.env.PPTX_UI_STUDIO_BENCH_EDITS ?? "100", 10));
@@ -23,20 +26,20 @@ const budgets = Object.freeze({
   initialCssBytes: 100_000,
 });
 
-function invariant(condition, message) {
+function invariant(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-function percentile(values, fraction) {
+function percentile(values: readonly number[], fraction: number) {
   const ordered = [...values].sort((left, right) => left - right);
   return ordered[Math.min(ordered.length - 1, Math.max(0, Math.ceil(ordered.length * fraction) - 1))] ?? 0;
 }
 
-function round(value) {
+function round(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-function summarize(samples) {
+function summarize(samples: readonly number[]) {
   return {
     samples: samples.length,
     medianMs: round(percentile(samples, 0.5)),
@@ -45,7 +48,7 @@ function summarize(samples) {
   };
 }
 
-function cloneSlide(element, fromId, toId) {
+function cloneSlide(element: RawElement, fromId: string, toId: string): RawElement {
   const props = { ...element.props };
   if (typeof props.id === "string") {
     props.id =
@@ -68,10 +71,10 @@ function cloneSlide(element, fromId, toId) {
   });
 }
 
-function documentWithSlides(count) {
+function documentWithSlides(count: number) {
   const starter = fromDeckSpec(studioStarterDeckSpec);
   const sourceSlide = starter.children.find(
-    (child) => child && typeof child === "object" && !Array.isArray(child) && child.type === "slide",
+    (child): child is RawElement => !!child && typeof child === "object" && "type" in child && child.type === "slide",
   );
   invariant(sourceSlide, "Studio benchmark fixture has no slide to clone.");
   const sourceId = sourceSlide.props.id;
@@ -84,18 +87,18 @@ function documentWithSlides(count) {
   });
 }
 
-async function authenticatedFetch(server, path, init = {}) {
+async function authenticatedFetch(server: Server, path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${server.token}`);
   headers.set("Origin", origin);
   return fetch(`${server.url}${path}`, { ...init, headers, cache: "no-store" });
 }
 
-async function compile(server, document, target, documentKey) {
+async function compile(server: Server, document: DeckSpec, target: StudioTarget, documentKey: string) {
   const started = performance.now();
   const { response, payload } = await submitCompile(server, document, target, documentKey);
   invariant(
-    response.status === 201 && payload.ok === true,
+    response.status === 201 && isStudioCompileResponse(payload) && payload.ok,
     `Studio benchmark compile failed with HTTP ${response.status}.`,
   );
   invariant(
@@ -105,7 +108,7 @@ async function compile(server, document, target, documentKey) {
   return performance.now() - started;
 }
 
-async function submitCompile(server, document, target, documentKey) {
+async function submitCompile(server: Server, document: DeckSpec, target: StudioTarget, documentKey: string) {
   const response = await authenticatedFetch(server, "/api/studio/runs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -150,7 +153,7 @@ async function websiteTransferSizes() {
 
 const threeSlides = documentWithSlides(3);
 const twentySlides = documentWithSlides(20);
-let server;
+let server: Server | undefined;
 const startedAt = new Date().toISOString();
 
 try {
@@ -206,8 +209,9 @@ try {
     await compile(server, boundedDocument, "wide", "bounded-session");
   }
 
+  const activeServer = server;
   const saturated = await Promise.all(
-    Array.from({ length: 6 }, (_, index) => submitCompile(server, threeSlides, "wide", `saturation-${index}`)),
+    Array.from({ length: 6 }, (_, index) => submitCompile(activeServer, threeSlides, "wide", `saturation-${index}`)),
   );
   const saturationAccepted = saturated.filter(
     ({ response, payload }) => response.status === 201 && payload.ok === true,

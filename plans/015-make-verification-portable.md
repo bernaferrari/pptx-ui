@@ -5,7 +5,7 @@
 > with `PPTX_UI_SCRATCH` unset.
 >
 > **Drift check (run first)**:
-> `shasum -a 256 tests/mcp.test.mjs tests/viewer-matrix.test.mjs tests/yoga-flex.test.mjs package.json`
+> `shasum -a 256 tests/mcp.test.mjs tests/viewer-matrix.test.ts tests/yoga-flex.test.mjs package.json`
 > Planned hashes: `mcp.test.mjs`
 > `5eba55cc9c614842ed15654e7dcc24050747f368ef9a1988f2ef0d2dd47aec4a`,
 > `viewer-matrix.test.mjs`

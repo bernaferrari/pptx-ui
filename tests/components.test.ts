@@ -4,7 +4,7 @@ import { toDeckSpec } from "@pptx-ui/core";
 import { Deck } from "@pptx-ui/jsx";
 import { MetricGridSlide, SlideFooter, SlideHeader } from "@pptx-ui/components";
 
-function metricSlide(metrics) {
+function metricSlide(metrics: Parameters<typeof MetricGridSlide>[0]["metrics"]) {
   return MetricGridSlide({
     id: "metrics",
     eyebrow: "RESULTS",
@@ -45,7 +45,7 @@ test("addressable header, footer, and metric leaves use deterministic explicit i
 test("metric identity is input-owned and reorder-safe", () => {
   const first = toDeckSpec(Deck({ id: "deck", layout: "wide", children: metricSlide(metrics) }));
   const second = toDeckSpec(Deck({ id: "deck", layout: "wide", children: metricSlide([...metrics].reverse()) }));
-  const contentIds = (document) =>
+  const contentIds = (document: ReturnType<typeof toDeckSpec>) =>
     Object.keys(document.structure.nodes)
       .filter((id) => id.startsWith("metrics--metric-"))
       .sort();

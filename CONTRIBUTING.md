@@ -28,6 +28,8 @@ pnpm test
 pnpm example
 ```
 
+TypeScript scripts and integration tests run directly on Node 24.15+ and are checked by `pnpm typecheck:tools` during verification. The JavaScript entry points in the published packages include the CLI launchers and the plain JavaScript export example.
+
 Changes to rendering should also regenerate the sample PPTX, convert it to PDF through LibreOffice and inspect the slide montage.
 
 ## API changes

@@ -39,3 +39,8 @@ real React elements and therefore cannot run hooks or context.
 ## React 19 migration
 
 The active pairing is React 19.3 with reconciler 0.34. The host uses synchronous updates and explicitly flushes each commit. The CLI captures authored TSX locations at the JSX runtime boundary because React 19 discards the old source argument. The dispatcher guard still runs only during deck evaluation.
+
+The reconciler's opaque host handle is read only in the metadata adapter. A React
+upgrade must preserve the component invocation, primitive source location and
+key through the public TSX loader. The host tree and its child order come from
+the reconciler's committed output.

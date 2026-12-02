@@ -25,8 +25,8 @@ work). This plan wires it up and nothing more.
   - `typecheck` → `tsc -b --pretty false`
   - `test` → `node --test tests/*.test.mjs`
   - `verify` → `npm run clean && npm run bootstrap:local && npm run build && npm test && npm run example`
-  - `docs:check` → `node scripts/check-docs.mjs`
-  - `security:audit` → `node scripts/audit-production.mjs`
+  - `docs:check` → `node scripts/check-docs.ts`
+  - `security:audit` → `node scripts/audit-production.ts`
 - Package manager pinned: `"packageManager": "pnpm@10.33.0"` in root
   `package.json`; `engines` field present.
 - No `.github/` directory exists.
@@ -75,7 +75,7 @@ work). This plan wires it up and nothing more.
 
 2. Confirm locally that each workflow step works with pnpm semantics:
    `pnpm install --frozen-lockfile` must succeed without altering
-   `pnpm-lock.yaml`. If bootstrap (`scripts/link-local-deps.mjs`) writes inside
+   `pnpm-lock.yaml`. If bootstrap (`scripts/link-local-deps.ts`) writes inside
    the workspace during install, that is fine — but the step must exit 0.
 
 3. Add a status badge for the workflow to the top of `README.md` (one line,

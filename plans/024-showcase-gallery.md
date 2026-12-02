@@ -21,7 +21,7 @@ slides + their source, side by side.
 
 ## Current state
 
-- `examples/research-deck/`: full 8-slide deck with assets, `build.mjs`,
+- `examples/research-deck/`: full 8-slide deck with assets, `build.ts`,
   own package.json; renders 268 nodes in ~151 ms with 1 converted asset.
   It proves breadth (tables? charts? patterns?) but is QA-flavored.
 - `registry/`: `registry.json`, `schema.json`, `items/` — source-owned patterns
@@ -29,7 +29,7 @@ slides + their source, side by side.
   the gallery is never hand-maintained decoration.
 - Website build: `pnpm website:build` (vite). No CI dependency on this plan
   beyond keeping typecheck green (`pnpm --dir website typecheck`).
-- `scripts/render-example.mjs` exists for rendering example artifacts.
+- `scripts/render-example.ts` exists for rendering example artifacts.
 
 ## Constraints
 
@@ -59,12 +59,12 @@ slides + their source, side by side.
      Each exports `deck` following examples/hello/deck.tsx conventions
      (`/** @jsxImportSource @pptx-ui/jsx */`, named export).
 
-2. **Build script** `examples/gallery/build.mjs` modeled on
-   `examples/research-deck/build.mjs`: compiles each deck, writes HTML + PPTX +
+2. **Build script** `examples/gallery/build.ts` modeled on
+   `examples/research-deck/build.ts`: compiles each deck, writes HTML + PPTX +
    manifest into `examples/gallery/dist/`, fails nonzero on any diagnostic.
    Wire into root scripts as `"gallery"` and include it in `verify`'s example
    step OR keep verify unchanged and run it in CI as a separate step (prefer
-   extending `scripts/render-example.mjs` usage in CI to avoid slowing the
+   extending `scripts/render-example.ts` usage in CI to avoid slowing the
    main gate).
 
 3. **Website gallery section** in website/src/App.tsx between workflow and
@@ -83,9 +83,9 @@ slides + their source, side by side.
 
 ## Verification
 
-- `node examples/gallery/build.mjs` → all decks compile, 0 diagnostics.
+- `node examples/gallery/build.ts` → all decks compile, 0 diagnostics.
 - `pnpm --dir website typecheck && pnpm website:build` green.
-- New test `tests/gallery.test.mjs` following tests/renderers-and-cli.test.mjs
+- New test `tests/gallery.test.ts` following tests/renderers-and-cli.test.mjs
   patterns: assert every gallery deck compiles with zero errors/warnings/
   overflows and produces non-empty pptx/html artifacts.
 - Manual: open built website locally, confirm thumbnails render and source
@@ -102,7 +102,7 @@ slides + their source, side by side.
 - [ ] All gallery decks compile with zero diagnostics under the standard gate.
 - [ ] Website shows ≥4 compiled decks with source toggles and pptx downloads.
 - [ ] Every visual pattern in the gallery is installable via `pptx-ui add`.
-- [ ] `tests/gallery.test.mjs` green in `npm test`.
+- [ ] `tests/gallery.test.ts` green in `npm test`.
 
 ## Maintenance notes
 

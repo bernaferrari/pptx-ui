@@ -17,7 +17,7 @@ const decks = ["hero-deck", "title-deck", "metrics-deck", "timeline-deck", "quot
  * per slide whose `.slide-frame` wraps exactly one root `<div class="slide" ...>`
  * element. Returns that element's full outerHTML in slide order.
  */
-function extractSlideHtml(html) {
+function extractSlideHtml(html: string) {
   const slides = [];
   const sectionPattern = /<section class="slide-card[^"]*"[^>]*>[\s\S]*?<\/section>/gu;
   for (const match of html.matchAll(sectionPattern)) {

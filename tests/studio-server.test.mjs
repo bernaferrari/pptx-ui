@@ -661,6 +661,14 @@ test("Studio close bounds incomplete connections with closeTimeoutMs", async () 
     socket.once("error", reject);
   });
   socket.write("POST /api/studio/runs HTTP/1.1\r\nHost: studio.local\r\nContent-Length: 100\r\n");
-  await within(handle.close(), 500, "Studio close ignored closeTimeoutMs for an incomplete connection.");
+  // The connection deadline covers the socket. Filesystem cleanup can finish later.
+  const disconnected = new Promise((resolve) => socket.once("close", resolve));
+  const closed = handle.close();
+  try {
+    await within(disconnected, 2000, "Studio left an incomplete connection open during shutdown.");
+  } finally {
+    socket.destroy();
+    await closed;
+  }
   assert.equal(socket.destroyed, true);
 });

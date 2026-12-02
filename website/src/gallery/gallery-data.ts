@@ -1,6 +1,6 @@
 // Gallery data — static, build-time snapshot of compiled gallery decks.
 //
-// Contract (local://gallery-contract.md): examples/gallery/build.mjs emits per deck
+// Contract (local://gallery-contract.md): examples/gallery/build.ts emits per deck
 //   examples/gallery/dist/<deck>/<deck>.slides.json  [{ index: number; html: string }]
 //   where html is the slide canvas element's outerHTML (`<div class="slide" ...>`)
 //   in slide order, exactly as renderHtml emits it.

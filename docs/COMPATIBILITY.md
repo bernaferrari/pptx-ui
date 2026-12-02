@@ -11,6 +11,8 @@ Presentation compatibility is a build target. PPTX UI does not assume that a fil
 | `google-slides-safe` | Reduce failures after Google Slides import              | Normalize SVG, WebP and AVIF to PNG  |
 | `portable`           | Lowest-common-denominator interchange                   | Normalize SVG, WebP and AVIF to PNG  |
 
+The Google Slides import of the viewer fixture retained the editable text and table and converted the native chart to an image. See [dated viewer results](VIEWER_VALIDATION.md#fixture-results-2-december-2026).
+
 The profile is stored in the layout deck and manifest.
 
 ## Native editability
@@ -43,6 +45,8 @@ not copied into JSON sidecars. This keeps artifacts portable and avoids
 leaking local filesystem structure or embedded image contents.
 
 The alpha does not silently fetch arbitrary remote assets during compilation. Remote asset policy and caching need a separate security design.
+
+Fully transparent containers export as hidden native groups. Fractional group opacity uses a DrawingML group effect. Its appearance depends on the viewer and is flagged as approximate in the preview and manifest.
 
 ## Text risk
 
@@ -125,12 +129,10 @@ The alpha has been validated in this environment by:
 - LibreOffice headless conversion to PDF;
 - image rendering and montage inspection.
 
-The proprietary-viewer matrix is partially validated: Keynote has been driven
-for real by [`scripts/viewer-matrix.mjs`](VIEWER_VALIDATION.md) on a macOS host
-(open → PDF export → close, with the Keynote version recorded at run time and
-SHA-256 hashes of both files written to `artifacts/viewers/`). PowerPoint
-Windows/macOS and Google Slides must still be treated as unverified until their
-automation workers exist; see [`VIEWER_VALIDATION.md`](VIEWER_VALIDATION.md).
+Keynote and LibreOffice exported the fixture to PDF. Google Slides retained its title
+and table and imported its chart as an image. PowerPoint verification requires an
+Office-equipped runner. The [viewer report](VIEWER_VALIDATION.md) describes the fixtures
+and the scope of each check.
 
 ## PPTX UI-owned source recovery
 

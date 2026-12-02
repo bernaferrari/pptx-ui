@@ -412,13 +412,15 @@ function applyOne(
     if (location.element.type !== "text") {
       throw new Error(`set-text requires a <Text> target; ${operation.targetId} is <${location.element.type}>.`);
     }
-    const previous = flattenChildren(location.element.children)
-      .map((child) => (typeof child === "string" || typeof child === "number" ? String(child) : ""))
-      .join("");
+    const [previous] = location.element.children;
+    const inverse: DeckOperation =
+      location.element.children.length === 1 && typeof previous === "string"
+        ? { type: "set-text", targetId: operation.targetId, text: previous }
+        : { type: "replace-node", targetId: operation.targetId, node: serializeRawElement(location.element) };
     const replacement = cloneElement(location.element, { children: [operation.text] });
     return {
       root: replaceAtPath(root, location.path, replacement),
-      inverse: { type: "set-text", targetId: operation.targetId, text: previous },
+      inverse,
       summary: `Updated text in ${operation.targetId}.`,
     };
   }

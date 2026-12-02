@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 for (const parent of ["packages", "examples"]) {
   const parentPath = resolve(root, parent);
-  let entries = [];
+  let entries: import("node:fs").Dirent[] = [];
   try {
     entries = await readdir(parentPath, { withFileTypes: true });
   } catch {}

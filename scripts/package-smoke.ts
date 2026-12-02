@@ -12,7 +12,7 @@ const packedDirectory = resolve(temporary, "packed");
 const consumerDirectory = resolve(temporary, "consumer");
 const supportedReactVersions = ["19.3.1"];
 
-function invariant(condition, message) {
+function invariant(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
@@ -23,7 +23,7 @@ try {
     .map((entry) => resolve(root, "packages", entry.name))
     .sort();
   const tarballs = [];
-  const dependencies = {};
+  const dependencies: Record<string, string> = {};
 
   for (const directory of packageDirectories) {
     const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
@@ -75,7 +75,8 @@ try {
     );
 
     const packedManifestText = (await run("tar", ["-xOzf", tarball, "package/package.json"])).stdout;
-    const packedManifest = JSON.parse(packedManifestText);
+    const packedManifest: { dependencies?: Record<string, string>; peerDependencies?: Record<string, string> } =
+      JSON.parse(packedManifestText);
     const manifestText = JSON.stringify(packedManifest);
     invariant(
       !manifestText.includes("workspace:") && !manifestText.includes(root),
@@ -95,9 +96,9 @@ try {
   // runtime dependencies. The old all-packages consumer made undeclared
   // edges invisible because npm could satisfy them from the consumer root.
   const packedByName = new Map(tarballs.map((item) => [item.name, item]));
-  const closureFor = (name) => {
-    const seen = new Set();
-    const visit = (current) => {
+  const closureFor = (name: string) => {
+    const seen = new Set<string>();
+    const visit = (current: string) => {
       if (seen.has(current)) return;
       seen.add(current);
       const manifest = packedByName.get(current)?.manifest;
@@ -117,7 +118,7 @@ try {
     );
     await mkdir(isolatedDirectory, { recursive: true });
     const closure = closureFor(packageJson.name);
-    const isolatedDependencies = {};
+    const isolatedDependencies: Record<string, string> = {};
     for (const dependency of closure) {
       const packed = packedByName.get(dependency);
       invariant(packed, `${packageJson.name} declares missing packed dependency ${dependency}.`);
@@ -333,7 +334,11 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
       .stdout,
   );
   const installedReactVersions = new Set();
-  function collectReactVersions(node) {
+  interface DependencyTree {
+    version?: string;
+    dependencies?: Record<string, DependencyTree>;
+  }
+  function collectReactVersions(node: DependencyTree) {
     if (!node || typeof node !== "object") return;
     const react = node.dependencies?.react;
     if (react?.version) installedReactVersions.add(react.version);

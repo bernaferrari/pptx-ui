@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "allowJs": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "scripts/*.ts",
+    "website/scripts/*.ts",
+    "website/e2e/standalone-preview.spec.ts",
+    "examples/*/build.ts",
+    "tests/helpers/*.ts",
+    "tests/*.test.ts"
+  ]
+}

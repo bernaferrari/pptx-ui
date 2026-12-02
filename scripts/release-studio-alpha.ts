@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const startedAt = new Date().toISOString();
-const completed = [];
+const completed: string[] = [];
 
 const gates = Object.freeze([
   Object.freeze({ name: "documentation", args: ["docs:check"] }),
@@ -20,8 +20,8 @@ const gates = Object.freeze([
   Object.freeze({ name: "packed-package clean consumer", args: ["package:smoke"] }),
 ]);
 
-function runPnpm(args) {
-  return new Promise((resolveRun, rejectRun) => {
+function runPnpm(args: readonly string[]) {
+  return new Promise<void>((resolveRun, rejectRun) => {
     const child = spawn("pnpm", args, {
       cwd: root,
       env: process.env,
@@ -40,7 +40,7 @@ function runPnpm(args) {
   });
 }
 
-async function writeEvidence(ok, failedGate) {
+async function writeEvidence(ok: boolean, failedGate?: string) {
   await mkdir(resolve(root, "artifacts"), { recursive: true });
   const evidence = {
     schemaVersion: 1,

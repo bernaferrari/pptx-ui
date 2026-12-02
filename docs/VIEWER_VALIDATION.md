@@ -6,9 +6,9 @@ viewers remain unverified.
 
 ## What the harness does
 
-`scripts/viewer-matrix.mjs` renders a one-slide fixture deck (Text, Table,
+`scripts/viewer-matrix.ts` renders a one-slide fixture deck (Text, Table,
 and Chart objects) through `@pptx-ui/node` with the same static-layout /
-heuristic-text settings used by `tests/viewer-matrix.test.mjs`, then probes
+heuristic-text settings used by `tests/viewer-matrix.test.ts`, then probes
 each proprietary viewer in order:
 
 1. **keynote-macos** — real automation via AppleScript: opens the fixture
@@ -17,22 +17,18 @@ each proprietary viewer in order:
    automation script, 15s for identity/version probes) so an unanswered
    permission prompt or a hung app degrades to an honest error record
    instead of blocking.
-2. **powerpoint-macos** — availability probe only (installed / version).
-   Automated fixture rendering is not implemented yet.
-3. **libreoffice** — availability probe only. Headless PDF conversion is
-   covered by the renderer suite, not this evidence runner.
-4. **google-slides** — recorded as manual-procedure-only. It is a web
-   viewer and is never automatable from this runner.
+2. **PowerPoint** opens the fixture and exports a PDF using COM on Windows or AppleScript on macOS when Office is installed.
+3. **LibreOffice** exports the fixture with an isolated user profile. The runner checks the PDF signature and uses Poppler's `pdfinfo` to check the page count.
+4. **Google Slides** requires a separate import with an authenticated Google account. Inspect the imported slide's page elements to distinguish an editable chart from an image.
 
-The script always exits 0: it is an evidence runner, not a gate. It prints
-a summary table and writes machine-readable JSON under `artifacts/viewers/`.
+The local command records unavailable viewers. The dedicated CI jobs pass `--require=keynote-macos` or `--require=powerpoint-windows` and fail if that viewer cannot export the fixture. Both jobs retain the report, source PPTX and successful PDF exports under `artifacts/viewers/`.
 
 ## Running it
 
 macOS (Keynote installed):
 
 ```sh
-node scripts/viewer-matrix.mjs
+node scripts/viewer-matrix.ts
 ```
 
 On first run macOS may prompt for Automation permission ("osascript wants
@@ -55,20 +51,22 @@ are never silently omitted from `report.json`.
   - `error` — the target exists but automation failed; `detail` explains;
   - `unavailable` — the target is absent or out of scope on this host;
     absence is stated, never inferred as success.
-- `artifacts/viewers/keynote-macos.json` — standalone record of the most
-  recent verified Keynote run (same shape as the matching report entry).
+- `artifacts/viewers/keynote-macos.json` — standalone record of the latest Keynote probe (same shape as the matching report entry).
 
 Evidence is host-specific and timestamped. Do not copy stale evidence into
 documentation claims; re-run the harness.
 
-## Still UNVERIFIED
+## Fixture results, 2 December 2026
 
-- **PowerPoint Windows/macOS** — remains UNVERIFIED until a dedicated
-  automation worker exists. GitHub-hosted runners do not ship Microsoft
-  Office, so PowerPoint CI verification requires a self-hosted runner (or a
-  local macOS/Windows machine) with Office installed.
-- **Google Slides** — remains UNVERIFIED until a human performs the manual
-  import procedure below on a representative account/browser combination.
+The source fixture SHA-256 was `e9ace0d5ab85eaf07314c53453ede094d15237ee8bb03617803d2442fd07c9ad`.
+
+| Viewer                | Observed result                                                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keynote 14.5 on macOS | Opened the one-slide fixture and exported one slide to PDF.                                                                                                                                           |
+| Google Slides         | Drive converted the PPTX to one slide. The Slides API returned the original title as text, a native 3-row, 2-column table and an image for the chart. The chart data cannot be edited in this import. |
+| PowerPoint            | Unverified. The macOS test host had no PowerPoint installation. Run the evidence workflow on an Office-equipped runner.                                                                               |
+
+The eight-slide showcase also imported as eight Google Slides pages. Its data slide contained one native table, one image and no linked Google Sheets chart.
 
 ## Google Slides manual import procedure
 
@@ -77,7 +75,7 @@ Perform on a desktop browser signed into a Google account:
 1. Open <https://slides.google.com> and create a blank presentation.
 2. Menu **File → Import slides**, then **Upload** tab.
 3. Select the fixture PPTX (**Upload** tab). To produce one locally, run
-   `node --input-type=module -e "import { renderViewerFixture } from './tests/helpers/viewer-probes.mjs'; console.log((await renderViewerFixture('viewer-fixture.pptx')).outputPath)"`
+   `node --input-type=module -e "import { renderViewerFixture } from './tests/helpers/viewer-probes.ts'; console.log((await renderViewerFixture('viewer-fixture.pptx')).outputPath)"`
    from the repository root — it writes `viewer-fixture.pptx` into the
    working directory. Click **Open**.
 4. In the import dialog choose **All** slides, keep "Keep original theme"

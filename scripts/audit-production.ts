@@ -2,7 +2,20 @@ import { spawnSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const accepted = Object.freeze({
+interface Exception {
+  module: string;
+  version: string;
+  severity: string;
+  boundary: string;
+  verification: string;
+}
+interface Advisory {
+  github_advisory_id: string;
+  module_name: string;
+  severity: string;
+  findings?: { version: string }[];
+}
+const accepted: Readonly<Record<string, Exception>> = Object.freeze({
   "GHSA-w3rx-r6r6-pgpr": {
     module: "image-size",
     version: "1.2.1",
@@ -24,7 +37,7 @@ const accepted = Object.freeze({
 const command = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const audit = spawnSync(command, ["audit", "--prod", "--json"], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 if (audit.error) throw audit.error;
-let report;
+let report: { error?: unknown; advisories?: Record<string, Advisory>; metadata?: { dependencies: number } };
 try {
   report = JSON.parse(audit.stdout);
 } catch {
@@ -36,7 +49,7 @@ if (report.error || !report.advisories || !Number.isInteger(report.metadata?.dep
 }
 const advisories = Object.values(report.advisories);
 const unexpected = [];
-const observedAccepted = [];
+const observedAccepted: (Exception & { id: string })[] = [];
 for (const advisory of advisories) {
   const id = advisory.github_advisory_id;
   const exception = accepted[id];

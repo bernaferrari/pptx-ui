@@ -26,7 +26,7 @@ jobs:
         run: pnpm build
 
       - name: Collect viewer evidence
-        run: node scripts/viewer-matrix.mjs
+        run: node scripts/viewer-matrix.ts --require=keynote-macos
 
       - name: Upload evidence
         if: always()
@@ -56,7 +56,7 @@ jobs:
         run: pnpm build
 
       - name: Collect viewer evidence
-        run: node scripts/viewer-matrix.mjs
+        run: node scripts/viewer-matrix.ts --require=powerpoint-windows
 
       - name: Upload evidence
         if: always()

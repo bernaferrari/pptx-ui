@@ -1,11 +1,21 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { access, copyFile, readFile, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { access, copyFile, mkdir, readFile, rm } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
 import { renderPresentation } from "@pptx-ui/node";
 
+interface ViewerObservation {
+  target: string;
+  timestamp: string;
+  versions?: Record<string, string>;
+}
+type ViewerResult = ViewerObservation &
+  (
+    | { status: "verified"; slideCount: number; hashes: { sourcePptx: string; exportedPdf: string }; detail?: never }
+    | { status: "unavailable" | "error"; detail: string }
+  );
 const OSCRIPT_TIMEOUT_MS = 45_000;
 const PROBE_TIMEOUT_MS = 15_000;
 /**
@@ -54,7 +64,7 @@ export function buildViewerFixtureDeck() {
   });
 }
 
-export async function renderViewerFixture(outputPath) {
+export async function renderViewerFixture(outputPath: string) {
   return renderPresentation(buildViewerFixtureDeck(), {
     outputPath,
     layout: "static",
@@ -63,7 +73,7 @@ export async function renderViewerFixture(outputPath) {
   });
 }
 
-function runAppleScript(args, timeoutMs) {
+function runAppleScript(args: string[], timeoutMs: number) {
   const result = spawnSync("osascript", args, {
     encoding: "utf8",
     timeout: timeoutMs,
@@ -76,12 +86,10 @@ function runAppleScript(args, timeoutMs) {
       stderr: "",
     };
   }
-  if (result.signal !== null || result.timedOut) {
+  if (result.signal !== null) {
     return {
       ok: false,
-      detail: result.timedOut
-        ? `osascript timed out after ${timeoutMs}ms (automation permission prompt unanswered or viewer hung)`
-        : `osascript terminated by signal ${result.signal}`,
+      detail: `osascript terminated by signal ${result.signal}`,
       stdout: result.stdout ?? "",
       stderr: result.stderr ?? "",
     };
@@ -94,14 +102,14 @@ function runAppleScript(args, timeoutMs) {
   };
 }
 
-function runOsaScript(scriptLines, timeoutMs) {
+function runOsaScript(scriptLines: string[], timeoutMs: number) {
   return runAppleScript(
     scriptLines.flatMap((line) => ["-e", line]),
     timeoutMs,
   );
 }
 
-function applicationIdentity(applicationName) {
+function applicationIdentity(applicationName: string) {
   const identity = runOsaScript([`id of application "${applicationName}"`], PROBE_TIMEOUT_MS);
   return { installed: identity.ok, detail: identity.detail };
 }
@@ -110,13 +118,13 @@ export function keynoteAvailability() {
   return applicationIdentity("Keynote");
 }
 
-async function sha256File(path) {
+async function sha256File(path: string) {
   return createHash("sha256")
     .update(await readFile(path))
     .digest("hex");
 }
 
-export async function keynoteProbe(pptxPath, pdfPath) {
+export async function keynoteProbe(pptxPath: string, pdfPath: string): Promise<ViewerResult> {
   const identity = keynoteAvailability();
   if (!identity.installed) {
     return {
@@ -187,26 +195,71 @@ export async function keynoteProbe(pptxPath, pdfPath) {
   };
 }
 
-export function powerpointProbeRecord() {
-  const identity = applicationIdentity("Microsoft PowerPoint");
-  if (!identity.installed) {
+async function renderedPdf(
+  target: string,
+  pptxPath: string,
+  pdfPath: string,
+  versions: Record<string, string>,
+  slideCount: number,
+): Promise<ViewerResult> {
+  const pdf = await readFile(pdfPath).catch(() => undefined);
+  const timestamp = new Date().toISOString();
+  if (!pdf || pdf.subarray(0, 5).toString() !== "%PDF-" || slideCount !== 1) {
     return {
-      target: "powerpoint-macos",
-      status: "unavailable",
-      detail: `Microsoft PowerPoint is not installed or not automatable on this host (${identity.detail}).`,
-      timestamp: new Date().toISOString(),
+      target,
+      status: "error",
+      detail: "Expected a rendered PDF of the one-slide fixture.",
+      versions,
+      timestamp,
     };
   }
-  const version = runOsaScript(['tell application "Microsoft PowerPoint" to get version'], PROBE_TIMEOUT_MS);
   return {
-    target: "powerpoint-macos",
-    status: "unavailable",
-    detail: `Installed (version ${version.ok ? version.stdout.trim() : "unknown"}); automated fixture rendering is not implemented yet and awaits a dedicated worker.`,
-    timestamp: new Date().toISOString(),
+    target,
+    status: "verified",
+    versions,
+    slideCount,
+    hashes: { sourcePptx: await sha256File(pptxPath), exportedPdf: await sha256File(pdfPath) },
+    timestamp,
   };
 }
 
-export function libreofficeProbeRecord() {
+export async function powerpointProbeRecord(pptxPath: string, pdfPath: string): Promise<ViewerResult> {
+  const windows = process.platform === "win32";
+  const target = windows ? "powerpoint-windows" : "powerpoint-macos";
+  const timestamp = new Date().toISOString();
+  if (!windows && (process.platform !== "darwin" || !applicationIdentity("Microsoft PowerPoint").installed)) {
+    return { target, timestamp, status: "unavailable", detail: "PowerPoint is unavailable on this host." };
+  }
+  const script = fileURLToPath(
+    new URL(windows ? "./export-powerpoint-fixture.ps1" : "./export-powerpoint-fixture.applescript", import.meta.url),
+  );
+  const fixture = join(dirname(pptxPath), `pptx-ui-${randomUUID()}.pptx`);
+  await copyFile(pptxPath, fixture);
+  try {
+    const result = windows
+      ? spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script, fixture, pdfPath], {
+          encoding: "utf8",
+          timeout: 90000,
+        })
+      : spawnSync("osascript", [script, fixture, pdfPath, basename(fixture)], { encoding: "utf8", timeout: 90000 });
+    const output = result.stdout?.trim();
+    if (output === "UNAVAILABLE")
+      return { target, timestamp, status: "unavailable", detail: "PowerPoint COM is unavailable." };
+    const match = /^OK\|(\d+)\|(.+)$/u.exec(output ?? "");
+    if (result.status !== 0 || !match)
+      return {
+        target,
+        timestamp,
+        status: "error",
+        detail: result.error?.message || result.stderr?.trim() || "PowerPoint export failed.",
+      };
+    return renderedPdf(target, pptxPath, pdfPath, { powerpoint: match[2] ?? "unknown" }, Number(match[1]));
+  } finally {
+    await rm(fixture, { force: true });
+  }
+}
+
+export async function libreofficeProbeRecord(pptxPath: string, outputDirectory: string): Promise<ViewerResult> {
   const candidates = [
     "soffice",
     "libreoffice",
@@ -220,12 +273,37 @@ export function libreofficeProbeRecord() {
     const probe = spawnSync(candidate, ["--version"], { encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
     if (probe.error || probe.signal !== null) continue;
     if (probe.status === 0) {
-      return {
-        target: "libreoffice",
-        status: "unavailable",
-        detail: `Installed (${(probe.stdout || probe.stderr).trim()}); headless conversion runs in the renderer suite but the viewer-matrix evidence worker is not implemented yet.`,
-        timestamp: new Date().toISOString(),
-      };
+      await mkdir(outputDirectory, { recursive: true });
+      const profile = pathToFileURL(join(outputDirectory, "profile")).href;
+      const run = spawnSync(
+        candidate,
+        [
+          `-env:UserInstallation=${profile}`,
+          "--headless",
+          "--convert-to",
+          "pdf",
+          "--outdir",
+          outputDirectory,
+          pptxPath,
+        ],
+        { encoding: "utf8", timeout: 90000 },
+      );
+      if (run.status !== 0)
+        return {
+          target: "libreoffice",
+          status: "error",
+          detail: run.error?.message || run.stderr || "PDF conversion failed.",
+          timestamp: new Date().toISOString(),
+        };
+      const pdfPath = join(outputDirectory, basename(pptxPath, ".pptx") + ".pdf");
+      const info = spawnSync("pdfinfo", [pdfPath], { encoding: "utf8", timeout: 15000 });
+      return renderedPdf(
+        "libreoffice",
+        pptxPath,
+        pdfPath,
+        { libreoffice: probe.stdout.trim() },
+        Number(/^Pages:\s+(\d+)/mu.exec(info.stdout ?? "")?.[1]),
+      );
     }
   }
   return {
@@ -236,17 +314,17 @@ export function libreofficeProbeRecord() {
   };
 }
 
-export function googleSlidesProbeRecord() {
+export function googleSlidesProbeRecord(): ViewerResult {
   return {
     target: "google-slides",
     status: "unavailable",
     detail:
-      "Web viewer; never automatable from this runner. Requires the documented manual import procedure performed by a human.",
+      "No Google Slides account configured for this local run. See the dated import results in docs/VIEWER_VALIDATION.md.",
     timestamp: new Date().toISOString(),
   };
 }
 
-export async function buildViewerMatrixReport(probes) {
+export async function buildViewerMatrixReport(probes: readonly Promise<ViewerResult>[]) {
   const records = await Promise.all(probes);
   return {
     schema: "pptx-ui/viewer-matrix@1",

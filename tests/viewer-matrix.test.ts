@@ -45,14 +45,14 @@ function powerpointProbe() {
   };
 }
 
-function normalizePartName(entry) {
+function normalizePartName(entry: string) {
   return entry
     .replace(/chart\d+/gu, "chartN")
     .replace(/Worksheet\d+/gu, "WorksheetN")
     .replace(/notesSlide\d+/gu, "notesSlideN");
 }
 
-function structuralFingerprint(pptxPath) {
+function structuralFingerprint(pptxPath: string) {
   const entries = execFileSync("unzip", ["-Z1", pptxPath], { encoding: "utf8" })
     .trim()
     .split("\n")
@@ -179,7 +179,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
 
 test("viewer matrix: Keynote leg validates report structure or skips honestly", async (t) => {
   const { buildViewerMatrixReport, keynoteAvailability, keynoteProbe, renderViewerFixture } =
-    await import("./helpers/viewer-probes.mjs");
+    await import("./helpers/viewer-probes.ts");
   const availability = keynoteAvailability();
   if (!availability.installed) {
     t.skip(

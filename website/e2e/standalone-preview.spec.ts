@@ -26,12 +26,15 @@ test("standalone preview uses the available width with a short slide title", asy
     await page.setViewportSize({ width, height: 800 });
     const frame = await page.locator(".slide-frame").boundingBox();
     const slide = await page.locator(".slide").boundingBox();
+    if (!frame || !slide) throw new Error("The preview slide must be visible.");
     expect(frame.width).toBeGreaterThan(width * 0.75);
     expect(Math.abs(frame.width - slide.width)).toBeLessThan(3);
     expect(Math.abs(frame.height - slide.height)).toBeLessThan(3);
     const centerOffset = await page.locator('[data-node-id="heading"]').evaluate((element) => {
       const range = document.createRange();
-      range.selectNodeContents(element.querySelector("span"));
+      const span = element.querySelector("span");
+      if (!span) throw new Error("Missing heading text.");
+      range.selectNodeContents(span);
       const text = range.getBoundingClientRect();
       const box = element.getBoundingClientRect();
       return text.left + text.width / 2 - (box.left + box.width / 2);

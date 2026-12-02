@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import PptxGenJSImport from "pptxgenjs";
@@ -420,7 +421,13 @@ async function renderNode(
   deck: LayoutDeck,
   cwd: string,
   convertedAssets: ConvertedAsset[],
+  marker: string,
 ): Promise<void> {
+  const groupOpacity = node.children.length > 0 ? (node.style.opacity ?? 1) : 1;
+  if (groupOpacity !== 1) {
+    slide.addShape("rect", { objectName: `${marker}start:${groupOpacity}:${node.id}`, x: 0, y: 0, w: 1, h: 1 });
+    node = { ...node, style: { ...node.style, opacity: 1 } };
+  }
   renderBackground(slide, node, pptx);
   if (node.type === "text") renderText(slide, node, deck.metadata.language);
   else if (node.type === "shape") renderShape(slide, node, pptx);
@@ -429,10 +436,9 @@ async function renderNode(
   else if (node.type === "table") renderTable(slide, node, deck);
   else if (node.type === "chart") renderChart(slide, node, pptx, deck);
   else if (node.type === "connector") renderConnector(slide, node, deck, pptx);
-  // Groups are plain pass-through containers: children keep their own computed
-  // frames and emit as ordinary siblings. pptxgenjs has no native group shape,
-  // and child emission preserves layout fidelity exactly.
-  for (const child of node.children) await renderNode(slide, child, pptx, deck, cwd, convertedAssets);
+  // Child frames are slide-relative, including inside native opacity groups.
+  for (const child of node.children) await renderNode(slide, child, pptx, deck, cwd, convertedAssets, marker);
+  if (groupOpacity !== 1) slide.addShape("rect", { objectName: marker + "end", x: 0, y: 0, w: 1, h: 1 });
 }
 
 function cellText(cell: { text: string }): string {
@@ -631,13 +637,14 @@ export async function renderPptxBytes(deck: LayoutDeck, options: PptxBytesOption
   };
 
   const convertedAssets: ConvertedAsset[] = [];
+  const marker = randomUUID();
   const cwd = options.cwd ? resolve(options.cwd) : process.cwd();
   for (const layoutSlide of deck.slides) {
     const slide = pptx.addSlide();
     slide.background = { color: layoutSlide.background };
     if (layoutSlide.hidden) slide.hidden = true;
     if (layoutSlide.notes) slide.addNotes(layoutSlide.notes);
-    for (const node of layoutSlide.nodes) await renderNode(slide, node, pptx, deck, cwd, convertedAssets);
+    for (const node of layoutSlide.nodes) await renderNode(slide, node, pptx, deck, cwd, convertedAssets, marker);
   }
 
   let bytes = await pptx.write({ outputType: "uint8array", compression: false });
@@ -650,7 +657,7 @@ export async function renderPptxBytes(deck: LayoutDeck, options: PptxBytesOption
   }
   return {
     mediaType: PPTX_MEDIA_TYPE,
-    bytes: await serializeGeneratedPackage(bytes, options.compression ?? true, strokedLineIds(deck)),
+    bytes: await serializeGeneratedPackage(bytes, options.compression ?? true, strokedLineIds(deck), marker),
     convertedAssets,
     ...(embeddedEnvelope === undefined
       ? {}
@@ -727,7 +734,9 @@ function previewFidelity(reasons: string[]): PreviewFidelity {
 
 function nodeApproximationReasons(node: LayoutNode): string[] {
   const reasons: string[] = [];
-  if ((node.style.borderRadius ?? 0) > 0 || node.style.shadow) reasons.push("surface-effects");
+  const groupOpacity = node.children.length ? (node.style.opacity ?? 1) : 1;
+  if ((node.style.borderRadius ?? 0) > 0 || node.style.shadow || (groupOpacity > 0 && groupOpacity < 1))
+    reasons.push("surface-effects");
   if (node.text) reasons.push("viewer-text-metrics");
   if (node.image) reasons.push("image-fit");
   if (node.table) reasons.push("native-table");

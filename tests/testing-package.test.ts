@@ -12,7 +12,7 @@ import {
   findLayoutNode,
 } from "@pptx-ui/testing";
 
-function compileSource(source) {
+function compileSource(source: Parameters<typeof compile>[0]) {
   return compile(source, {
     layoutEngine: new StaticLayoutEngine(),
     textMeasurer: new HeuristicTextMeasurer(),

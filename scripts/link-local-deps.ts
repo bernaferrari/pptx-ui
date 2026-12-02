@@ -7,7 +7,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const nodeModules = resolve(root, "node_modules");
 await mkdir(resolve(nodeModules, "@pptx-ui"), { recursive: true });
 
-async function replaceLink(target, linkPath) {
+async function replaceLink(target: string, linkPath: string) {
   await mkdir(dirname(linkPath), { recursive: true });
   try {
     const stat = await lstat(linkPath);

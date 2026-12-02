@@ -2,6 +2,48 @@
 
 Build an editable PowerPoint from a React component or a plain JavaScript function. Start with a working slide, change its content, then open the exported file to check the result.
 
+## Add slides to an existing React app
+
+Use Node 24.15+ (24.x) or Node 26+, React 19.3.1 and pnpm 12.25.1.
+During the alpha, build the npm packages from a checkout once. From the checkout,
+set the path to your application and pack the libraries into its vendor directory.
+
+```sh
+APP=/absolute/path/to/your/react-app
+pnpm install --frozen-lockfile
+pnpm build
+mkdir -p "$APP/vendor/pptx-ui"
+pnpm pack --pack-destination "$APP/vendor/pptx-ui" ./packages/*
+cd "$APP"
+npm install ./vendor/pptx-ui/*.tgz
+```
+
+Keep the tarballs alongside the app's lockfile so CI and teammates can install
+the same build. Save this as `report.tsx`:
+
+```tsx
+import { Deck, Slide, Text } from "@pptx-ui/node";
+
+export default (
+  <Deck id="report">
+    <Slide id="results">
+      <Text id="headline" role="title">
+        Renewals grew in both regions.
+      </Text>
+    </Slide>
+  </Deck>
+);
+```
+
+```sh
+npm exec -- pptx-ui build report.tsx --out dist --strict
+npm exec -- pptx-ui preview report.tsx
+```
+
+Open `dist/report.pptx` and edit the title. In an application server route,
+pass the same element to `await renderToPptx(report)` and return its bytes and
+media type. The renderer runs in Node.
+
 ## Export a slide
 
 During the alpha, run these commands from a checkout of PPTX UI. Install the Node.js and pnpm versions listed in the repository README.

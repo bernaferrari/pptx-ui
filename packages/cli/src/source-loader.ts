@@ -1,3 +1,5 @@
+import { Worker } from "node:worker_threads";
+import { deserializeRawElement, type SerializedRawElement } from "@pptx-ui/core";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,30 +7,11 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import { pathToFileURL } from "node:url";
 import ts from "@typescript/typescript6";
 import { resolve as resolveImport } from "import-meta-resolve";
-import { fromDeckSpec, isDeckSpec, PPTX_UI_ELEMENT, type RawElement } from "@pptx-ui/core";
-import { renderReactTree } from "@pptx-ui/node";
-
-function isRawElement(value: unknown): value is RawElement {
-  return typeof value === "object" && value !== null && (value as { $$typeof?: unknown }).$$typeof === PPTX_UI_ELEMENT;
-}
+import type { RawElement } from "@pptx-ui/core";
+import { importDeckExport } from "./deck-export.js";
 
 const COMPILED_DECK_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 const SOURCE_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx"]);
-
-async function importDeckExport(absolute: string, cacheBust: string): Promise<RawElement> {
-  const module = (await import(`${pathToFileURL(absolute).href}?pptx-ui=${cacheBust}`)) as Record<string, unknown>;
-  const candidate = module.deck ?? module.default;
-  if (isDeckSpec(candidate)) return fromDeckSpec(candidate);
-  if (isRawElement(candidate)) return candidate;
-  try {
-    return renderReactTree(candidate);
-  } catch (error) {
-    throw new Error(
-      `Deck module ${absolute} must export a React or semantic PPTX UI <Deck>, or DeckSpec, as \`deck\` or default.`,
-      { cause: error },
-    );
-  }
-}
 
 export interface PreviewErrorDiagnostic {
   readonly message: string;
@@ -180,7 +163,30 @@ export class DeckSourceLoader {
     const entry = resolve(modulePath);
     const extension = extname(entry).toLowerCase();
     onSource?.(entry);
-    if (COMPILED_DECK_EXTENSIONS.has(extension)) return importDeckExport(entry, String(Date.now()));
+    if (COMPILED_DECK_EXTENSIONS.has(extension)) {
+      return new Promise<RawElement>((resolveDeck, reject) => {
+        const worker = new Worker(new URL("./compiled-preview-worker.js", import.meta.url), {
+          workerData: entry,
+          ...(process.execArgv.some((arg) => arg.startsWith("--input-type")) ? { execArgv: [] } : {}),
+        });
+        worker.on("message", (message: { file: string } | { element: SerializedRawElement }) => {
+          try {
+            if ("file" in message) onSource?.(message.file);
+            else {
+              resolveDeck(deserializeRawElement(message.element));
+              void worker.terminate();
+            }
+          } catch (error) {
+            reject(error);
+            void worker.terminate();
+          }
+        });
+        worker.once("error", reject);
+        worker.once("exit", (code) =>
+          reject(new Error(`Preview worker exited with code ${code} before returning a deck.`)),
+        );
+      });
+    }
     if (!SOURCE_DECK_EXTENSIONS.has(extension)) {
       throw new Error(`Deck module must be .tsx, .ts, .jsx, .js, .mjs or .cjs. Received ${entry}.`);
     }
