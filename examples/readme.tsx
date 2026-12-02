@@ -3,7 +3,7 @@ import { zincTheme } from "./themes/zinc.ts";
 
 export default (
   <Deck theme={zincTheme}>
-    <Slide>
+    <Slide style={{ justifyContent: "center" }}>
       <Text role="title">Every mix grew better under cover.</Text>
       <Table
         header
@@ -11,6 +11,7 @@ export default (
         rows={[
           ["Meadow", "57", "74"],
           ["Upland", "52", "68"],
+          ["Coastal", "41", "63"],
         ]}
       />
     </Slide>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/readme/banner.png" alt="A wall of slides made with PPTX UI: tables, charts, flowcharts, quotes and title slides" width="100%">
+</p>
+
 <h1 align="center">PPTX UI</h1>
 
 <p align="center">Write slides in React. Get PowerPoint files people can edit.</p>
@@ -7,11 +11,14 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-## Try a quarterly review
+<p align="center">
+  <a href="docs/GETTING_STARTED.md">Get started</a> ·
+  <a href="examples/gallery">Gallery</a> ·
+  <a href="packages/components/README.md">Components</a> ·
+  <a href="packages/mcp/README.md">Agents</a>
+</p>
 
-Open **Try the quarterly review** on the gallery homepage. Edit the customer, logo and sales CSV, preview the discussion step by step, and download the deck or its TSX. The default portable PPTX advances through editable slide states in Google Slides and PowerPoint. The PowerPoint animation download keeps each discussion on one slide with native Appear effects.
-
-For a local project, download the starter ZIP from the review, unzip it, then run `npm install` and `npm run build` with Node.js 24.15 or later. The starter includes the first-party packages and fetches their external dependencies during installation.
+<br>
 
 ## Example
 
@@ -21,7 +28,7 @@ import { zincTheme } from "./themes/zinc.ts";
 
 export default (
   <Deck theme={zincTheme}>
-    <Slide>
+    <Slide style={{ justifyContent: "center" }}>
       <Text role="title">Every mix grew better under cover.</Text>
       <Table
         header
@@ -29,6 +36,7 @@ export default (
         rows={[
           ["Meadow", "57", "74"],
           ["Upland", "52", "68"],
+          ["Coastal", "41", "63"],
         ]}
       />
     </Slide>
@@ -44,13 +52,16 @@ pptx-ui build deck.tsx --out dist
   <img src="docs/images/readme/example.png" alt="The exported slide: the title above a three-column table with right-aligned numbers" width="720">
 </p>
 
-`dist/deck.pptx` has a real title and a real table you can click into and edit. Nothing in it is a screenshot.
+`dist/deck.pptx` holds a real title and a real table. Open it in PowerPoint, click into either and type. Nothing is a screenshot.
+
+## Why
+
+- **Native, not pictures.** Text, tables, charts, shapes and connectors export as PowerPoint objects, so the deck stays editable after you hand it off.
+- **Components you own.** Like [shadcn/ui](https://ui.shadcn.com), themes and components are source files you copy in and change. `pptx-ui add zinc-theme` and the file is yours.
+- **Checked before export.** Overflowing text, overlapping shapes, low contrast and text below its minimum size come back as diagnostics, not surprises in the meeting.
+- **Agents can edit safely.** `pptx-ui mcp` gives an agent typed, revision-checked edits with undo, and renders the slide so it can look at its own work.
 
 ## Getting started
-
-**Using an existing React app?** [Install the alpha packages and export your first slide](docs/GETTING_STARTED.md#add-slides-to-an-existing-react-app).
-
-To preview the example directly in this repository:
 
 ```sh
 git clone https://github.com/bernaferrari/pptx-ui.git && cd pptx-ui
@@ -58,22 +69,24 @@ pnpm install && pnpm build
 pnpm exec pptx-ui preview examples/readme.tsx
 ```
 
-The preview reloads as you edit the file. Next: the [getting started guide](docs/GETTING_STARTED.md).
+The preview reloads as you edit the file. Adding slides to an existing React app? Follow the [getting started guide](docs/GETTING_STARTED.md#add-slides-to-an-existing-react-app).
+
+### Try the quarterly review
+
+Run `pnpm website:dev` and open **Try the quarterly review** on the gallery page. Change the customer, logo and sales CSV, step through the discussion, then download the deck or its TSX. The portable `.pptx` steps through editable slides in PowerPoint and Google Slides. The PowerPoint animation download keeps each discussion on one slide with native Appear effects. The starter ZIP from the review is a standalone project: unzip it, then `npm install && npm run build` on Node 24.15 or later.
 
 ## Components
 
 `Card` · `Badge` · `Table` · `Chart` · `Flowchart` · `Connector` · `Separator` · `MetricCard` · `HeroSlide` · [and more](packages/components/README.md)
 
-Like [shadcn/ui](https://ui.shadcn.com), themes and components are source you copy into your project and own:
-
-```sh
-pptx-ui add zinc-theme
-```
-
 <table>
   <tr>
     <td width="50%"><img src="docs/images/readme/data-deck-table.png" alt="Stat cards above a native table"></td>
     <td width="50%"><img src="docs/images/readme/timeline-deck-pipeline.png" alt="A flowchart with a branching decision"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/readme/data-deck-charts.png" alt="An area chart and a stacked bar chart side by side"></td>
+    <td width="50%"><img src="docs/images/readme/quote-deck-pull-two.png" alt="Three quote cards with attributions"></td>
   </tr>
 </table>
 
