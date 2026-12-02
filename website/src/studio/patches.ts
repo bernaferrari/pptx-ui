@@ -5,11 +5,7 @@ import {
   type DeckSpec,
   type PatchNode,
 } from "@pptx-ui/core";
-import {
-  parentRelativeBox,
-  stylePatchForFreeform,
-  type FreeformBox,
-} from "./canvas-overlay";
+import { parentRelativeBox, stylePatchForFreeform, type FreeformBox } from "./canvas-overlay";
 import { serializeDeckSpecSubtree } from "./nodes";
 import { childrenOf, nodeById, parentIndex } from "./selectors";
 
@@ -44,7 +40,12 @@ export function createStudioPatch(
   });
 }
 
-export function createSetTextPatch(document: DeckSpec, targetId: string, text: string, reason = `Edit ${targetId}`): DeckPatch {
+export function createSetTextPatch(
+  document: DeckSpec,
+  targetId: string,
+  text: string,
+  reason = `Edit ${targetId}`,
+): DeckPatch {
   return createStudioPatch(document, [{ type: "set-text", targetId, text }], reason);
 }
 
@@ -55,12 +56,18 @@ export function createSetPropsPatch(
   unset: readonly string[] = [],
   reason = `Edit ${targetId} properties`,
 ): DeckPatch {
-  return createStudioPatch(document, [{
-    type: "set-props",
-    targetId,
-    ...(Object.keys(props).length === 0 ? {} : { props }),
-    ...(unset.length === 0 ? {} : { unset }),
-  }], reason);
+  return createStudioPatch(
+    document,
+    [
+      {
+        type: "set-props",
+        targetId,
+        ...(Object.keys(props).length === 0 ? {} : { props }),
+        ...(unset.length === 0 ? {} : { unset }),
+      },
+    ],
+    reason,
+  );
 }
 
 export function createInsertChildPatch(
@@ -70,12 +77,18 @@ export function createInsertChildPatch(
   index?: number,
   reason = `Insert content into ${parentId}`,
 ): DeckPatch {
-  return createStudioPatch(document, [{
-    type: "insert-child",
-    parentId,
-    node,
-    ...(index === undefined ? {} : { index }),
-  }], reason);
+  return createStudioPatch(
+    document,
+    [
+      {
+        type: "insert-child",
+        parentId,
+        node,
+        ...(index === undefined ? {} : { index }),
+      },
+    ],
+    reason,
+  );
 }
 
 export function createRemoveNodePatch(document: DeckSpec, targetId: string, reason = `Remove ${targetId}`): DeckPatch {
@@ -91,12 +104,7 @@ export function createReplaceNodePatch(
   return createStudioPatch(document, [{ type: "replace-node", targetId, node }], reason);
 }
 
-export function createReorderPatch(
-  document: DeckSpec,
-  sourceId: string,
-  targetId: string,
-  reason?: string,
-): DeckPatch {
+export function createReorderPatch(document: DeckSpec, sourceId: string, targetId: string, reason?: string): DeckPatch {
   const sourcePlacement = parentIndex(document).get(sourceId);
   const targetPlacement = parentIndex(document).get(targetId);
   if (!sourcePlacement || !targetPlacement || sourcePlacement.parentId !== targetPlacement.parentId) {
@@ -105,10 +113,19 @@ export function createReorderPatch(
   const siblings = childrenOf(document, sourcePlacement.parentId);
   const targetIndex = siblings.findIndex((node) => node.id === targetId);
   if (targetIndex < 0) throw new Error("Reorder target is not a sibling.");
-  return createStudioPatch(document, [
-    { type: "remove-node", targetId: sourceId },
-    { type: "insert-child", parentId: sourcePlacement.parentId, index: targetIndex, node: serializeDeckSpecSubtree(document, sourceId) },
-  ], reason ?? `Reorder ${sourceId}`);
+  return createStudioPatch(
+    document,
+    [
+      { type: "remove-node", targetId: sourceId },
+      {
+        type: "insert-child",
+        parentId: sourcePlacement.parentId,
+        index: targetIndex,
+        node: serializeDeckSpecSubtree(document, sourceId),
+      },
+    ],
+    reason ?? `Reorder ${sourceId}`,
+  );
 }
 
 export function createPlacePatch(
@@ -118,9 +135,10 @@ export function createPlacePatch(
   parentOrigin?: Pick<FreeformBox, "left" | "top">,
 ): DeckPatch {
   const node = nodeById(document, targetId);
-  const currentStyle = typeof node?.props.style === "object" && node.props.style !== null
-    ? node.props.style as Readonly<Record<string, unknown>>
-    : {};
+  const currentStyle =
+    typeof node?.props.style === "object" && node.props.style !== null
+      ? (node.props.style as Readonly<Record<string, unknown>>)
+      : {};
   return createSetPropsPatch(
     document,
     targetId,

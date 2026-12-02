@@ -4,12 +4,12 @@ Presentation compatibility is a build target. PPTX UI does not assume that a fil
 
 ## Profiles
 
-| Profile | Intent | Current asset policy |
-|---|---|---|
-| `native` | Maximum native fidelity for the primary PowerPoint path | Preserve supported image sources |
-| `powerpoint-safe` | Conservative PowerPoint interoperability | Normalize risky modern image formats |
-| `google-slides-safe` | Reduce failures after Google Slides import | Normalize SVG, WebP and AVIF to PNG |
-| `portable` | Lowest-common-denominator interchange | Normalize SVG, WebP and AVIF to PNG |
+| Profile              | Intent                                                  | Current asset policy                 |
+| -------------------- | ------------------------------------------------------- | ------------------------------------ |
+| `native`             | Maximum native fidelity for the primary PowerPoint path | Preserve supported image sources     |
+| `powerpoint-safe`    | Conservative PowerPoint interoperability                | Normalize risky modern image formats |
+| `google-slides-safe` | Reduce failures after Google Slides import              | Normalize SVG, WebP and AVIF to PNG  |
+| `portable`           | Lowest-common-denominator interchange                   | Normalize SVG, WebP and AVIF to PNG  |
 
 The profile is stored in the layout deck and manifest.
 

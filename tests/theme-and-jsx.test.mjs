@@ -15,20 +15,22 @@ function findNode(nodes, id) {
 }
 
 test("normalization skips explicit IDs when allocating generated IDs", () => {
-  const normalized = normalizeDeck(Deck({
-    id: "collision-deck",
-    children: Slide({
-      id: "collision-slide",
-      children: [
-        Text({ id: "text-1", children: "Explicit" }),
-        Text({ children: "First implicit" }),
-        Text({ children: "Second implicit" }),
-        Shape({ id: "shape-2", shape: "rect" }),
-        Shape({ shape: "rect" }),
-        Shape({ shape: "rect" }),
-      ],
+  const normalized = normalizeDeck(
+    Deck({
+      id: "collision-deck",
+      children: Slide({
+        id: "collision-slide",
+        children: [
+          Text({ id: "text-1", children: "Explicit" }),
+          Text({ children: "First implicit" }),
+          Text({ children: "Second implicit" }),
+          Shape({ id: "shape-2", shape: "rect" }),
+          Shape({ shape: "rect" }),
+          Shape({ shape: "rect" }),
+        ],
+      }),
     }),
-  }));
+  );
 
   assert.deepEqual(
     normalized.slides[0].nodes.filter((node) => node.type === "text").map((node) => node.id),
@@ -43,14 +45,14 @@ test("normalization skips explicit IDs when allocating generated IDs", () => {
 
 test("normalization still rejects duplicate explicit IDs", () => {
   assert.throws(
-    () => normalizeDeck(Deck({
-      children: Slide({
-        children: [
-          Text({ id: "duplicate", children: "One" }),
-          Text({ id: "duplicate", children: "Two" }),
-        ],
-      }),
-    })),
+    () =>
+      normalizeDeck(
+        Deck({
+          children: Slide({
+            children: [Text({ id: "duplicate", children: "One" }), Text({ id: "duplicate", children: "Two" })],
+          }),
+        }),
+      ),
     (error) => error?.name === "AuthoringError" && /Duplicate element id: duplicate/u.test(error.message),
   );
 });
@@ -140,7 +142,8 @@ test("Grid expands into deterministic equal columns without adding CSS Grid to t
 
 test("brand themes derive accessible neutral copy and presentation-specific ink tokens", async () => {
   const { colorContrastRatio } = await import("@pptx-ui/core");
-  const { createBrandTheme, midnightTheme, themeContrastSummary } = await import("@pptx-ui/components");
+  const { createBrandTheme, themeContrastSummary } = await import("@pptx-ui/components");
+  const { midnightTheme } = await import("../examples/themes/midnight.ts");
   const theme = createBrandTheme({
     name: "Bright brand",
     primary: "8DE8D6",

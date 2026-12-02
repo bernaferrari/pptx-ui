@@ -102,10 +102,7 @@ export const componentExamples = {
   style={{ width: 320, height: 180 }}
 />`,
   ],
-  Notes: [
-    "Add speaker notes to a slide.",
-    `<Notes>Ask the group which site they visited last spring.</Notes>`,
-  ],
+  Notes: ["Add speaker notes to a slide.", `<Notes>Ask the group which site they visited last spring.</Notes>`],
   Table: [
     "Export rows and columns as editable PowerPoint cells.",
     `<Table
@@ -174,10 +171,7 @@ export const componentExamples = {
   <CardTitle id="revenue--title">Revenue</CardTitle>
 </CardHeader>`,
   ],
-  CardTitle: [
-    "Name a card in editable heading text.",
-    `<CardTitle id="revenue--title">Revenue</CardTitle>`,
-  ],
+  CardTitle: ["Name a card in editable heading text.", `<CardTitle id="revenue--title">Revenue</CardTitle>`],
   CodeBlock: [
     "Show a code excerpt on a slide.",
     `<CodeBlock id="command">
@@ -219,10 +213,7 @@ export const componentExamples = {
   description="Six weeks of observations on the east bank."
 />`,
   ],
-  Mark: [
-    "Add the presentation mark at a chosen size.",
-    `<Mark id="brand" size={32} tone="primary" />`,
-  ],
+  Mark: ["Add the presentation mark at a chosen size.", `<Mark id="brand" size={32} tone="primary" />`],
   MetricCard: [
     "Pair a prominent value with its label and context.",
     `<MetricCard
@@ -270,10 +261,7 @@ export const componentExamples = {
   ]}
 />`,
   ],
-  Separator: [
-    "Draw a hairline rule in the theme's border color.",
-    `<Separator id="divider" />`,
-  ],
+  Separator: ["Draw a hairline rule in the theme's border color.", `<Separator id="divider" />`],
   SlideFooter: [
     "Place a source or page label at the foot of a slide.",
     `<SlideFooter id="footer" left="River survey" right="Spring 2026" />`,

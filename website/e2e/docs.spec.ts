@@ -4,7 +4,11 @@ test("find a component from the landing page, inspect a prop, and reopen it on m
   await page.goto("/#top");
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Docs" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Getting started");
-  await page.getByRole("button", { name: /search/i }).filter({ visible: true }).first().click();
+  await page
+    .getByRole("button", { name: /search/i })
+    .filter({ visible: true })
+    .first()
+    .click();
   await page.getByRole("combobox", { name: "Search" }).fill("columnGap");
   await page.getByRole("option", { name: /Grid/ }).first().click();
   await expect(page).toHaveURL(/\/docs\/components\/grid\//);

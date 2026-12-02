@@ -45,12 +45,12 @@ peer compatibility need an explicit, tested host-renderer contract.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| React tests | `node --test tests/react-authoring.test.mjs tests/deckspec.test.mjs tests/tailwind.test.mjs` | all pass without deprecation/key warnings |
-| Package smoke | `npm run package:smoke` | packed React consumer passes supported matrix |
-| Website tests | `pnpm --dir website typecheck && pnpm --dir website test` | all pass |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                                      | Expected on success                           |
+| ------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| React tests   | `node --test tests/react-authoring.test.mjs tests/deckspec.test.mjs tests/tailwind.test.mjs` | all pass without deprecation/key warnings     |
+| Package smoke | `npm run package:smoke`                                                                      | packed React consumer passes supported matrix |
+| Website tests | `pnpm --dir website typecheck && pnpm --dir website test`                                    | all pass                                      |
+| Full gate     | `npm run bootstrap:local && npm run verify`                                                  | exit 0                                        |
 
 ## Suggested executor toolkit
 
@@ -123,7 +123,7 @@ website tests, and full gate.
 - [ ] Peer range matches the clean-consumer versions actually tested.
 - [ ] Hooks/context/memo/forwardRef/keys/Tailwind/provenance pass deterministically.
 - [ ] Unsupported React semantics fail explicitly rather than hanging or dropping
-  content.
+      content.
 - [ ] Core and renderer packages remain React-free.
 - [ ] All gates pass and plan 018 is marked `DONE`.
 

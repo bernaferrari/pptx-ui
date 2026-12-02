@@ -14,7 +14,9 @@ test("components README deck examples compile", async () => {
   const markdown = await readFile(readme, "utf8");
   const blocks = [...markdown.matchAll(/```tsx\n([\s\S]*?)```/gu)]
     .map((match) => match[1])
-    .filter((source) => source.startsWith("/** @jsxImportSource @pptx-ui/jsx */") && source.includes("export const deck"));
+    .filter(
+      (source) => source.startsWith("/** @jsxImportSource @pptx-ui/jsx */") && source.includes("export const deck"),
+    );
   assert.ok(blocks.length >= 3, "the README keeps its card, flowchart and pattern examples");
   for (const [index, source] of blocks.entries()) {
     const file = fileURLToPath(new URL(`./.component-readme-${index}.tsx`, import.meta.url));
@@ -22,9 +24,29 @@ test("components README deck examples compile", async () => {
     try {
       const { diagnostics } = await compilePresentation(await loadDeckModule(file));
       const errors = diagnostics.filter((diagnostic) => diagnostic.severity !== "info");
-      assert.deepEqual(errors.map((error) => `${error.code} ${error.nodeId}: ${error.message}`), [], `README example ${index + 1}`);
+      assert.deepEqual(
+        errors.map((error) => `${error.code} ${error.nodeId}: ${error.message}`),
+        [],
+        `README example ${index + 1}`,
+      );
     } finally {
       await rm(file, { force: true });
     }
   }
+});
+
+// The root README's example is examples/readme.tsx verbatim, so the code a
+// visitor reads is the code that built the image beside it.
+test("root README example is examples/readme.tsx", async () => {
+  const markdown = await readFile(fileURLToPath(new URL("../README.md", import.meta.url)), "utf8");
+  const example = /```tsx\n([\s\S]*?)```/u.exec(markdown)?.[1];
+  const source = await readFile(fileURLToPath(new URL("../examples/readme.tsx", import.meta.url)), "utf8");
+  assert.equal(example, source);
+  const { diagnostics } = await compilePresentation(
+    await loadDeckModule(fileURLToPath(new URL("../examples/readme.tsx", import.meta.url))),
+  );
+  assert.deepEqual(
+    diagnostics.filter((diagnostic) => diagnostic.severity !== "info"),
+    [],
+  );
 });

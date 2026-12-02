@@ -2,10 +2,12 @@ import { applyDeckPatch, type DeckPatch, type DeckSpec } from "@pptx-ui/core";
 import { type StudioCompileFailure, type StudioCompileSuccess, type StudioTarget } from "@pptx-ui/core/studio";
 import { nearestSurvivingNodeId, nodeById } from "./selectors";
 
-export type StudioSelection = Readonly<{
-  nodeId: string;
-  kind: "node" | "slide";
-}> | undefined;
+export type StudioSelection =
+  | Readonly<{
+      nodeId: string;
+      kind: "node" | "slide";
+    }>
+  | undefined;
 
 export type StudioCompileState =
   | Readonly<{ status: "unavailable"; message: string }>
@@ -75,14 +77,16 @@ function staleCompile(previous: StudioState, document: DeckSpec, target: StudioT
 }
 
 function matchesPendingRequest(state: StudioState, requestId: string): boolean {
-  return (state.compile.status === "queued" || state.compile.status === "running")
-    && state.compile.requestId === requestId;
+  return (
+    (state.compile.status === "queued" || state.compile.status === "running") && state.compile.requestId === requestId
+  );
 }
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
   if (action.type === "open-document") return createStudioState(action.document, action.target);
 
-  if (action.type === "select") return Object.freeze({ ...state, selection: validSelection(state.document, action.selection) });
+  if (action.type === "select")
+    return Object.freeze({ ...state, selection: validSelection(state.document, action.selection) });
 
   if (action.type === "apply-patch") {
     const applied = applyDeckPatch(state.document, action.patch);
@@ -126,7 +130,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 
   if (action.type === "set-target") {
     if (action.target === state.target) return state;
-    return Object.freeze({ ...state, target: action.target, compile: staleCompile(state, state.document, action.target) });
+    return Object.freeze({
+      ...state,
+      target: action.target,
+      compile: staleCompile(state, state.document, action.target),
+    });
   }
 
   if (action.type === "compiler-unavailable") {
@@ -135,12 +143,15 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 
   if (action.type === "compile-queued") {
     if (action.sourceRevision !== state.document.provenance.revision || action.target !== state.target) return state;
-    return Object.freeze({ ...state, compile: Object.freeze({
-      status: "queued",
-      requestId: action.requestId,
-      sourceRevision: action.sourceRevision,
-      target: action.target,
-    }) });
+    return Object.freeze({
+      ...state,
+      compile: Object.freeze({
+        status: "queued",
+        requestId: action.requestId,
+        sourceRevision: action.sourceRevision,
+        target: action.target,
+      }),
+    });
   }
 
   if (action.type === "compile-started") {
@@ -150,7 +161,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 
   if (action.type === "compile-succeeded") {
     if (!matchesPendingRequest(state, action.requestId)) return state;
-    if (action.response.sourceRevision !== state.document.provenance.revision || action.response.target !== state.target) return state;
+    if (
+      action.response.sourceRevision !== state.document.provenance.revision ||
+      action.response.target !== state.target
+    )
+      return state;
     return Object.freeze({
       ...state,
       compile: Object.freeze({ status: "ready", run: action.response }),
@@ -160,7 +175,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 
   if (action.type === "compile-failed") {
     if (!matchesPendingRequest(state, action.requestId)) return state;
-    if (action.failure.sourceRevision !== undefined && action.failure.sourceRevision !== state.document.provenance.revision) return state;
+    if (
+      action.failure.sourceRevision !== undefined &&
+      action.failure.sourceRevision !== state.document.provenance.revision
+    )
+      return state;
     return Object.freeze({ ...state, compile: Object.freeze({ status: "failed", failure: action.failure }) });
   }
 

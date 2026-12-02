@@ -34,7 +34,9 @@ function nextDocumentKey(): string {
 }
 
 export function useStudioController(document: DeckSpec, options: UseStudioControllerOptions = {}): StudioController {
-  const [state, dispatch] = useReducer(studioReducer, undefined, () => createStudioState(document, options.initialTarget));
+  const [state, dispatch] = useReducer(studioReducer, undefined, () =>
+    createStudioState(document, options.initialTarget),
+  );
   const documentKeyRef = useRef(nextDocumentKey());
   const documentKey = documentKeyRef.current;
   const client = options.client;
@@ -53,14 +55,17 @@ export function useStudioController(document: DeckSpec, options: UseStudioContro
     dispatch({ type: "compile-queued", requestId, sourceRevision, target });
     const timeoutId = globalThis.setTimeout(() => {
       dispatch({ type: "compile-started", requestId });
-      void client.compile(state.document, target, { signal: controller.signal, documentKey }).then((response) => {
-        if (response.ok) dispatch({ type: "compile-succeeded", requestId, response });
-        else dispatch({ type: "compile-failed", requestId, failure: response });
-      }).catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        const message = error instanceof Error ? error.message : "The local compiler request failed.";
-        dispatch({ type: "compile-network-error", requestId, message });
-      });
+      void client
+        .compile(state.document, target, { signal: controller.signal, documentKey })
+        .then((response) => {
+          if (response.ok) dispatch({ type: "compile-succeeded", requestId, response });
+          else dispatch({ type: "compile-failed", requestId, failure: response });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          const message = error instanceof Error ? error.message : "The local compiler request failed.";
+          dispatch({ type: "compile-network-error", requestId, message });
+        });
     }, compileDelayMs);
 
     return () => {

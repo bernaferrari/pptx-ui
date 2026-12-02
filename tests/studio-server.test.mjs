@@ -12,24 +12,32 @@ import { startStudioServerForTesting } from "../packages/cli/dist/studio-server.
 const origin = "http://studio-test.local";
 
 function sourceDocument(options = {}) {
-  const children = [Text({
-    id: "studio-title",
-    role: "title",
-    style: { width: 400, height: 80 },
-    children: options.title ?? "A compiler-backed Studio",
-  })];
-  if (options.asset) children.push(Image({
-    id: "studio-asset",
-    src: options.asset,
-    alt: "Embedded test asset",
-    style: { width: 24, height: 24 },
-  }));
-  return toDeckSpec(Deck({
-    id: options.deckId ?? "studio-server-deck",
-    layout: { width: 960, height: 540 },
-    theme: { slide: { padding: 32 } },
-    children: Slide({ id: "studio-slide", children }),
-  }), { source: "studio-server-test" });
+  const children = [
+    Text({
+      id: "studio-title",
+      role: "title",
+      style: { width: 400, height: 80 },
+      children: options.title ?? "A compiler-backed Studio",
+    }),
+  ];
+  if (options.asset)
+    children.push(
+      Image({
+        id: "studio-asset",
+        src: options.asset,
+        alt: "Embedded test asset",
+        style: { width: 24, height: 24 },
+      }),
+    );
+  return toDeckSpec(
+    Deck({
+      id: options.deckId ?? "studio-server-deck",
+      layout: { width: 960, height: 540 },
+      theme: { slide: { padding: 32 } },
+      children: Slide({ id: "studio-slide", children }),
+    }),
+    { source: "studio-server-test" },
+  );
 }
 
 function compileRequest(target = "wide", options = {}) {
@@ -107,7 +115,14 @@ test("Studio compiles wide, standard, and portrait DeckSpec documents and serves
       assert.equal(result.ok, true);
       assert.equal(result.target, target);
       assert.equal(result.sourceRevision, compileRequest(target).sourceRevision);
-      assert.deepEqual(result.artifacts.map((artifact) => artifact.kind).sort(), ["deckspec", "diagnostics", "html", "layout", "manifest", "pptx"]);
+      assert.deepEqual(result.artifacts.map((artifact) => artifact.kind).sort(), [
+        "deckspec",
+        "diagnostics",
+        "html",
+        "layout",
+        "manifest",
+        "pptx",
+      ]);
 
       for (const artifact of result.artifacts) {
         assert.match(artifact.url, new RegExp(`^/api/studio/runs/${result.runId}/artifacts/`, "u"));
@@ -116,7 +131,10 @@ test("Studio compiles wide, standard, and portrait DeckSpec documents and serves
         assert.equal(artifactResponse.headers.get("cache-control"), "no-store, max-age=0");
         assert.equal(artifactResponse.headers.get("x-content-type-options"), "nosniff");
         assert.equal(artifactResponse.headers.get("referrer-policy"), "no-referrer");
-        assert.match(artifactResponse.headers.get("content-security-policy") ?? "", /default-src 'none'.*script-src 'none'.*object-src 'none'.*frame-ancestors 'none'/u);
+        assert.match(
+          artifactResponse.headers.get("content-security-policy") ?? "",
+          /default-src 'none'.*script-src 'none'.*object-src 'none'.*frame-ancestors 'none'/u,
+        );
         assert.ok((await artifactResponse.arrayBuffer()).byteLength > 0);
       }
       const head = await fetch(`${handle.url}/api/studio/runs/${result.runId}/artifacts/pptx`, {
@@ -221,14 +239,16 @@ test("Studio enforces node, slide, and embedded asset limits before compilation"
     await nodeHandle.close();
   }
 
-  const slideDocument = toDeckSpec(Deck({
-    id: "two-slide-deck",
-    layout: { width: 960, height: 540 },
-    children: [
-      Slide({ id: "first-slide", children: Text({ id: "first-text", children: "One" }) }),
-      Slide({ id: "second-slide", children: Text({ id: "second-text", children: "Two" }) }),
-    ],
-  }));
+  const slideDocument = toDeckSpec(
+    Deck({
+      id: "two-slide-deck",
+      layout: { width: 960, height: 540 },
+      children: [
+        Slide({ id: "first-slide", children: Text({ id: "first-text", children: "One" }) }),
+        Slide({ id: "second-slide", children: Text({ id: "second-text", children: "Two" }) }),
+      ],
+    }),
+  );
   const slideHandle = await start({ limits: { maxSlides: 1 } });
   try {
     const response = await createRun(slideHandle, compileRequest("wide", { document: slideDocument }));
@@ -327,9 +347,15 @@ test("Studio isolates concurrent clients that share the same semantic root id", 
     first.documentKey = "client-one-draft";
     second.documentKey = "client-two-draft";
     const responses = await Promise.all([createRun(handle, first), createRun(handle, second)]);
-    assert.deepEqual(responses.map((response) => response.status), [201, 201]);
+    assert.deepEqual(
+      responses.map((response) => response.status),
+      [201, 201],
+    );
     const results = await Promise.all(responses.map((response) => response.json()));
-    assert.equal(results.every((result) => result.ok), true);
+    assert.equal(
+      results.every((result) => result.ok),
+      true,
+    );
     assert.equal(results[0].sourceRevision, results[1].sourceRevision);
     assert.notEqual(results[0].runId, results[1].runId);
   } finally {
@@ -359,19 +385,28 @@ async function controlledQueue(maxPendingJobs, maxQueueWaitMs = 120_000) {
   const gate = Promise.withResolvers();
   const pending = new EventEmitter();
   const order = [];
-  const handle = await startStudioServerForTesting({
-    allowedOrigins: [origin], port: 0, limits: { maxPendingJobs, maxQueueWaitMs, requestTimeoutMs: 120_000 },
-  }, {
-    async beforeRender(documentId) {
-      order.push(documentId);
-      if (order.length === 1) {
-        started.resolve();
-        await gate.promise;
-      }
+  const handle = await startStudioServerForTesting(
+    {
+      allowedOrigins: [origin],
+      port: 0,
+      limits: { maxPendingJobs, maxQueueWaitMs, requestTimeoutMs: 120_000 },
     },
-    onPendingJobCount: (count) => pending.emit(String(count)),
-  });
-  return { handle, order, started: started.promise, release: gate.resolve,
+    {
+      async beforeRender(documentId) {
+        order.push(documentId);
+        if (order.length === 1) {
+          started.resolve();
+          await gate.promise;
+        }
+      },
+      onPendingJobCount: (count) => pending.emit(String(count)),
+    },
+  );
+  return {
+    handle,
+    order,
+    started: started.promise,
+    release: gate.resolve,
     queued: (count) => once(pending, String(count)),
   };
 }
@@ -394,7 +429,10 @@ test("Studio bounds distinct pending jobs and preserves FIFO order", async () =>
 
     queue.release();
     const accepted = await Promise.all([first, second, third]);
-    assert.deepEqual(accepted.map((response) => response.status), [201, 201, 201]);
+    assert.deepEqual(
+      accepted.map((response) => response.status),
+      [201, 201, 201],
+    );
     assert.deepEqual(queue.order, ["queue-a", "queue-b", "queue-c"]);
   } finally {
     queue.release();
@@ -437,22 +475,30 @@ test("Studio replaces the same pending document even when the queue is full", as
 
 test("Studio coalesces identical active work into one render", async () => {
   let markWorkerReady;
-  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
-  const handle = await startStudioServerForTesting({
-    allowedOrigins: [origin],
-    port: 0,
-    limits: { requestTimeoutMs: 10_000, maxQueueWaitMs: 10_000 },
-  }, {
-    hangFirstRender: { timeoutMs: 200 },
-    onWorkerReady: () => markWorkerReady(),
+  const workerReady = new Promise((resolve) => {
+    markWorkerReady = resolve;
   });
+  const handle = await startStudioServerForTesting(
+    {
+      allowedOrigins: [origin],
+      port: 0,
+      limits: { requestTimeoutMs: 10_000, maxQueueWaitMs: 10_000 },
+    },
+    {
+      hangFirstRender: { timeoutMs: 200 },
+      onWorkerReady: () => markWorkerReady(),
+    },
+  );
   try {
     const request = keyedRequest("coalesced-document");
     const first = createRun(handle, request);
     await workerReady;
     const second = createRun(handle, request);
     const responses = await Promise.all([first, second]);
-    assert.deepEqual(responses.map((response) => response.status), [413, 413]);
+    assert.deepEqual(
+      responses.map((response) => response.status),
+      [413, 413],
+    );
     const payloads = await Promise.all(responses.map((response) => response.json()));
     assert.deepEqual(payloads, [payloads[0], payloads[0]]);
   } finally {
@@ -462,15 +508,20 @@ test("Studio coalesces identical active work into one render", async () => {
 
 test("Studio terminates superseded active work and does not retain its partial run", async () => {
   let markWorkerReady;
-  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
-  const handle = await startStudioServerForTesting({
-    allowedOrigins: [origin],
-    port: 0,
-    limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
-  }, {
-    hangFirstRender: { timeoutMs: 30_000 },
-    onWorkerReady: () => markWorkerReady(),
+  const workerReady = new Promise((resolve) => {
+    markWorkerReady = resolve;
   });
+  const handle = await startStudioServerForTesting(
+    {
+      allowedOrigins: [origin],
+      port: 0,
+      limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
+    },
+    {
+      hangFirstRender: { timeoutMs: 30_000 },
+      onWorkerReady: () => markWorkerReady(),
+    },
+  );
   try {
     const original = sourceDocument();
     const next = applyDeckPatch(original, {
@@ -489,7 +540,11 @@ test("Studio terminates superseded active work and does not retain its partial r
     const secondResponse = await second;
     assert.equal(secondResponse.status, 201);
     assert.equal((await secondResponse.json()).sourceRevision, next.provenance.revision);
-    assert.equal((await readdir(handle.sessionDirectory)).length, 1, "Only the current completed run should be retained.");
+    assert.equal(
+      (await readdir(handle.sessionDirectory)).length,
+      1,
+      "Only the current completed run should be retained.",
+    );
   } finally {
     await handle.close();
   }
@@ -516,19 +571,28 @@ test("Studio expires queued work before it starts and continues serving later wo
 
 test("Studio terminates timed-out rendering, removes partial output, and recovers", async () => {
   let markWorkerReady;
-  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
-  const handle = await startStudioServerForTesting({
-    allowedOrigins: [origin],
-    port: 0,
-    limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
-  }, {
-    hangFirstRender: { timeoutMs: 250 },
-    onWorkerReady: () => markWorkerReady(),
+  const workerReady = new Promise((resolve) => {
+    markWorkerReady = resolve;
   });
+  const handle = await startStudioServerForTesting(
+    {
+      allowedOrigins: [origin],
+      port: 0,
+      limits: { requestTimeoutMs: 120_000, maxQueueWaitMs: 120_000 },
+    },
+    {
+      hangFirstRender: { timeoutMs: 250 },
+      onWorkerReady: () => markWorkerReady(),
+    },
+  );
   try {
     const timeoutRequest = createRun(handle, keyedRequest("timeout-controlled"));
     await workerReady;
-    assert.equal((await readdir(handle.sessionDirectory)).length, 1, "Controlled worker must leave one partial direct-child run before termination.");
+    assert.equal(
+      (await readdir(handle.sessionDirectory)).length,
+      1,
+      "Controlled worker must leave one partial direct-child run before termination.",
+    );
     const timedOut = await timeoutRequest;
     assert.equal(timedOut.status, 413);
     assert.equal((await timedOut.json()).code, "LIMIT_EXCEEDED");
@@ -545,22 +609,29 @@ test("Studio close terminates active rendering and settles active and pending re
   let activeWorkerReady = false;
   let markWorkerReady;
   let markPendingQueued;
-  const workerReady = new Promise((resolve) => { markWorkerReady = resolve; });
-  const pendingQueued = new Promise((resolve) => { markPendingQueued = resolve; });
-  const handle = await startStudioServerForTesting({
-    allowedOrigins: [origin],
-    port: 0,
-    limits: { requestTimeoutMs: 30_000, maxPendingJobs: 1, maxQueueWaitMs: 30_000 },
-  }, {
-    hangFirstRender: { timeoutMs: 30_000 },
-    onWorkerReady: () => {
-      activeWorkerReady = true;
-      markWorkerReady();
-    },
-    onPendingJobCount: (count) => {
-      if (activeWorkerReady && count === 1) markPendingQueued();
-    },
+  const workerReady = new Promise((resolve) => {
+    markWorkerReady = resolve;
   });
+  const pendingQueued = new Promise((resolve) => {
+    markPendingQueued = resolve;
+  });
+  const handle = await startStudioServerForTesting(
+    {
+      allowedOrigins: [origin],
+      port: 0,
+      limits: { requestTimeoutMs: 30_000, maxPendingJobs: 1, maxQueueWaitMs: 30_000 },
+    },
+    {
+      hangFirstRender: { timeoutMs: 30_000 },
+      onWorkerReady: () => {
+        activeWorkerReady = true;
+        markWorkerReady();
+      },
+      onPendingJobCount: (count) => {
+        if (activeWorkerReady && count === 1) markPendingQueued();
+      },
+    },
+  );
   const directory = handle.sessionDirectory;
   const active = createRun(handle, keyedRequest("close-active"));
   await workerReady;

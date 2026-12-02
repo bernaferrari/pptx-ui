@@ -34,14 +34,14 @@ HTML and PNG draw the same path and fill or stroke the shared head shapes.
 
 Normalization resolves connector defaults once:
 
-| Option | Default |
-| --- | --- |
-| `width` | 2 pt |
-| Color | Muted foreground |
-| `endArrow` | `arrow` (open chevron) |
-| `arrowSize` | `lg` |
+| Option          | Default                                      |
+| --------------- | -------------------------------------------- |
+| `width`         | 2 pt                                         |
+| Color           | Muted foreground                             |
+| `endArrow`      | `arrow` (open chevron)                       |
+| `arrowSize`     | `lg`                                         |
 | Gap at each end | 4 pt, plus the head radius for an `oval` end |
-| Elbow `radius` | 10 pt |
+| Elbow `radius`  | 10 pt                                        |
 
 ### Shared sides
 

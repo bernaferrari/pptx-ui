@@ -14,6 +14,11 @@ import {
 
 export const mixColor = mixHexColor;
 
+// Themes are source you own: copy one with `pptx-ui add zinc-theme` (or
+// research-theme, midnight-theme) and edit it. This module only provides the
+// helpers those files are built from.
+export { defineTheme, extendTheme };
+
 export function readableForeground(background: string): "FFFFFF" | "111827" {
   return bestContrastingForeground(background) as "FFFFFF" | "111827";
 }
@@ -53,23 +58,15 @@ function readableInk(color: string, surfaces: readonly string[]): string {
 export function createBrandTheme(options: BrandThemeOptions): Theme {
   const primary = normalizeHexColor(options.primary);
   const accent = normalizeHexColor(options.accent ?? mixHexColor(primary, "6C5CE7", 0.56));
-  const background = normalizeHexColor(
-    options.background ?? (options.mode === "dark" ? "081423" : "F7F8FA"),
-  );
+  const background = normalizeHexColor(options.background ?? (options.mode === "dark" ? "081423" : "F7F8FA"));
   const mode = resolveMode(options, background);
-  const rawForeground = normalizeHexColor(
-    options.foreground ?? (mode === "dark" ? "F3F7FA" : "142231"),
-  );
+  const rawForeground = normalizeHexColor(options.foreground ?? (mode === "dark" ? "F3F7FA" : "142231"));
 
-  const card = mode === "dark"
-    ? mixHexColor(background, rawForeground, 0.07)
-    : mixHexColor(background, "FFFFFF", 0.78);
-  const muted = mode === "dark"
-    ? mixHexColor(background, rawForeground, 0.12)
-    : mixHexColor(rawForeground, background, 0.92);
-  const border = mode === "dark"
-    ? mixHexColor(background, rawForeground, 0.2)
-    : mixHexColor(rawForeground, background, 0.82);
+  const card = mode === "dark" ? mixHexColor(background, rawForeground, 0.07) : mixHexColor(background, "FFFFFF", 0.78);
+  const muted =
+    mode === "dark" ? mixHexColor(background, rawForeground, 0.12) : mixHexColor(rawForeground, background, 0.92);
+  const border =
+    mode === "dark" ? mixHexColor(background, rawForeground, 0.2) : mixHexColor(rawForeground, background, 0.82);
   const neutralSurfaces = [background, card, muted] as const;
   const foreground = ensureColorContrast(rawForeground, [background, card], { minimum: 7 });
   const mutedForeground = mostMutedReadableColor(foreground, background, neutralSurfaces, { minimum: 4.5 });
@@ -86,9 +83,7 @@ export function createBrandTheme(options: BrandThemeOptions): Theme {
   const primaryInk = readableInk(primary, neutralSurfaces);
   const accentInk = readableInk(accent, neutralSurfaces);
 
-  const secondary = mode === "dark"
-    ? mixHexColor(primary, background, 0.78)
-    : mixHexColor(primary, background, 0.9);
+  const secondary = mode === "dark" ? mixHexColor(primary, background, 0.78) : mixHexColor(primary, background, 0.9);
   const derived: SemanticColors = {
     background,
     foreground,
@@ -152,63 +147,3 @@ export function themeContrastSummary(theme: Theme): Record<string, number> {
     accentPair: colorContrastRatio(theme.colors.accentForeground, theme.colors.accent),
   };
 }
-
-export const researchTheme = createBrandTheme({
-  name: "Research Teal",
-  primary: "176B68",
-  accent: "6657D9",
-  background: "F6F8FA",
-  foreground: "142638",
-  fontFamily: "Liberation Sans",
-  slidePadding: 40,
-});
-
-export const midnightTheme = createBrandTheme({
-  name: "Midnight",
-  primary: "57D6BE",
-  accent: "8A7CF6",
-  background: "081423",
-  foreground: "F3F7FA",
-  mode: "dark",
-  fontFamily: "Liberation Sans",
-  slidePadding: 42,
-});
-
-/**
- * A neutral theme after shadcn/ui's zinc palette: white surfaces, hairline
- * zinc borders, near-black primary, small radii and barely-there shadows.
- * Color comes from the chart palette and status inks, not from chrome.
- */
-export const zincTheme = extendTheme(createBrandTheme({
-  name: "Zinc",
-  primary: "18181B",
-  accent: "2A9D90",
-  background: "FFFFFF",
-  foreground: "09090B",
-  mode: "light",
-  fontFamily: "Liberation Sans",
-  slidePadding: 44,
-  colors: {
-    card: "FFFFFF",
-    cardForeground: "09090B",
-    muted: "F4F4F5",
-    mutedForeground: "71717A",
-    secondary: "F4F4F5",
-    secondaryForeground: "18181B",
-    border: "E4E4E7",
-    ring: "A1A1AA",
-    primaryForeground: "FAFAFA",
-    chart1: "E76E50",
-    chart2: "2A9D90",
-    chart3: "274754",
-    chart4: "E8C468",
-    chart5: "F4A462",
-  },
-}), {
-  radii: { sm: 4, md: 6, lg: 10, xl: 14 },
-  shadows: {
-    sm: { color: "09090B", opacity: 0.05, blur: 3, angle: 90, distance: 1 },
-    md: { color: "09090B", opacity: 0.08, blur: 8, angle: 90, distance: 2 },
-    lg: { color: "09090B", opacity: 0.1, blur: 16, angle: 90, distance: 4 },
-  },
-});

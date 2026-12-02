@@ -16,7 +16,7 @@ const COMPILED_DECK_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 const SOURCE_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx"]);
 
 async function importDeckExport(absolute: string, cacheBust: string): Promise<RawElement> {
-  const module = await import(`${pathToFileURL(absolute).href}?pptx-ui=${cacheBust}`) as Record<string, unknown>;
+  const module = (await import(`${pathToFileURL(absolute).href}?pptx-ui=${cacheBust}`)) as Record<string, unknown>;
   const candidate = module.deck ?? module.default;
   if (isDeckSpec(candidate)) return fromDeckSpec(candidate);
   if (isRawElement(candidate)) return candidate;
@@ -64,10 +64,11 @@ const BUNDLED_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx", ".mjs", ".js"]);
 
 function portableSourceFileName(absolute: string, projectRoot = process.cwd()): string {
   const relativePath = relative(resolve(projectRoot), absolute);
-  const isInsideProject = relativePath.length > 0
-    && relativePath !== ".."
-    && !relativePath.startsWith(`..${sep}`)
-    && !isAbsolute(relativePath);
+  const isInsideProject =
+    relativePath.length > 0 &&
+    relativePath !== ".." &&
+    !relativePath.startsWith(`..${sep}`) &&
+    !isAbsolute(relativePath);
   if (isInsideProject) return relativePath.split(sep).join("/");
 
   // A source file outside the working project may still be previewed, but its
@@ -138,11 +139,15 @@ function resolvePackage(specifier: string, importer: string): string {
   } catch (error) {
     // Standalone deck files may use the authoring runtime shipped with the CLI.
     // A project's own runtime and its package export conditions take precedence.
-    if ((error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND"
-      && (specifier.startsWith("@pptx-ui/") || specifier === "react" || specifier.startsWith("react/"))) {
+    if (
+      (error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND" &&
+      (specifier.startsWith("@pptx-ui/") || specifier === "react" || specifier.startsWith("react/"))
+    ) {
       try {
         return import.meta.resolve(specifier);
-      } catch { /* report the original project resolution error below */ }
+      } catch {
+        /* report the original project resolution error below */
+      }
     }
     throw new Error(`Cannot resolve ${JSON.stringify(specifier)} from ${importer}.`, { cause: error });
   }
@@ -184,7 +189,9 @@ export class DeckSourceLoader {
     const visit = async (file: string, importedBy?: { specifier: string; importer: string }): Promise<void> => {
       if (graph.has(file)) return;
       if (visiting.has(file)) {
-        const chain = [...visiting, file].slice([...visiting].indexOf(file)).map((path) => portableSourceFileName(path));
+        const chain = [...visiting, file]
+          .slice([...visiting].indexOf(file))
+          .map((path) => portableSourceFileName(path));
         throw new Error(`Circular deck module import: ${chain.join(" -> ")}.`);
       }
       visiting.add(file);
@@ -194,7 +201,10 @@ export class DeckSourceLoader {
         source = await readFile(file, "utf8");
       } catch (error) {
         if (importedBy && (error as NodeJS.ErrnoException).code === "ENOENT") {
-          throw new Error(`Cannot resolve ${JSON.stringify(importedBy.specifier)} imported by ${portableSourceFileName(importedBy.importer)}: ${file} does not exist.`, { cause: error });
+          throw new Error(
+            `Cannot resolve ${JSON.stringify(importedBy.specifier)} imported by ${portableSourceFileName(importedBy.importer)}: ${file} does not exist.`,
+            { cause: error },
+          );
         }
         throw error;
       }
@@ -213,7 +223,9 @@ export class DeckSourceLoader {
         if (!relativeImport(value)) continue;
         const dependency = relativeDependency(file, value);
         if (!value.endsWith(".css?raw") && !BUNDLED_DECK_EXTENSIONS.has(extname(dependency).toLowerCase())) {
-          throw new Error(`Cannot bundle ${JSON.stringify(value)} imported by ${fileName}: supported relative dependencies are .ts, .tsx, .jsx, .mjs, .js and .css?raw.`);
+          throw new Error(
+            `Cannot bundle ${JSON.stringify(value)} imported by ${fileName}: supported relative dependencies are .ts, .tsx, .jsx, .mjs, .js and .css?raw.`,
+          );
         }
         await visit(dependency, { specifier: value, importer: file });
       }
@@ -223,7 +235,7 @@ export class DeckSourceLoader {
     await visit(entry);
     this.compiled = graph;
 
-    const directory = this.emitDirectory ?? await mkdtemp(resolve(tmpdir(), "pptx-ui-source-"));
+    const directory = this.emitDirectory ?? (await mkdtemp(resolve(tmpdir(), "pptx-ui-source-")));
     try {
       await mkdir(directory, { recursive: true });
       // Children are visited before their importers. A parent's emitted bytes

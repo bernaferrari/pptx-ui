@@ -68,21 +68,30 @@ assert.ok(!html.includes('stroke="##'), "no doubled # in any stroke");
 assert.ok(!html.includes('fill="##'), "no doubled # in any fill");
 
 // Bug B: scatter dots sit at value-proportional x positions.
-const dots = [...html.matchAll(/<circle class="chart-scatter-dot"[^>]*data-x="([-\d.]+)"[^>]*cx="([-\d.]+)"/gu)]
-  .map((match) => ({ xValue: Number(match[1]), cx: Number(match[2]) }));
-assert.deepEqual(dots.map((dot) => dot.xValue), [1, 2, 100], "all three xs rendered as dots");
+const dots = [...html.matchAll(/<circle class="chart-scatter-dot"[^>]*data-x="([-\d.]+)"[^>]*cx="([-\d.]+)"/gu)].map(
+  (match) => ({ xValue: Number(match[1]), cx: Number(match[2]) }),
+);
+assert.deepEqual(
+  dots.map((dot) => dot.xValue),
+  [1, 2, 100],
+  "all three xs rendered as dots",
+);
 const [first, middle, last] = dots;
 const span = last.cx - first.cx;
 assert.ok(span > 0, "dot span positive");
 for (const dot of dots) {
   const expected = first.cx + ((dot.xValue - 1) / 99) * span;
-  assert.ok(Math.abs(dot.cx - expected) < 0.01, `dot x=${dot.xValue} proportional (${dot.cx} vs ${expected.toFixed(2)})`);
+  assert.ok(
+    Math.abs(dot.cx - expected) < 0.01,
+    `dot x=${dot.xValue} proportional (${dot.cx} vs ${expected.toFixed(2)})`,
+  );
 }
 assert.ok(Math.abs(middle.cx - (first.cx + span / 99)) < 0.01);
 
 // Ticks share the dot scale: 5 evenly-spaced VALUE ticks across [min(xs), max(xs)].
-const ticks = [...html.matchAll(/<text class="chart-scatter-tick" data-value="([-\d.]+)" x="([-\d.]+)"/gu)]
-  .map((match) => ({ value: Number(match[1]), x: Number(match[2]) }));
+const ticks = [...html.matchAll(/<text class="chart-scatter-tick" data-value="([-\d.]+)" x="([-\d.]+)"/gu)].map(
+  (match) => ({ value: Number(match[1]), x: Number(match[2]) }),
+);
 assert.equal(ticks.length, 5, "five numeric ticks emitted");
 assert.equal(ticks[0].value, 1);
 assert.equal(ticks[4].value, 100);
@@ -90,13 +99,19 @@ const tickSpan = ticks[4].x - ticks[0].x;
 assert.ok(tickSpan > 0, "tick span positive");
 for (const tick of ticks) {
   const expected = ticks[0].x + ((tick.value - 1) / 99) * tickSpan;
-  assert.ok(Math.abs(tick.x - expected) < 0.01, `tick value=${tick.value} proportional (${tick.x} vs ${expected.toFixed(2)})`);
+  assert.ok(
+    Math.abs(tick.x - expected) < 0.01,
+    `tick value=${tick.value} proportional (${tick.x} vs ${expected.toFixed(2)})`,
+  );
 }
 // Tick and dot scales coincide at the domain extremes (same mapping).
 assert.ok(Math.abs(ticks[4].x - last.cx) < 0.01, "tick at max value aligns with dot at same x value");
 // Category strings are gone from the xs-mode axis (they would mislead).
 const chartSvg = html.slice(html.indexOf('data-chart-kind="scatter"'));
-assert.ok(!chartSvg.includes(">p1<") && !chartSvg.includes(">p3<"), "category strings absent from xs-mode scatter axis");
+assert.ok(
+  !chartSvg.includes(">p1<") && !chartSvg.includes(">p3<"),
+  "category strings absent from xs-mode scatter axis",
+);
 
 await rm(dir, { recursive: true, force: true });
 console.log("HTML RENDERER FIXES PASS");

@@ -42,10 +42,16 @@ export function inspectContentBudget(
   ];
   if (budget.items && content.itemCount !== undefined) {
     if (budget.items.min !== undefined && content.itemCount < budget.items.min) {
-      issues.push({ field: "items", message: `Expected at least ${budget.items.min} items; received ${content.itemCount}.` });
+      issues.push({
+        field: "items",
+        message: `Expected at least ${budget.items.min} items; received ${content.itemCount}.`,
+      });
     }
     if (budget.items.max !== undefined && content.itemCount > budget.items.max) {
-      issues.push({ field: "items", message: `Expected at most ${budget.items.max} items; received ${content.itemCount}.` });
+      issues.push({
+        field: "items",
+        message: `Expected at most ${budget.items.max} items; received ${content.itemCount}.`,
+      });
     }
   }
   return issues;

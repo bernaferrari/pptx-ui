@@ -7,9 +7,35 @@ import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
-import { composeDocumentForTarget, metricGridPattern, metricGridSourceEditAdapter, patternRole } from "@pptx-ui/components";
-import { generatePrimitiveTsx, isDeckSpec, isSourceMapSpec, type DeckPatch, type DeckSpec, type Diagnostic, type SourceMapSpec } from "@pptx-ui/core";
-import { isStudioTemplateExportRequest, parseStudioCompileRequest, type StudioArtifactDescriptor, type StudioArtifactKind, type StudioCompileFailure, type StudioCompileRequest, type StudioCompileResponse, type StudioCompileSuccess, type StudioOwnedPptxImportResponse, type StudioTemplateExportResponse, type StudioTemplateInspectResponse, type TemplateSpec } from "@pptx-ui/core/studio";
+import {
+  composeDocumentForTarget,
+  metricGridPattern,
+  metricGridSourceEditAdapter,
+  patternRole,
+} from "@pptx-ui/components";
+import {
+  generatePrimitiveTsx,
+  isDeckSpec,
+  isSourceMapSpec,
+  type DeckPatch,
+  type DeckSpec,
+  type Diagnostic,
+  type SourceMapSpec,
+} from "@pptx-ui/core";
+import {
+  isStudioTemplateExportRequest,
+  parseStudioCompileRequest,
+  type StudioArtifactDescriptor,
+  type StudioArtifactKind,
+  type StudioCompileFailure,
+  type StudioCompileRequest,
+  type StudioCompileResponse,
+  type StudioCompileSuccess,
+  type StudioOwnedPptxImportResponse,
+  type StudioTemplateExportResponse,
+  type StudioTemplateInspectResponse,
+  type TemplateSpec,
+} from "@pptx-ui/core/studio";
 import {
   readOwnedPptx,
   exportTemplateCopy,
@@ -38,7 +64,9 @@ const defaultLimits = Object.freeze({
   closeTimeoutMs: 5_000,
 });
 
-const artifactFiles: Readonly<Record<StudioArtifactKind, { readonly filename: string; readonly disposition: "inline" | "attachment" }>> = Object.freeze({
+const artifactFiles: Readonly<
+  Record<StudioArtifactKind, { readonly filename: string; readonly disposition: "inline" | "attachment" }>
+> = Object.freeze({
   pptx: { filename: "deck.pptx", disposition: "attachment" },
   html: { filename: "preview.html", disposition: "inline" },
   manifest: { filename: "deck.manifest.json", disposition: "inline" },
@@ -158,7 +186,8 @@ class StudioRequestError extends Error {
 function normalizedLimits(input: StudioServerLimits | undefined): Required<StudioServerLimits> {
   const output = { ...defaultLimits, ...input };
   for (const [key, value] of Object.entries(output)) {
-    if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`Studio server limit ${key} must be a positive integer.`);
+    if (!Number.isSafeInteger(value) || value <= 0)
+      throw new Error(`Studio server limit ${key} must be a positive integer.`);
   }
   return output;
 }
@@ -196,13 +225,15 @@ function sanitizeDiagnostics(items: readonly Diagnostic[]): readonly Diagnostic[
 
 function isDirectChild(parent: string, candidate: string): boolean {
   const pathFromParent = relative(parent, candidate);
-  return pathFromParent.length > 0
-    && pathFromParent !== ".."
-    && !pathFromParent.startsWith("../")
-    && !pathFromParent.startsWith("..\\")
-    && !isAbsolute(pathFromParent)
-    && !pathFromParent.includes("/")
-    && !pathFromParent.includes("\\");
+  return (
+    pathFromParent.length > 0 &&
+    pathFromParent !== ".." &&
+    !pathFromParent.startsWith("../") &&
+    !pathFromParent.startsWith("..\\") &&
+    !isAbsolute(pathFromParent) &&
+    !pathFromParent.includes("/") &&
+    !pathFromParent.includes("\\")
+  );
 }
 
 function runDirectory(sessionDirectory: string, runId: string): string {
@@ -230,13 +261,16 @@ function responseHeaders(origin?: string): Record<string, string> {
     "cache-control": "no-store, max-age=0",
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
-    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-    ...(origin === undefined ? {} : {
-      "access-control-allow-origin": origin,
-      "access-control-allow-headers": "authorization, content-type",
-      "access-control-allow-methods": "GET, HEAD, POST, DELETE, OPTIONS",
-      vary: "Origin",
-    }),
+    "content-security-policy":
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    ...(origin === undefined
+      ? {}
+      : {
+          "access-control-allow-origin": origin,
+          "access-control-allow-headers": "authorization, content-type",
+          "access-control-allow-methods": "GET, HEAD, POST, DELETE, OPTIONS",
+          vary: "Origin",
+        }),
   };
 }
 
@@ -250,7 +284,12 @@ function sendJson(response: ServerResponse, status: number, payload: unknown, or
   response.end(body);
 }
 
-function authorize(request: IncomingMessage, response: ServerResponse, token: string, allowedOrigins: ReadonlySet<string>): string | undefined {
+function authorize(
+  request: IncomingMessage,
+  response: ServerResponse,
+  token: string,
+  allowedOrigins: ReadonlySet<string>,
+): string | undefined {
   const origin = requestOrigin(request);
   if (origin === undefined || !allowedOrigins.has(origin)) {
     sendJson(response, 403, failure("UNAUTHORIZED", "Studio request origin is not allowed."));
@@ -292,25 +331,40 @@ function readJsonBody(request: IncomingMessage, limits: Required<StudioServerLim
       bytes += chunk.length;
       if (bytes > limits.maxBodyBytes) {
         request.resume();
-        settle(() => rejectBody(new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio compile request exceeds the body size limit.")));
+        settle(() =>
+          rejectBody(
+            new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio compile request exceeds the body size limit."),
+          ),
+        );
         return;
       }
       chunks.push(chunk);
     });
-    request.once("error", () => settle(() => rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "Studio compile request could not be read."))));
-    request.once("end", () => settle(() => {
-      try {
-        resolveBody(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-      } catch {
-        rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "Studio compile request contains invalid JSON."));
-      }
-    }));
+    request.once("error", () =>
+      settle(() =>
+        rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "Studio compile request could not be read.")),
+      ),
+    );
+    request.once("end", () =>
+      settle(() => {
+        try {
+          resolveBody(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        } catch {
+          rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "Studio compile request contains invalid JSON."));
+        }
+      }),
+    );
   });
 }
 
 function readPptxBody(request: IncomingMessage, limits: Required<StudioServerLimits>): Promise<Uint8Array> {
   const contentType = request.headers["content-type"];
-  if (typeof contentType !== "string" || !/^(?:application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation|application\/octet-stream)(?:\s*;|$)/iu.test(contentType)) {
+  if (
+    typeof contentType !== "string" ||
+    !/^(?:application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation|application\/octet-stream)(?:\s*;|$)/iu.test(
+      contentType,
+    )
+  ) {
     throw new StudioRequestError(415, "INVALID_REQUEST", "PPTX upload requires PowerPoint or octet-stream bytes.");
   }
   const contentLength = request.headers["content-length"];
@@ -342,7 +396,9 @@ function readPptxBody(request: IncomingMessage, limits: Required<StudioServerLim
       }
       chunks.push(chunk);
     });
-    request.once("error", () => settle(() => rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "PPTX upload bytes could not be read."))));
+    request.once("error", () =>
+      settle(() => rejectBody(new StudioRequestError(400, "INVALID_REQUEST", "PPTX upload bytes could not be read."))),
+    );
     request.once("end", () => settle(() => resolveBody(Buffer.concat(chunks))));
   });
 }
@@ -353,7 +409,8 @@ function importResponse(result: Awaited<ReturnType<typeof readOwnedPptx>>): Stud
       ok: false,
       tier: "no-source",
       code: "NO_PPTX_UI_SOURCE",
-      message: "This PPTX has no PPTX UI source. Foreign PPTX import is unsupported; use the template bridge when available.",
+      message:
+        "This PPTX has no PPTX UI source. Foreign PPTX import is unsupported; use the template bridge when available.",
     };
   }
   if (result.status === "invalid") {
@@ -361,7 +418,8 @@ function importResponse(result: Awaited<ReturnType<typeof readOwnedPptx>>): Stud
       ok: false,
       tier: "invalid",
       code: result.code,
-      message: "Embedded PPTX UI source is invalid or has been altered. Import was refused; the original file is unchanged.",
+      message:
+        "Embedded PPTX UI source is invalid or has been altered. Import was refused; the original file is unchanged.",
     };
   }
   return {
@@ -399,7 +457,8 @@ function encodedDataSize(source: string): number {
 
 function validateStringLimits(value: unknown, limits: Required<StudioServerLimits>, seen = new Set<object>()): void {
   if (typeof value === "string") {
-    if (value.length > limits.maxStringLength) throw new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio compile request contains an oversized string.");
+    if (value.length > limits.maxStringLength)
+      throw new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio compile request contains an oversized string.");
     return;
   }
   if (value === null || typeof value !== "object" || seen.has(value)) return;
@@ -411,7 +470,8 @@ function validateStringLimits(value: unknown, limits: Required<StudioServerLimit
 
 function validateRequestLimits(request: StudioCompileRequest, limits: Required<StudioServerLimits>): void {
   const nodes = Object.values(request.document.structure.nodes);
-  if (nodes.length > limits.maxNodes) throw new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio document exceeds the node limit.");
+  if (nodes.length > limits.maxNodes)
+    throw new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio document exceeds the node limit.");
   if (nodes.filter((node) => node.type === "slide").length > limits.maxSlides) {
     throw new StudioRequestError(413, "LIMIT_EXCEEDED", "Studio document exceeds the slide limit.");
   }
@@ -434,9 +494,13 @@ function parseRequest(value: unknown, limits: Required<StudioServerLimits>): Stu
     if (error instanceof StudioRequestError) throw error;
     const message = error instanceof Error ? error.message : "Studio compile request is invalid.";
     const revisionMismatch = message.includes("sourceRevision does not match");
-    throw new StudioRequestError(400, revisionMismatch ? "REVISION_MISMATCH" : "INVALID_REQUEST", revisionMismatch
-      ? "Studio compile request revision does not match its document."
-      : "Studio compile request is invalid.");
+    throw new StudioRequestError(
+      400,
+      revisionMismatch ? "REVISION_MISMATCH" : "INVALID_REQUEST",
+      revisionMismatch
+        ? "Studio compile request revision does not match its document."
+        : "Studio compile request is invalid.",
+    );
   }
 }
 
@@ -454,33 +518,43 @@ function isWritebackOperation(value: unknown): boolean {
   if (!isRecord(value) || typeof value.type !== "string") return false;
   if (value.type === "set-text") return typeof value.targetId === "string" && typeof value.text === "string";
   if (value.type === "set-props") {
-    return typeof value.targetId === "string"
-      && (value.props === undefined || isRecord(value.props))
-      && (value.unset === undefined || (Array.isArray(value.unset) && value.unset.every((item) => typeof item === "string")));
+    return (
+      typeof value.targetId === "string" &&
+      (value.props === undefined || isRecord(value.props)) &&
+      (value.unset === undefined ||
+        (Array.isArray(value.unset) && value.unset.every((item) => typeof item === "string")))
+    );
   }
   if (value.type === "remove-node") return typeof value.targetId === "string";
   if (value.type === "replace-node") return typeof value.targetId === "string" && isRecord(value.node);
   if (value.type === "insert-child") {
-    return typeof value.parentId === "string"
-      && isRecord(value.node)
-      && (value.index === undefined || (Number.isSafeInteger(value.index) && (value.index as number) >= 0));
+    return (
+      typeof value.parentId === "string" &&
+      isRecord(value.node) &&
+      (value.index === undefined || (Number.isSafeInteger(value.index) && (value.index as number) >= 0))
+    );
   }
   return false;
 }
 
-function parseSourceWritebackRequest(value: unknown, limits: Required<StudioServerLimits>): StudioSourceWritebackRequest {
+function parseSourceWritebackRequest(
+  value: unknown,
+  limits: Required<StudioServerLimits>,
+): StudioSourceWritebackRequest {
   validateStringLimits(value, limits);
-  if (!isRecord(value)
-    || Object.keys(value).some((key) => key !== "document" && key !== "sourceMap" && key !== "patch")
-    || !isDeckSpec(value.document)
-    || !isSourceMapSpec(value.sourceMap)
-    || !isRecord(value.patch)
-    || value.patch.schemaVersion !== 1
-    || typeof value.patch.id !== "string"
-    || (value.patch.baseRevision !== undefined && typeof value.patch.baseRevision !== "string")
-    || !Array.isArray(value.patch.operations)
-    || value.patch.operations.length === 0
-    || !value.patch.operations.every(isWritebackOperation)) {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some((key) => key !== "document" && key !== "sourceMap" && key !== "patch") ||
+    !isDeckSpec(value.document) ||
+    !isSourceMapSpec(value.sourceMap) ||
+    !isRecord(value.patch) ||
+    value.patch.schemaVersion !== 1 ||
+    typeof value.patch.id !== "string" ||
+    (value.patch.baseRevision !== undefined && typeof value.patch.baseRevision !== "string") ||
+    !Array.isArray(value.patch.operations) ||
+    value.patch.operations.length === 0 ||
+    !value.patch.operations.every(isWritebackOperation)
+  ) {
     throw new StudioRequestError(400, "INVALID_REQUEST", "Studio source write-back request is invalid.");
   }
   return { document: value.document, sourceMap: value.sourceMap, patch: value.patch as unknown as DeckPatch };
@@ -498,16 +572,19 @@ function mappedWritebackFile(request: StudioSourceWritebackRequest): string | un
     if (!location) return undefined;
     files.add(location.file);
   }
-  if (files.size !== 1) throw new StudioRequestError(422, "INVALID_REQUEST", "Source write-back operations must map to one file.");
+  if (files.size !== 1)
+    throw new StudioRequestError(422, "INVALID_REQUEST", "Source write-back operations must map to one file.");
   return [...files][0]!;
 }
 
 function parseApplyRequest(value: unknown): { readonly token: string; readonly confirmed: boolean } {
-  if (!isRecord(value)
-    || Object.keys(value).some((key) => key !== "token" && key !== "confirmed")
-    || typeof value.token !== "string"
-    || value.token.length < 16
-    || typeof value.confirmed !== "boolean") {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some((key) => key !== "token" && key !== "confirmed") ||
+    typeof value.token !== "string" ||
+    value.token.length < 16 ||
+    typeof value.confirmed !== "boolean"
+  ) {
     throw new StudioRequestError(400, "INVALID_REQUEST", "Studio source apply request is invalid.");
   }
   return { token: value.token, confirmed: value.confirmed };
@@ -532,16 +609,18 @@ function successfulRun(run: StudioRun): StudioCompileSuccess {
   };
 }
 
-function startRenderWorker(input: Readonly<{
-  compiledDocument: DeckSpec;
-  sourceDocument: DeckSpec;
-  outputDirectory: string;
-  target: StudioCompileRequest["target"];
-  targetComposerVersion: number;
-  patterns: readonly Readonly<{ id: string; version: number }>[];
-  strict: boolean;
-  testMode?: "hang-before-render";
-}>): StudioRenderExecution {
+function startRenderWorker(
+  input: Readonly<{
+    compiledDocument: DeckSpec;
+    sourceDocument: DeckSpec;
+    outputDirectory: string;
+    target: StudioCompileRequest["target"];
+    targetComposerVersion: number;
+    patterns: readonly Readonly<{ id: string; version: number }>[];
+    strict: boolean;
+    testMode?: "hang-before-render";
+  }>,
+): StudioRenderExecution {
   const worker = new Worker(new URL("./studio-render-worker.js", import.meta.url), {
     workerData: input,
     // The render entry is a real module file; inheriting flags such as
@@ -607,17 +686,20 @@ async function startStudioServerInternal(
   const port = options.port ?? 0;
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) throw new Error("Studio server port is invalid.");
   const limits = normalizedLimits(options.limits);
-  if (testHooks?.hangFirstRender !== undefined
-    && (!Number.isSafeInteger(testHooks.hangFirstRender.timeoutMs) || testHooks.hangFirstRender.timeoutMs <= 0)) {
+  if (
+    testHooks?.hangFirstRender !== undefined &&
+    (!Number.isSafeInteger(testHooks.hangFirstRender.timeoutMs) || testHooks.hangFirstRender.timeoutMs <= 0)
+  ) {
     throw new Error("Studio test render timeout must be a positive integer.");
   }
   const token = randomBytes(32).toString("base64url");
-  const sourceWriteback = options.sourceWriteback === undefined
-    ? undefined
-    : new TsxWritebackService({
-      projectRoot: options.sourceWriteback.projectRoot,
-      ...(options.sourceWriteback.validate === undefined ? {} : { validate: options.sourceWriteback.validate }),
-    });
+  const sourceWriteback =
+    options.sourceWriteback === undefined
+      ? undefined
+      : new TsxWritebackService({
+          projectRoot: options.sourceWriteback.projectRoot,
+          ...(options.sourceWriteback.validate === undefined ? {} : { validate: options.sourceWriteback.validate }),
+        });
   const sessionDirectory = await mkdtemp(resolve(tmpdir(), "pptx-ui-studio-"));
   const allowedOrigins = new Set(options.allowedOrigins ?? []);
   const runs = new Map<string, StudioRun>();
@@ -634,7 +716,8 @@ async function startStudioServerInternal(
   let closePromise: Promise<void> | undefined;
 
   const removeRun = async (run: StudioRun): Promise<void> => {
-    if (!isDirectChild(sessionDirectory, run.directory)) throw new Error("Studio cleanup refused a directory outside its session root.");
+    if (!isDirectChild(sessionDirectory, run.directory))
+      throw new Error("Studio cleanup refused a directory outside its session root.");
     await rm(run.directory, { recursive: true, force: true });
     runs.delete(run.id);
     if (currentRunByDocument.get(run.documentId) === run.id) currentRunByDocument.delete(run.documentId);
@@ -679,7 +762,8 @@ async function startStudioServerInternal(
   };
 
   const removeRunDirectory = async (directory: string): Promise<void> => {
-    if (!isDirectChild(sessionDirectory, directory)) throw new Error("Studio cleanup refused a directory outside its session root.");
+    if (!isDirectChild(sessionDirectory, directory))
+      throw new Error("Studio cleanup refused a directory outside its session root.");
     await rm(directory, { recursive: true, force: true });
   };
 
@@ -692,7 +776,15 @@ async function startStudioServerInternal(
       return;
     }
     if (composition.diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
-      settle(job, failure("COMPILE_FAILED", "Studio target composition could not produce a valid document.", job.request.sourceRevision, composition.diagnostics));
+      settle(
+        job,
+        failure(
+          "COMPILE_FAILED",
+          "Studio target composition could not produce a valid document.",
+          job.request.sourceRevision,
+          composition.diagnostics,
+        ),
+      );
       return;
     }
     const id = `r-${randomBytes(18).toString("base64url")}`;
@@ -709,7 +801,9 @@ async function startStudioServerInternal(
         outputDirectory: directory,
         target: job.request.target,
         targetComposerVersion: TARGET_COMPOSER_VERSION,
-        patterns: Object.values(job.request.document.structure.nodes).some((node) => node.props.role === patternRole(metricGridPattern))
+        patterns: Object.values(job.request.document.structure.nodes).some(
+          (node) => node.props.role === patternRole(metricGridPattern),
+        )
           ? [{ id: metricGridPattern.id, version: metricGridPattern.version }]
           : [],
         strict: job.request.strict ?? true,
@@ -725,8 +819,8 @@ async function startStudioServerInternal(
       const timeoutResult = Symbol("studio-render-timeout");
       const outcome = await Promise.race([
         render.result.then(
-          (rendered) => ({ rendered } as const),
-          () => ({ failed: true } as const),
+          (rendered) => ({ rendered }) as const,
+          () => ({ failed: true }) as const,
         ),
         new Promise<typeof timeoutResult>((resolveTimeout) => {
           timeout = setTimeout(() => resolveTimeout(timeoutResult), renderTest?.timeoutMs ?? limits.requestTimeoutMs);
@@ -735,13 +829,23 @@ async function startStudioServerInternal(
       if (outcome === timeoutResult) {
         await render.terminate();
         await removeRunDirectory(directory);
-        settle(job, failure("LIMIT_EXCEEDED", "Studio compilation exceeded the request time limit.", job.request.sourceRevision));
+        settle(
+          job,
+          failure("LIMIT_EXCEEDED", "Studio compilation exceeded the request time limit.", job.request.sourceRevision),
+        );
         return;
       }
       if ("failed" in outcome) {
         if (job.stale) {
           await removeRunDirectory(directory);
-          settle(job, failure("REVISION_MISMATCH", "Studio compilation was superseded by a newer revision.", job.request.sourceRevision));
+          settle(
+            job,
+            failure(
+              "REVISION_MISMATCH",
+              "Studio compilation was superseded by a newer revision.",
+              job.request.sourceRevision,
+            ),
+          );
           return;
         }
         throw new Error("Studio render worker failed.");
@@ -752,13 +856,22 @@ async function startStudioServerInternal(
         await removeRunDirectory(directory);
         return;
       }
-      const expectedPaths = new Set(Object.entries(artifactFiles).map(([kind, item]) => `${kind}:${resolve(directory, item.filename)}`));
+      const expectedPaths = new Set(
+        Object.entries(artifactFiles).map(([kind, item]) => `${kind}:${resolve(directory, item.filename)}`),
+      );
       if (rendered.artifacts.some((artifact) => !expectedPaths.has(`${artifact.kind}:${artifact.path}`))) {
         throw new Error("Studio artifact facade returned an unexpected artifact path.");
       }
       if (job.stale || latestSequenceByDocument.get(job.documentId) !== job.sequence) {
         await removeRunDirectory(directory);
-        settle(job, failure("REVISION_MISMATCH", "Studio compilation was superseded by a newer revision.", job.request.sourceRevision));
+        settle(
+          job,
+          failure(
+            "REVISION_MISMATCH",
+            "Studio compilation was superseded by a newer revision.",
+            job.request.sourceRevision,
+          ),
+        );
         return;
       }
       run = {
@@ -802,7 +915,14 @@ async function startStudioServerInternal(
         candidate.queueTimer = undefined;
       }
       if (Date.now() - candidate.enqueuedAt >= limits.maxQueueWaitMs) {
-        settle(candidate, failure("LIMIT_EXCEEDED", "Studio compilation exceeded the queue wait limit.", candidate.request.sourceRevision));
+        settle(
+          candidate,
+          failure(
+            "LIMIT_EXCEEDED",
+            "Studio compilation exceeded the queue wait limit.",
+            candidate.request.sourceRevision,
+          ),
+        );
         continue;
       }
       active = candidate;
@@ -817,65 +937,78 @@ async function startStudioServerInternal(
     });
   };
 
-  const enqueue = (request: StudioCompileRequest): Promise<StudioCompileResponse> => new Promise((resolveJob) => {
-    if (closed) {
-      resolveJob(failure("LIMIT_EXCEEDED", "Studio server is closing.", request.sourceRevision));
-      return;
-    }
-    const documentId = request.documentKey ?? request.document.structure.rootId;
-    const isIdentical = (job: StudioJob): boolean => !job.stale
-      && job.documentId === documentId
-      && job.request.sourceRevision === request.sourceRevision
-      && job.request.target === request.target
-      && (job.request.strict ?? true) === (request.strict ?? true);
-    if (active && isIdentical(active)) {
-      active.resolves.push(resolveJob);
-      return;
-    }
-    const identicalPending = pending.find(isIdentical);
-    if (identicalPending) {
-      identicalPending.resolves.push(resolveJob);
-      return;
-    }
-    const existingIndex = pending.findIndex((item) => item.documentId === documentId);
-    if (existingIndex < 0 && pending.length >= limits.maxPendingJobs) {
-      resolveJob(failure("LIMIT_EXCEEDED", "Studio compilation queue is full.", request.sourceRevision));
-      return;
-    }
-    const job: StudioJob = {
-      request,
-      documentId,
-      sequence: ++sequence,
-      enqueuedAt: Date.now(),
-      stale: false,
-      settled: false,
-      queueTimer: undefined,
-      resolves: [resolveJob],
-    };
-    latestSequenceByDocument.set(documentId, job.sequence);
-    if (active && active.documentId === documentId) {
-      active.stale = true;
-      void activeRender?.terminate().catch(() => undefined);
-    }
-    if (existingIndex >= 0) {
-      const existing = pending[existingIndex];
-      if (existing) settle(existing, failure("REVISION_MISMATCH", "Studio compilation was superseded before it started.", existing.request.sourceRevision));
-      pending.splice(existingIndex, 1, job);
-    } else {
-      pending.push(job);
-    }
-    testHooks?.onPendingJobCount?.(pending.length);
-    job.queueTimer = setTimeout(() => {
-      const index = pending.indexOf(job);
-      if (index < 0) return;
-      pending.splice(index, 1);
+  const enqueue = (request: StudioCompileRequest): Promise<StudioCompileResponse> =>
+    new Promise((resolveJob) => {
+      if (closed) {
+        resolveJob(failure("LIMIT_EXCEEDED", "Studio server is closing.", request.sourceRevision));
+        return;
+      }
+      const documentId = request.documentKey ?? request.document.structure.rootId;
+      const isIdentical = (job: StudioJob): boolean =>
+        !job.stale &&
+        job.documentId === documentId &&
+        job.request.sourceRevision === request.sourceRevision &&
+        job.request.target === request.target &&
+        (job.request.strict ?? true) === (request.strict ?? true);
+      if (active && isIdentical(active)) {
+        active.resolves.push(resolveJob);
+        return;
+      }
+      const identicalPending = pending.find(isIdentical);
+      if (identicalPending) {
+        identicalPending.resolves.push(resolveJob);
+        return;
+      }
+      const existingIndex = pending.findIndex((item) => item.documentId === documentId);
+      if (existingIndex < 0 && pending.length >= limits.maxPendingJobs) {
+        resolveJob(failure("LIMIT_EXCEEDED", "Studio compilation queue is full.", request.sourceRevision));
+        return;
+      }
+      const job: StudioJob = {
+        request,
+        documentId,
+        sequence: ++sequence,
+        enqueuedAt: Date.now(),
+        stale: false,
+        settled: false,
+        queueTimer: undefined,
+        resolves: [resolveJob],
+      };
+      latestSequenceByDocument.set(documentId, job.sequence);
+      if (active && active.documentId === documentId) {
+        active.stale = true;
+        void activeRender?.terminate().catch(() => undefined);
+      }
+      if (existingIndex >= 0) {
+        const existing = pending[existingIndex];
+        if (existing)
+          settle(
+            existing,
+            failure(
+              "REVISION_MISMATCH",
+              "Studio compilation was superseded before it started.",
+              existing.request.sourceRevision,
+            ),
+          );
+        pending.splice(existingIndex, 1, job);
+      } else {
+        pending.push(job);
+      }
       testHooks?.onPendingJobCount?.(pending.length);
-      settle(job, failure("LIMIT_EXCEEDED", "Studio compilation exceeded the queue wait limit.", job.request.sourceRevision));
+      job.queueTimer = setTimeout(() => {
+        const index = pending.indexOf(job);
+        if (index < 0) return;
+        pending.splice(index, 1);
+        testHooks?.onPendingJobCount?.(pending.length);
+        settle(
+          job,
+          failure("LIMIT_EXCEEDED", "Studio compilation exceeded the queue wait limit.", job.request.sourceRevision),
+        );
+        pump();
+      }, limits.maxQueueWaitMs);
+      job.queueTimer.unref();
       pump();
-    }, limits.maxQueueWaitMs);
-    job.queueTimer.unref();
-    pump();
-  });
+    });
 
   const server: Server = createServer(async (request, response) => {
     try {
@@ -930,11 +1063,16 @@ async function startStudioServerInternal(
         const body = parseSourceWritebackRequest(await readJsonBody(request, limits), limits);
         const relativeFile = mappedWritebackFile(body);
         if (relativeFile === undefined) {
-          sendJson(response, 200, {
-            supported: false,
-            reason: "NO_SOURCE_MAPPING",
-            explanation: "The selected semantic node has no explicit source mapping.",
-          }, origin);
+          sendJson(
+            response,
+            200,
+            {
+              supported: false,
+              reason: "NO_SOURCE_MAPPING",
+              explanation: "The selected semantic node has no explicit source mapping.",
+            },
+            origin,
+          );
           return;
         }
         const input = {
@@ -950,14 +1088,20 @@ async function startStudioServerInternal(
             : await sourceWriteback.analyze(input);
           sendJson(response, 200, result, origin);
         } catch (error) {
-          const securityRefusal = error instanceof Error && /symbolic link|escapes projectRoot|project-relative/u.test(error.message);
-          sendJson(response, securityRefusal ? 422 : 200, {
-            supported: false,
-            reason: securityRefusal ? "PATH_MISMATCH" : "STALE_SOURCE",
-            explanation: securityRefusal
-              ? "Mapped source is not a regular file inside the configured project root."
-              : "Mapped source is unavailable or changed; rebuild the source map before write-back.",
-          }, origin);
+          const securityRefusal =
+            error instanceof Error && /symbolic link|escapes projectRoot|project-relative/u.test(error.message);
+          sendJson(
+            response,
+            securityRefusal ? 422 : 200,
+            {
+              supported: false,
+              reason: securityRefusal ? "PATH_MISMATCH" : "STALE_SOURCE",
+              explanation: securityRefusal
+                ? "Mapped source is not a regular file inside the configured project root."
+                : "Mapped source is unavailable or changed; rebuild the source map before write-back.",
+            },
+            origin,
+          );
         }
         return;
       }
@@ -975,13 +1119,18 @@ async function startStudioServerInternal(
           sendJson(response, 200, await sourceWriteback.apply(body.token, body.confirmed), origin);
         } catch (error) {
           const stale = error instanceof Error && error.message.startsWith("STALE_SOURCE:");
-          sendJson(response, stale ? 409 : 422, {
-            applied: false,
-            reason: stale ? "STALE_SOURCE" : "VALIDATION_FAILED",
-            explanation: stale
-              ? "Source changed after diff analysis. Preview a new diff before applying."
-              : "Source write-back was not applied; the original file was preserved.",
-          }, origin);
+          sendJson(
+            response,
+            stale ? 409 : 422,
+            {
+              applied: false,
+              reason: stale ? "STALE_SOURCE" : "VALIDATION_FAILED",
+              explanation: stale
+                ? "Source changed after diff analysis. Preview a new diff before applying."
+                : "Source write-back was not applied; the original file was preserved.",
+            },
+            origin,
+          );
         }
         return;
       }
@@ -990,9 +1139,11 @@ async function startStudioServerInternal(
           sendJson(response, 405, failure("INVALID_REQUEST", "Owned PPTX import requires POST."), origin);
           return;
         }
-        const result = importResponse(await readOwnedPptx(await readPptxBody(request, limits), {
-          maxTotalUncompressedBytes: Math.max(limits.maxImportBytes * 4, 128 * MEBIBYTE),
-        }));
+        const result = importResponse(
+          await readOwnedPptx(await readPptxBody(request, limits), {
+            maxTotalUncompressedBytes: Math.max(limits.maxImportBytes * 4, 128 * MEBIBYTE),
+          }),
+        );
         sendJson(response, result.ok || result.tier === "no-source" ? 200 : 422, result, origin);
         return;
       }
@@ -1007,8 +1158,23 @@ async function startStudioServerInternal(
           maxTotalUncompressedBytes: Math.max(limits.maxImportBytes * 4, 128 * MEBIBYTE),
         });
         if (inspected.status === "invalid") {
-          const result: StudioTemplateInspectResponse = { ok: false, tier: "template-bridge", code: inspected.code, message: inspected.message, diagnostics: inspected.diagnostics };
-          sendJson(response, inspected.code === "TEMPLATE_LIMIT_EXCEEDED" ? 413 : inspected.code === "TEMPLATE_RUNTIME_UNAVAILABLE" ? 503 : 422, result, origin);
+          const result: StudioTemplateInspectResponse = {
+            ok: false,
+            tier: "template-bridge",
+            code: inspected.code,
+            message: inspected.message,
+            diagnostics: inspected.diagnostics,
+          };
+          sendJson(
+            response,
+            inspected.code === "TEMPLATE_LIMIT_EXCEEDED"
+              ? 413
+              : inspected.code === "TEMPLATE_RUNTIME_UNAVAILABLE"
+                ? 503
+                : 422,
+            result,
+            origin,
+          );
           return;
         }
         const id = `t-${randomBytes(18).toString("base64url")}`;
@@ -1035,7 +1201,9 @@ async function startStudioServerInternal(
         sendJson(response, 201, result, origin);
         return;
       }
-      const templateExportMatch = /^\/api\/studio\/templates\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/export$/u.exec(pathname);
+      const templateExportMatch = /^\/api\/studio\/templates\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/export$/u.exec(
+        pathname,
+      );
       if (templateExportMatch) {
         if (request.method !== "POST") {
           sendJson(response, 405, failure("INVALID_REQUEST", "Template export requires POST."), origin);
@@ -1049,21 +1217,48 @@ async function startStudioServerInternal(
         }
         const body = await readJsonBody(request, limits);
         validateStringLimits(body, limits);
-        if (!isStudioTemplateExportRequest(body)) throw new StudioRequestError(400, "INVALID_REQUEST", "Template export request is invalid.");
-        validateRequestLimits({
-          schemaVersion: 1,
-          document: body.document,
-          target: "wide",
-          sourceRevision: body.document.provenance.revision,
-        }, limits);
-        const exported = await exportTemplateCopy(Uint8Array.from(session.sourceBytes), session.spec, body.binding, body.document, {
-          maxSourceBytes: limits.maxImportBytes,
-          maxImageBytes: limits.maxEmbeddedAssetBytes,
-          maxTotalUncompressedBytes: Math.max(limits.maxImportBytes * 4, 128 * MEBIBYTE),
-        });
+        if (!isStudioTemplateExportRequest(body))
+          throw new StudioRequestError(400, "INVALID_REQUEST", "Template export request is invalid.");
+        validateRequestLimits(
+          {
+            schemaVersion: 1,
+            document: body.document,
+            target: "wide",
+            sourceRevision: body.document.provenance.revision,
+          },
+          limits,
+        );
+        const exported = await exportTemplateCopy(
+          Uint8Array.from(session.sourceBytes),
+          session.spec,
+          body.binding,
+          body.document,
+          {
+            maxSourceBytes: limits.maxImportBytes,
+            maxImageBytes: limits.maxEmbeddedAssetBytes,
+            maxTotalUncompressedBytes: Math.max(limits.maxImportBytes * 4, 128 * MEBIBYTE),
+          },
+        );
         if (exported.status === "invalid") {
-          const result: StudioTemplateExportResponse = { ok: false, tier: "template-bridge", code: exported.code, message: exported.message, diagnostics: exported.diagnostics };
-          sendJson(response, exported.code === "STALE_TEMPLATE" || exported.code === "STALE_DOCUMENT" ? 409 : exported.code === "TEMPLATE_LIMIT_EXCEEDED" ? 413 : exported.code === "TEMPLATE_RUNTIME_UNAVAILABLE" ? 503 : 422, result, origin);
+          const result: StudioTemplateExportResponse = {
+            ok: false,
+            tier: "template-bridge",
+            code: exported.code,
+            message: exported.message,
+            diagnostics: exported.diagnostics,
+          };
+          sendJson(
+            response,
+            exported.code === "STALE_TEMPLATE" || exported.code === "STALE_DOCUMENT"
+              ? 409
+              : exported.code === "TEMPLATE_LIMIT_EXCEEDED"
+                ? 413
+                : exported.code === "TEMPLATE_RUNTIME_UNAVAILABLE"
+                  ? 503
+                  : 422,
+            result,
+            origin,
+          );
           return;
         }
         const result: StudioTemplateExportResponse = {
@@ -1081,10 +1276,16 @@ async function startStudioServerInternal(
         sendJson(response, 201, result, origin);
         return;
       }
-      const templateArtifactMatch = /^\/api\/studio\/templates\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/(original|artifact)$/u.exec(pathname);
+      const templateArtifactMatch =
+        /^\/api\/studio\/templates\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/(original|artifact)$/u.exec(pathname);
       if (templateArtifactMatch) {
         if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "DELETE") {
-          sendJson(response, 405, failure("INVALID_REQUEST", "Template artifact route supports GET, HEAD, and DELETE only."), origin);
+          sendJson(
+            response,
+            405,
+            failure("INVALID_REQUEST", "Template artifact route supports GET, HEAD, and DELETE only."),
+            origin,
+          );
           return;
         }
         const id = templateArtifactMatch[1]!;
@@ -1122,7 +1323,12 @@ async function startStudioServerInternal(
         }
         const requestBody = parseRequest(await readJsonBody(request, limits), limits);
         const result = await enqueue(requestBody);
-        sendJson(response, result.ok ? 201 : result.code === "REVISION_MISMATCH" ? 409 : result.code === "LIMIT_EXCEEDED" ? 413 : 422, result, origin);
+        sendJson(
+          response,
+          result.ok ? 201 : result.code === "REVISION_MISMATCH" ? 409 : result.code === "LIMIT_EXCEEDED" ? 413 : 422,
+          result,
+          origin,
+        );
         return;
       }
       const runMatch = /^\/api\/studio\/runs\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/u.exec(pathname);
@@ -1134,13 +1340,18 @@ async function startStudioServerInternal(
           return;
         }
         if (request.method === "GET" || request.method === "HEAD") {
-          sendJson(response, 200, {
-            status: run.status,
-            sourceRevision: run.sourceRevision,
-            compiledRevision: run.compiledRevision,
-            target: run.target,
-            ...(currentRunByDocument.get(run.documentId) === run.id ? { current: true } : { current: false }),
-          }, origin);
+          sendJson(
+            response,
+            200,
+            {
+              status: run.status,
+              sourceRevision: run.sourceRevision,
+              compiledRevision: run.compiledRevision,
+              target: run.target,
+              ...(currentRunByDocument.get(run.documentId) === run.id ? { current: true } : { current: false }),
+            },
+            origin,
+          );
           return;
         }
         if (request.method === "DELETE") {
@@ -1156,10 +1367,18 @@ async function startStudioServerInternal(
         sendJson(response, 405, failure("INVALID_REQUEST", "Studio route does not support this method."), origin);
         return;
       }
-      const artifactMatch = /^\/api\/studio\/runs\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/artifacts\/(pptx|html|manifest|diagnostics|layout|deckspec)$/u.exec(pathname);
+      const artifactMatch =
+        /^\/api\/studio\/runs\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/artifacts\/(pptx|html|manifest|diagnostics|layout|deckspec)$/u.exec(
+          pathname,
+        );
       if (artifactMatch) {
         if (request.method !== "GET" && request.method !== "HEAD") {
-          sendJson(response, 405, failure("INVALID_REQUEST", "Studio artifact route supports GET and HEAD only."), origin);
+          sendJson(
+            response,
+            405,
+            failure("INVALID_REQUEST", "Studio artifact route supports GET and HEAD only."),
+            origin,
+          );
           return;
         }
         const id = artifactMatch[1]!;
@@ -1236,7 +1455,10 @@ async function startStudioServerInternal(
   }
   const url = `http://${host === "::1" ? `[${host}]` : host}:${address.port}`;
   allowedOrigins.add(url);
-  const cleanupTimer = setInterval(() => void evictCompletedRuns().catch(() => undefined), Math.min(limits.runTtlMs, 60_000));
+  const cleanupTimer = setInterval(
+    () => void evictCompletedRuns().catch(() => undefined),
+    Math.min(limits.runTtlMs, 60_000),
+  );
   cleanupTimer.unref();
 
   const close = (): Promise<void> => {
@@ -1250,7 +1472,7 @@ async function startStudioServerInternal(
       testHooks?.onPendingJobCount?.(pending.length);
       if (active) settle(active, failure("LIMIT_EXCEEDED", "Studio server is closing.", active.request.sourceRevision));
       const serverClosed = new Promise<void>((resolveClose, rejectClose) => {
-        server.close((error) => error ? rejectClose(error) : resolveClose());
+        server.close((error) => (error ? rejectClose(error) : resolveClose()));
       });
       const forceClose = setTimeout(() => {
         for (const socket of sockets) socket.destroy();

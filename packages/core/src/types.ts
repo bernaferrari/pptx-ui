@@ -5,8 +5,19 @@ export const PPTX_UI_ELEMENT = Symbol.for("pptx-ui.element");
 export const PPTX_UI_TREE_TRANSFORM = Symbol.for("pptx-ui.tree-transform");
 
 export const PRIMITIVE_TYPES = [
-  "deck", "slide", "theme", "box", "text", "shape", "line", "image",
-  "notes", "table", "chart", "group", "connector",
+  "deck",
+  "slide",
+  "theme",
+  "box",
+  "text",
+  "shape",
+  "line",
+  "image",
+  "notes",
+  "table",
+  "chart",
+  "group",
+  "connector",
 ] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
 
@@ -52,13 +63,7 @@ export type Dimension = number | `${number}%` | "auto";
 export type EdgeValue = number | [number, number] | [number, number, number, number];
 
 export type FlexDirection = "row" | "column";
-export type JustifyContent =
-  | "start"
-  | "center"
-  | "end"
-  | "space-between"
-  | "space-around"
-  | "space-evenly";
+export type JustifyContent = "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly";
 export type AlignItems = "start" | "center" | "end" | "stretch";
 export type PositionType = "relative" | "absolute";
 
@@ -117,14 +122,7 @@ export interface BaseStyle {
   debugLabel?: string;
 }
 
-export type TextRole =
-  | "display"
-  | "title"
-  | "heading"
-  | "body"
-  | "caption"
-  | "label"
-  | "mono";
+export type TextRole = "display" | "title" | "heading" | "body" | "caption" | "label" | "mono";
 
 /** Built-in names autocomplete. Additional names are checked against the scoped theme at compile time. */
 export type TextRoleName = TextRole | (string & Record<never, never>);
@@ -212,7 +210,6 @@ export interface SlideProps extends ClassNameProps, SourceProps {
   /** Content keyed by placeholder id, rendered inside the master's placeholder frames. */
   placeholderContent?: Record<string, RawChild>;
 }
-
 
 export interface BoxProps extends ClassNameProps, SourceProps {
   id?: string;
@@ -303,8 +300,17 @@ export interface TextProps extends ClassNameProps, SourceProps {
   alt?: string;
 }
 
-export const SHAPE_KINDS = ["rect", "roundRect", "ellipse", "triangle", "diamond", "hexagon", "arc", "chevron"] as const;
-export type ShapeKind = typeof SHAPE_KINDS[number];
+export const SHAPE_KINDS = [
+  "rect",
+  "roundRect",
+  "ellipse",
+  "triangle",
+  "diamond",
+  "hexagon",
+  "arc",
+  "chevron",
+] as const;
+export type ShapeKind = (typeof SHAPE_KINDS)[number];
 
 export interface ShapeProps extends ClassNameProps, SourceProps {
   id?: string;
@@ -402,7 +408,7 @@ export interface TablePagination {
 }
 
 export const CHART_KINDS = ["bar", "line", "pie", "area", "doughnut", "scatter"] as const;
-export type ChartKind = typeof CHART_KINDS[number];
+export type ChartKind = (typeof CHART_KINDS)[number];
 export type ChartLegendPos = "b" | "t" | "l" | "r";
 
 export interface ChartSeries {
@@ -449,11 +455,7 @@ export type RawTypedElement<K extends PrimitiveType> = RawElement<
   K extends keyof RawPropsMap ? RawPropsMap[K] : Record<string, unknown>
 > & { readonly type: K };
 
-export type CompatibilityProfile =
-  | "native"
-  | "powerpoint-safe"
-  | "google-slides-safe"
-  | "portable";
+export type CompatibilityProfile = "native" | "powerpoint-safe" | "google-slides-safe" | "portable";
 
 export type SlideSizeName = "wide" | "standard" | "widescreen-16:10";
 
@@ -539,6 +541,8 @@ export interface Theme {
   slide: {
     size: SlideSizeName | SlideSize;
     padding: number;
+    /** Space between a slide's top-level children, in points. Defaults to 24. */
+    gap?: number;
     background: ColorValue;
   };
   textMetrics: {

@@ -4,14 +4,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
     "@pptx-ui/jsx": "workspace:*",
-    "@pptx-ui/components": "workspace:*",
     "@pptx-ui/layout": "workspace:*",
-    "@pptx-ui/text": "workspace:*",
-    "@pptx-ui/render-pptx": "workspace:*",
-    "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/node": "workspace:*",
-    "@pptx-ui/tailwind": "workspace:*"
+    "@pptx-ui/render-html": "workspace:*",
+    "@pptx-ui/render-pptx": "workspace:*",
+    "@pptx-ui/tailwind": "workspace:*",
+    "@pptx-ui/text": "workspace:*"
   }
 }

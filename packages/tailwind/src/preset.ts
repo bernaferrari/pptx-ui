@@ -2,13 +2,11 @@ import { token, type Dimension } from "@pptx-ui/core";
 import type { TailwindPreset, TailwindThemeConfig } from "./types.js";
 
 const spacingSteps = [
-  0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-  14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96,
+  0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64,
+  72, 80, 96,
 ] as const;
 
-const spacing = Object.fromEntries(
-  spacingSteps.map((step) => [String(step), step * 4]),
-) as Record<string, number>;
+const spacing = Object.fromEntries(spacingSteps.map((step) => [String(step), step * 4])) as Record<string, number>;
 
 const sizing: Record<string, Dimension> = {
   auto: "auto",
@@ -130,8 +128,7 @@ export const pointBasedTheme: TailwindThemeConfig = {
     lg: token("shadows.lg"),
   },
   opacity: Object.fromEntries(
-    [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 95, 100]
-      .map((value) => [String(value), value / 100]),
+    [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 95, 100].map((value) => [String(value), value / 100]),
   ),
   zIndex: { 0: 0, 10: 10, 20: 20, 30: 30, 40: 40, 50: 50 },
   rotate: { 0: 0, 1: 1, 2: 2, 3: 3, 6: 6, 12: 12, 45: 45, 90: 90, 180: 180 },

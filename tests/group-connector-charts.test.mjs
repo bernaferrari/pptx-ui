@@ -2,7 +2,7 @@
 // plus real .pptx emission verified at the XML level. Run via `npm test`.
 // into a real .pptx; verifies slide XML contains connector line shapes and new
 // chart parts. Run: node tests/smoke-group-connector-pptx.mjs
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -20,48 +20,69 @@ const deck = Deck({
     Slide({
       style: { padding: 0 },
       children: [
-      Group({
-        id: "grp",
-        style: { width: 200, height: 120, padding: 10, gap: 8, flexDirection: "column" },
-        children: [
-          Text({ id: "g-title", style: { width: 180, height: 24 }, children: "Inside group" }),
-          Box({ id: "g-box", style: { width: 60, height: 30 } }),
-        ],
-      }),
-      Box({ id: "target-a", style: { position: "absolute", left: 400, top: 40, width: 80, height: 50 } }),
-      Box({ id: "target-b", style: { position: "absolute", left: 500, top: 220, width: 80, height: 50 } }),
-      Connector({
-        id: "conn-straight",
-        from: { node: "target-a" },
-        to: { node: "target-b" },
-        color: "#FF0000",
-        width: 2,
-        endArrow: "triangle",
-        label: "flows",
-      }),
-      Connector({
-        id: "conn-elbow",
-        from: { node: "grp" },
-        to: { node: "target-a" },
-        routing: "elbow",
-        dash: "dot",
-        beginArrow: "oval",
-      }),
-      // Endpoint exists on slide 2 but not this slide => layout-time CONN002 skip.
-      Connector({ id: "conn-bad", from: { node: "c-line" }, to: { node: "target-b" } }),
-    ],
-  }),
-  Slide({
-    id: "s2",
-    style: { padding: 0 },
-    children: [
-    Chart({ id: "c-area", kind: "area", stacked: true, categories: ["Q1", "Q2"], series: [{ name: "A", values: [1, 2] }, { name: "B", values: [3, 4] }] }),
-    Chart({ id: "c-doughnut", kind: "doughnut", categories: ["x", "y"], series: [{ name: "D", values: [5, 6] }] }),
-    Chart({ id: "c-scatter", kind: "scatter", categories: ["p1", "p2", "p3"], xs: [1, 2, 3], series: [{ name: "S1", values: [2, 4, 6] }] }),
-    Chart({ id: "c-bar", kind: "bar", stacked: true, categories: ["a", "b"], series: [{ name: "B1", values: [7, 8] }] }),
-    Chart({ id: "c-line", kind: "line", categories: ["m", "n"], series: [{ name: "L", values: [9, 1] }] }),
-    ],
-  }),
+        Group({
+          id: "grp",
+          style: { width: 200, height: 120, padding: 10, gap: 8, flexDirection: "column" },
+          children: [
+            Text({ id: "g-title", style: { width: 180, height: 24 }, children: "Inside group" }),
+            Box({ id: "g-box", style: { width: 60, height: 30 } }),
+          ],
+        }),
+        Box({ id: "target-a", style: { position: "absolute", left: 400, top: 40, width: 80, height: 50 } }),
+        Box({ id: "target-b", style: { position: "absolute", left: 500, top: 220, width: 80, height: 50 } }),
+        Connector({
+          id: "conn-straight",
+          from: { node: "target-a" },
+          to: { node: "target-b" },
+          color: "#FF0000",
+          width: 2,
+          endArrow: "triangle",
+          label: "flows",
+        }),
+        Connector({
+          id: "conn-elbow",
+          from: { node: "grp" },
+          to: { node: "target-a" },
+          routing: "elbow",
+          dash: "dot",
+          beginArrow: "oval",
+        }),
+        // Endpoint exists on slide 2 but not this slide => layout-time CONN002 skip.
+        Connector({ id: "conn-bad", from: { node: "c-line" }, to: { node: "target-b" } }),
+      ],
+    }),
+    Slide({
+      id: "s2",
+      style: { padding: 0 },
+      children: [
+        Chart({
+          id: "c-area",
+          kind: "area",
+          stacked: true,
+          categories: ["Q1", "Q2"],
+          series: [
+            { name: "A", values: [1, 2] },
+            { name: "B", values: [3, 4] },
+          ],
+        }),
+        Chart({ id: "c-doughnut", kind: "doughnut", categories: ["x", "y"], series: [{ name: "D", values: [5, 6] }] }),
+        Chart({
+          id: "c-scatter",
+          kind: "scatter",
+          categories: ["p1", "p2", "p3"],
+          xs: [1, 2, 3],
+          series: [{ name: "S1", values: [2, 4, 6] }],
+        }),
+        Chart({
+          id: "c-bar",
+          kind: "bar",
+          stacked: true,
+          categories: ["a", "b"],
+          series: [{ name: "B1", values: [7, 8] }],
+        }),
+        Chart({ id: "c-line", kind: "line", categories: ["m", "n"], series: [{ name: "L", values: [9, 1] }] }),
+      ],
+    }),
   ],
 });
 
@@ -86,14 +107,23 @@ for (const engine of [new StaticLayoutEngine(), await YogaLayoutEngine.create()]
   assert.equal(grp.type, "group");
   assert.ok(grp.children.length >= 2, `${engine.name}: group children nested`);
   const straight = byId(s1.nodes, "conn-straight");
-  assert.ok(straight.connector.x1 !== undefined && straight.connector.x2 !== undefined, `${engine.name}: straight resolved`);
+  assert.ok(
+    straight.connector.x1 !== undefined && straight.connector.x2 !== undefined,
+    `${engine.name}: straight resolved`,
+  );
   const elbow = byId(s1.nodes, "conn-elbow");
   assert.ok((elbow.connector.waypoints?.length ?? 0) >= 1, `${engine.name}: elbow has bend waypoints`);
   assert.equal(elbow.connector.path?.[0]?.op, "move", `${engine.name}: elbow has a drawable path`);
-  assert.ok(elbow.connector.path.some((command) => command.op === "quad"), `${engine.name}: elbow bends are rounded`);
+  assert.ok(
+    elbow.connector.path.some((command) => command.op === "quad"),
+    `${engine.name}: elbow bends are rounded`,
+  );
   const bad = byId(s1.nodes, "conn-bad");
   assert.equal(bad.connector.unresolved, true, `${engine.name}: unknown endpoint marked unresolved`);
-  assert.ok(result.diagnostics.some((d) => d.code === "CONN002" && d.nodeId === bad.id), `${engine.name}: CONN002 emitted`);
+  assert.ok(
+    result.diagnostics.some((d) => d.code === "CONN002" && d.nodeId === bad.id),
+    `${engine.name}: CONN002 emitted`,
+  );
 
   // Determinism: same engine twice => identical JSON
   const again = compile(deck, { layoutEngine: engine, textMeasurer: measurer });
@@ -117,8 +147,14 @@ for (const engine of [new StaticLayoutEngine(), await YogaLayoutEngine.create()]
 
   const slide1Xml = await execFileSync("unzip", ["-p", pptxPath, "ppt/slides/slide1.xml"]).toString();
   assert.ok(slide1Xml.includes('prst="line"'), `${engine.name}: connector line shape emitted`);
-  assert.ok(/name="conn-elbow"[^]*?<a:custGeom>[^]*?<a:quadBezTo>/u.test(slide1Xml), `${engine.name}: elbow is one custom-geometry shape with rounded bends`);
-  assert.ok(slide1Xml.includes('<a:tailEnd type="arrow" w="lg" len="med"/>'), `${engine.name}: the default head is a large open chevron, one step shorter than wide`);
+  assert.ok(
+    /name="conn-elbow"[^]*?<a:custGeom>[^]*?<a:quadBezTo>/u.test(slide1Xml),
+    `${engine.name}: elbow is one custom-geometry shape with rounded bends`,
+  );
+  assert.ok(
+    slide1Xml.includes('<a:tailEnd type="arrow" w="lg" len="med"/>'),
+    `${engine.name}: the default head is a large open chevron, one step shorter than wide`,
+  );
   assert.ok(slide1Xml.includes("flows"), `${engine.name}: connector label present`);
   assert.ok(!slide1Xml.includes("conn-bad"), `${engine.name}: unresolved connector skipped silently`);
 

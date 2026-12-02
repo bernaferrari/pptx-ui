@@ -3,7 +3,10 @@
   "version": "0.0.0-alpha.3",
   "description": "PNG slide previews for compiled PPTX UI decks, painted from layout IR with Skia.",
   "license": "MIT",
-  "engines": { "node": ">=24.15" },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,17 +16,16 @@
       "import": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
-  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
   "dependencies": {
     "@pptx-ui/core": "workspace:*",
     "@pptx-ui/render-html": "workspace:*",
     "skia-canvas": "^4.0.1"
   },
-  "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+  "engines": {
+    "node": ">=24.15"
   }
 }

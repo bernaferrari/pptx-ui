@@ -44,11 +44,11 @@ non-geometric LayoutNode semantics.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `PPTX_UI_SCRATCH="$(mktemp -d /tmp/pptx-ui-layout.XXXXXX)" node --test tests/yoga-flex.test.mjs tests/tailwind.test.mjs tests/native-table-chart.test.mjs` | all pass |
-| Package smoke | `npm run package:smoke` | exit 0 |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                                                                                                    | Expected on success |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Focused tests | `PPTX_UI_SCRATCH="$(mktemp -d /tmp/pptx-ui-layout.XXXXXX)" node --test tests/yoga-flex.test.mjs tests/tailwind.test.mjs tests/native-table-chart.test.mjs` | all pass            |
+| Package smoke | `npm run package:smoke`                                                                                                                                    | exit 0              |
+| Full gate     | `npm run bootstrap:local && npm run verify`                                                                                                                | exit 0              |
 
 ## Scope
 

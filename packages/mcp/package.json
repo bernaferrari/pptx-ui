@@ -3,9 +3,10 @@
   "version": "0.0.0-alpha.3",
   "description": "MCP server for PPTX UI: open, inspect, check, edit, render, save and export decks inside one workspace.",
   "license": "MIT",
-  "engines": {
-    "node": ">=24.15"
-  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,10 +16,10 @@
       "import": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
-  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
   "dependencies": {
     "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
@@ -28,8 +29,7 @@
     "@pptx-ui/render-image": "workspace:*",
     "@pptx-ui/text": "workspace:*"
   },
-  "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+  "engines": {
+    "node": ">=24.15"
   }
 }

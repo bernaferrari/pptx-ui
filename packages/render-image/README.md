@@ -15,11 +15,11 @@ await writeFile("results.png", image.bytes);
 
 ## Options
 
-| Option | Default | Effect |
-| --- | --- | --- |
-| `scale` | `1.5` | Pixels per point. A 960 × 540 pt slide becomes 1440 × 810 px. The image is capped at 4096 × 4096 px. |
-| `cwd` | `process.cwd()` | Folder that relative image paths resolve against. Images outside it aren't read. |
-| `showFrames` | `false` | Outline every frame and mark overflowing text in red, like the HTML preview's frame overlay. |
+| Option       | Default         | Effect                                                                                               |
+| ------------ | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `scale`      | `1.5`           | Pixels per point. A 960 × 540 pt slide becomes 1440 × 810 px. The image is capped at 4096 × 4096 px. |
+| `cwd`        | `process.cwd()` | Folder that relative image paths resolve against. Images outside it aren't read.                     |
+| `showFrames` | `false`         | Outline every frame and mark overflowing text in red, like the HTML preview's frame overlay.         |
 
 ## What it can't draw exactly
 

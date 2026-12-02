@@ -51,7 +51,11 @@ if (args.flags.has("help")) {
     process.exitCode = 1;
   } else {
     try {
-      const result = await scaffoldDeckProject({ name: basename(resolve(directory)), directory, force: args.flags.has("force") });
+      const result = await scaffoldDeckProject({
+        name: basename(resolve(directory)),
+        directory,
+        force: args.flags.has("force"),
+      });
       for (const file of result.files) console.log(`created ${file}`);
       console.log(`Open ${resolve(directory, "README.md")} for install, preview and export commands.`);
     } catch (error) {

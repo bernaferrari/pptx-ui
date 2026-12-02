@@ -15,7 +15,7 @@ developer remembers to run it. The repo has **no `.github/workflows/`** and no
 other CI. Every future contribution lands unverified; the conformance matrix can
 silently rot.
 
-This is deliberately scoped as *gate on GitHub Actions*, not "add a full CI
+This is deliberately scoped as _gate on GitHub Actions_, not "add a full CI
 platform." The gate already exists and is proven portable (plan 015 did that
 work). This plan wires it up and nothing more.
 

@@ -7,21 +7,23 @@ import { computeDeckRevision, generatePrimitiveTsx, toDeckSpec } from "@pptx-ui/
 import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 
 function fixture() {
-  return toDeckSpec(Deck({
-    id: "generated-deck",
-    title: "Escaped \"deck\"",
-    layout: { width: 320, height: 180 },
-    children: Slide({
-      id: "generated-slide",
-      hidden: false,
-      style: { padding: [8, 12], backgroundColor: "FFFFFF" },
-      children: [
-        Text({ id: "generated-title", role: "title", children: "Safe </Text> {copy} next" }),
-        Box({ id: "generated-box", style: { opacity: 0.5 } }),
-        Image({ id: "generated-image", src: "assets/a&b.svg", alt: "A & B", fit: "contain" }),
-      ],
+  return toDeckSpec(
+    Deck({
+      id: "generated-deck",
+      title: 'Escaped "deck"',
+      layout: { width: 320, height: 180 },
+      children: Slide({
+        id: "generated-slide",
+        hidden: false,
+        style: { padding: [8, 12], backgroundColor: "FFFFFF" },
+        children: [
+          Text({ id: "generated-title", role: "title", children: "Safe </Text> {copy} next" }),
+          Box({ id: "generated-box", style: { opacity: 0.5 } }),
+          Image({ id: "generated-image", src: "assets/a&b.svg", alt: "A & B", fit: "contain" }),
+        ],
+      }),
     }),
-  }));
+  );
 }
 
 test("primitive TSX generation is deterministic and semantically round-trips", async () => {

@@ -26,7 +26,15 @@ function snapCommand(command: ConnectorPathCommand): ConnectorPathCommand {
     case "quad":
       return { op: "quad", cx: snap(command.cx), cy: snap(command.cy), x: snap(command.x), y: snap(command.y) };
     case "cubic":
-      return { op: "cubic", c1x: snap(command.c1x), c1y: snap(command.c1y), c2x: snap(command.c2x), c2y: snap(command.c2y), x: snap(command.x), y: snap(command.y) };
+      return {
+        op: "cubic",
+        c1x: snap(command.c1x),
+        c1y: snap(command.c1y),
+        c2x: snap(command.c2x),
+        c2y: snap(command.c2y),
+        x: snap(command.x),
+        y: snap(command.y),
+      };
   }
 }
 
@@ -54,18 +62,32 @@ const PORT_SPACING = 14;
  * closest to the side's middle keeps it; the others step outward toward their
  * own targets, so the fan never crosses itself.
  */
-function portOffsets(connectors: readonly LayoutConnector[], frames: ReadonlyMap<string, Frame>): Map<LayoutConnector, { from: number; to: number }> {
-  interface Port { connector: LayoutConnector; end: "from" | "to"; delta: number; side: ConnectorSide; frame: Frame }
+function portOffsets(
+  connectors: readonly LayoutConnector[],
+  frames: ReadonlyMap<string, Frame>,
+): Map<LayoutConnector, { from: number; to: number }> {
+  interface Port {
+    connector: LayoutConnector;
+    end: "from" | "to";
+    delta: number;
+    side: ConnectorSide;
+    frame: Frame;
+  }
   const groups = new Map<string, Port[]>();
   for (const connector of connectors) {
     const from = frames.get(connector.fromNodeId);
     const to = frames.get(connector.toNodeId);
     if (!from || !to) continue;
-    for (const [end, frame, other, point, nodeId] of [["from", from, to, connector.fromPoint, connector.fromNodeId], ["to", to, from, connector.toPoint, connector.toNodeId]] as const) {
+    for (const [end, frame, other, point, nodeId] of [
+      ["from", from, to, connector.fromPoint, connector.fromNodeId],
+      ["to", to, from, connector.toPoint, connector.toNodeId],
+    ] as const) {
       const side = connectorSide(frame, other, point, connector.routing);
       if (side === undefined) continue;
       const vertical = side === "left" || side === "right";
-      const delta = vertical ? (other.y + other.height / 2) - (frame.y + frame.height / 2) : (other.x + other.width / 2) - (frame.x + frame.width / 2);
+      const delta = vertical
+        ? other.y + other.height / 2 - (frame.y + frame.height / 2)
+        : other.x + other.width / 2 - (frame.x + frame.width / 2);
       const key = `${nodeId}|${side}`;
       groups.set(key, [...(groups.get(key) ?? []), { connector, end, delta, side, frame }]);
     }
@@ -73,7 +95,8 @@ function portOffsets(connectors: readonly LayoutConnector[], frames: ReadonlyMap
   const offsets = new Map<LayoutConnector, { from: number; to: number }>();
   for (const ports of groups.values()) {
     if (ports.length < 2) continue;
-    const length = ports[0]!.side === "left" || ports[0]!.side === "right" ? ports[0]!.frame.height : ports[0]!.frame.width;
+    const length =
+      ports[0]!.side === "left" || ports[0]!.side === "right" ? ports[0]!.frame.height : ports[0]!.frame.width;
     const spacing = Math.min(PORT_SPACING, (length * 0.8) / ports.length);
     const ordered = [...ports].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta));
     let below = 0;
@@ -88,7 +111,11 @@ function portOffsets(connectors: readonly LayoutConnector[], frames: ReadonlyMap
   return offsets;
 }
 
-function resolveConnector(connector: LayoutConnector, frames: ReadonlyMap<string, Frame>, offset: { from: number; to: number } | undefined): void {
+function resolveConnector(
+  connector: LayoutConnector,
+  frames: ReadonlyMap<string, Frame>,
+  offset: { from: number; to: number } | undefined,
+): void {
   const from = frames.get(connector.fromNodeId);
   const to = frames.get(connector.toNodeId);
   if (from === undefined || to === undefined) {
@@ -112,7 +139,8 @@ function resolveConnector(connector: LayoutConnector, frames: ReadonlyMap<string
   connector.y1 = snap(route.start.y);
   connector.x2 = snap(route.end.x);
   connector.y2 = snap(route.end.y);
-  if (route.waypoints.length > 0) connector.waypoints = route.waypoints.map((point) => ({ x: snap(point.x), y: snap(point.y) }));
+  if (route.waypoints.length > 0)
+    connector.waypoints = route.waypoints.map((point) => ({ x: snap(point.x), y: snap(point.y) }));
   connector.path = route.path.map(snapCommand);
   if (connector.label) connector.labelPoint = { x: snap(route.midpoint.x), y: snap(route.midpoint.y) };
 }

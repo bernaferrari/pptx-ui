@@ -52,15 +52,19 @@ export function createMcpServer(options: McpToolHostOptions = {}): McpServer {
       return isNotification ? undefined : errorResponse(id, INVALID_REQUEST, "Request is missing a method.");
     }
     if (request.method.startsWith("notifications/")) return undefined;
-    const params = (typeof request.params === "object" && request.params !== null ? request.params : {}) as Record<string, unknown>;
+    const params = (typeof request.params === "object" && request.params !== null ? request.params : {}) as Record<
+      string,
+      unknown
+    >;
 
     try {
       switch (request.method) {
         case "initialize": {
           const requested = typeof params.protocolVersion === "string" ? params.protocolVersion : undefined;
-          const protocolVersion = requested !== undefined && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
-            ? requested
-            : SUPPORTED_PROTOCOL_VERSIONS[0];
+          const protocolVersion =
+            requested !== undefined && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
+              ? requested
+              : SUPPORTED_PROTOCOL_VERSIONS[0];
           return {
             jsonrpc: "2.0",
             id,
@@ -88,7 +92,9 @@ export function createMcpServer(options: McpToolHostOptions = {}): McpServer {
           return { jsonrpc: "2.0", id, result: await host.call(name, args as Record<string, unknown>) };
         }
         default:
-          return isNotification ? undefined : errorResponse(id, METHOD_NOT_FOUND, `Method not found: ${request.method}`);
+          return isNotification
+            ? undefined
+            : errorResponse(id, METHOD_NOT_FOUND, `Method not found: ${request.method}`);
       }
     } catch (error) {
       return errorResponse(id, INTERNAL_ERROR, error instanceof Error ? error.message : String(error));
@@ -124,7 +130,10 @@ export interface McpStdioServerOptions extends McpToolHostOptions {
   readonly output?: NodeJS.WritableStream;
 }
 
-export function createMcpStdioServer(options: McpStdioServerOptions = {}): { close(): void; readonly server: McpServer } {
+export function createMcpStdioServer(options: McpStdioServerOptions = {}): {
+  close(): void;
+  readonly server: McpServer;
+} {
   const server = createMcpServer(options);
   const output = options.output ?? process.stdout;
   const write = (message: unknown) => {

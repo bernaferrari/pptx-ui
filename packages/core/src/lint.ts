@@ -21,7 +21,11 @@ function intersects(a: Frame, b: Frame, tolerance = 0.5): boolean {
   );
 }
 
-function walk(nodes: readonly LayoutNode[], visitor: (node: LayoutNode, parent?: LayoutNode) => void, parent?: LayoutNode): void {
+function walk(
+  nodes: readonly LayoutNode[],
+  visitor: (node: LayoutNode, parent?: LayoutNode) => void,
+  parent?: LayoutNode,
+): void {
   for (const node of nodes) {
     visitor(node, parent);
     walk(node.children, visitor, node);
@@ -43,12 +47,8 @@ interface PaintLayer {
 
 function containsPoint(layer: PaintLayer, point: Point): boolean {
   const { frame } = layer;
-  if (
-    point.x < frame.x ||
-    point.x > frame.x + frame.width ||
-    point.y < frame.y ||
-    point.y > frame.y + frame.height
-  ) return false;
+  if (point.x < frame.x || point.x > frame.x + frame.width || point.y < frame.y || point.y > frame.y + frame.height)
+    return false;
 
   if (layer.shape === "ellipse" && frame.width > 0 && frame.height > 0) {
     const dx = (point.x - (frame.x + frame.width / 2)) / (frame.width / 2);
@@ -158,12 +158,15 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
       if (node.table) {
         const fixedWidth = node.table.columns.reduce((sum, column) => sum + (column.width ?? 0), 0);
         if (fixedWidth > node.frame.width + 0.5) {
-          diagnostics.error("table/columns-too-wide",
-            `Table columns total ${fixedWidth}pt but the table frame is only ${node.frame.width.toFixed(1)}pt wide.`, {
+          diagnostics.error(
+            "table/columns-too-wide",
+            `Table columns total ${fixedWidth}pt but the table frame is only ${node.frame.width.toFixed(1)}pt wide.`,
+            {
               ...locate(slide, node),
               frame: node.frame,
               suggestion: "Omit column widths for equal columns, or fit the widths within the table frame.",
-            });
+            },
+          );
         }
         // A native table cell clips text that cannot wrap, so flag a column
         // narrower than its longest word (an average-glyph estimate) plus the
@@ -173,16 +176,23 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
         const columnCount = Math.max(table.columns.length, ...table.rows.map((row) => row.length));
         const widths = tableColumnWidths(table.columns, columnCount, node.frame.width);
         widths.forEach((width, index) => {
-          const texts = [table.header ? table.columns[index]?.header ?? "" : "", ...table.rows.map((row) => row[index]?.text ?? "")];
+          const texts = [
+            table.header ? (table.columns[index]?.header ?? "") : "",
+            ...table.rows.map((row) => row[index]?.text ?? ""),
+          ];
           const longestWord = Math.max(0, ...texts.flatMap((text) => text.split(/\s+/u)).map((word) => word.length));
           const needed = longestWord * fontSize * 0.5 + 24;
           if (longestWord > 0 && width < needed) {
-            diagnostics.warning("table/column-too-narrow",
-              `Column ${index + 1} is ${width.toFixed(1)}pt wide; its longest word needs about ${needed.toFixed(0)}pt at ${fontSize}pt.`, {
+            diagnostics.warning(
+              "table/column-too-narrow",
+              `Column ${index + 1} is ${width.toFixed(1)}pt wide; its longest word needs about ${needed.toFixed(0)}pt at ${fontSize}pt.`,
+              {
                 ...locate(slide, node),
                 frame: node.frame,
-                suggestion: "Column widths are in points. Widen this column, omit its width so it shares the remaining space, or shorten the text.",
-              });
+                suggestion:
+                  "Column widths are in points. Widen this column, omit its width so it shares the remaining space, or shorten the text.",
+              },
+            );
           }
         });
       }
@@ -190,7 +200,8 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
         diagnostics.error("text/overflow", `Text does not fit at ${node.text.fontSize.toFixed(1)}pt.`, {
           ...locate(slide, node),
           frame: node.frame,
-          suggestion: "Shorten the copy, increase the box, choose a different slide pattern, or allow controlled shrinking.",
+          suggestion:
+            "Shorten the copy, increase the box, choose a different slide pattern, or allow controlled shrinking.",
         });
       }
       const requestedFont = node.text?.fontFamilyRequested ?? node.text?.fontFamily;
@@ -216,23 +227,28 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
         );
       }
       if (node.text) {
-        const threshold = node.role === "display"
-          ? 22
-          : node.role === "title"
-            ? 20
-            : node.role === "heading"
-              ? 14
-              : node.role === "body"
-                ? 11
-                : node.role === "mono" || node.role === "caption" || node.role === "label"
-                  ? 8
-                  : 11;
+        const threshold =
+          node.role === "display"
+            ? 22
+            : node.role === "title"
+              ? 20
+              : node.role === "heading"
+                ? 14
+                : node.role === "body"
+                  ? 11
+                  : node.role === "mono" || node.role === "caption" || node.role === "label"
+                    ? 8
+                    : 11;
         if (node.text.fontSize < threshold) {
-          diagnostics.warning("text/small-font", `Text is only ${node.text.fontSize.toFixed(1)}pt for role ${node.role ?? "text"}.`, {
-            ...locate(slide, node),
-            frame: node.frame,
-            suggestion: `Keep ${node.role ?? "text"} at ${threshold}pt or larger, or choose a less dense pattern.`,
-          });
+          diagnostics.warning(
+            "text/small-font",
+            `Text is only ${node.text.fontSize.toFixed(1)}pt for role ${node.role ?? "text"}.`,
+            {
+              ...locate(slide, node),
+              frame: node.frame,
+              suggestion: `Keep ${node.role ?? "text"} at ${threshold}pt or larger, or choose a less dense pattern.`,
+            },
+          );
         }
       }
       if (node.type === "image" && !node.image?.alt.trim()) {
@@ -240,7 +256,12 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
           ...locate(slide, node),
         });
       }
-      if (parent && outside(node.frame, parent.frame, 1.25) && parent.style.allowOverlap !== true && node.style.allowOutside !== true) {
+      if (
+        parent &&
+        outside(node.frame, parent.frame, 1.25) &&
+        parent.style.allowOverlap !== true &&
+        node.style.allowOutside !== true
+      ) {
         diagnostics.warning("layout/parent-overflow", "Child extends outside its parent frame.", {
           ...locate(slide, node),
           frame: node.frame,
@@ -263,9 +284,10 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
 
       const opacity = node.style.opacity ?? 1;
       const ratios = backgrounds.map((background) => {
-        const foreground = opacity >= 0.999
-          ? node.text?.color ?? "000000"
-          : compositeHexColor(node.text?.color ?? "000000", background.color, opacity);
+        const foreground =
+          opacity >= 0.999
+            ? (node.text?.color ?? "000000")
+            : compositeHexColor(node.text?.color ?? "000000", background.color, opacity);
         return colorContrastRatio(foreground, background.color);
       });
       const ratio = Math.min(...ratios);
@@ -274,11 +296,15 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
       const large = node.text.fontSize >= 18 || (node.text.fontSize >= 14 && node.text.fontWeight >= 700);
       const minimum = large ? 3 : 4.5;
       if (ratio + 0.01 < minimum) {
-        diagnostics.warning("a11y/low-contrast", `Text contrast is ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`, {
-          ...locate(slide, node),
-          frame: node.frame,
-          suggestion: "Use a paired semantic foreground token or a readable *Ink token for text on neutral surfaces.",
-        });
+        diagnostics.warning(
+          "a11y/low-contrast",
+          `Text contrast is ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`,
+          {
+            ...locate(slide, node),
+            frame: node.frame,
+            suggestion: "Use a paired semantic foreground token or a readable *Ink token for text on neutral surfaces.",
+          },
+        );
       }
     });
 

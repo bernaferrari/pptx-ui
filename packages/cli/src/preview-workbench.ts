@@ -6,7 +6,6 @@ interface WorkbenchChromeOptions {
   readonly warnings: number;
 }
 
-
 /**
  * Appends the demo-grade workbench chrome to compiler HTML: a fixed artifact
  * bar (downloads, diagnostics pill, honesty note), a one-slide-at-a-time pager
@@ -20,10 +19,14 @@ export function injectPreviewClient(
 ): string {
   const issueCount = errors + warnings;
   const deckTitle = /<title>([^<]*)<\/title>/iu.exec(html)?.[1]?.trim().replace(/\s+/gu, " ") || "Untitled deck";
-  const dots = slideCount >= 2 && slideCount <= 12
-    ? `<div id="pptx-ui-dots" role="group" aria-label="Slides">${Array.from({ length: slideCount }, (_, dotIndex) =>
-      `<button type="button" class="pptx-ui-dot" data-index="${dotIndex}" aria-label="Go to slide ${dotIndex + 1}"></button>`).join("")}</div>`
-    : "";
+  const dots =
+    slideCount >= 2 && slideCount <= 12
+      ? `<div id="pptx-ui-dots" role="group" aria-label="Slides">${Array.from(
+          { length: slideCount },
+          (_, dotIndex) =>
+            `<button type="button" class="pptx-ui-dot" data-index="${dotIndex}" aria-label="Go to slide ${dotIndex + 1}"></button>`,
+        ).join("")}</div>`
+      : "";
   const chrome = `<style data-pptx-ui-preview>
 #pptx-ui-bar{position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;align-items:center;gap:12px;padding:9px 16px;font:12px/1.4 ui-sans-serif,system-ui,Arial,sans-serif;color:#dbe7f3;background:#0c121af2;border-bottom:1px solid #ffffff1f;backdrop-filter:blur(14px)}
 .pptx-ui-brand{margin-right:auto;display:inline-flex;align-items:center;gap:9px;min-width:0}
@@ -212,11 +215,7 @@ body:has(#pptx-ui-bar) main{position:fixed;top:var(--pptx-ui-bar,40px);right:0;b
 }
 
 function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
 /**
@@ -226,14 +225,18 @@ function escapeHtml(text: string): string {
  */
 export function renderBuildErrorPage(diagnostics: readonly PreviewErrorDiagnostic[], fallbackMessage: string): string {
   const entries = diagnostics.slice(0, 50);
-  const body = entries.length > 0
-    ? entries.map((entry) => {
-      const where = entry.file === undefined && entry.line === undefined
-        ? ""
-        : `<strong>${escapeHtml([entry.file ?? "", entry.line === undefined ? "" : `:${String(entry.line)}`].filter(Boolean).join(""))}  </strong>`;
-      return `<div>${where}${escapeHtml(entry.message)}</div>`;
-    }).join("\n")
-    : escapeHtml(fallbackMessage.length > 0 ? fallbackMessage : "PPTX UI build failed.");
+  const body =
+    entries.length > 0
+      ? entries
+          .map((entry) => {
+            const where =
+              entry.file === undefined && entry.line === undefined
+                ? ""
+                : `<strong>${escapeHtml([entry.file ?? "", entry.line === undefined ? "" : `:${String(entry.line)}`].filter(Boolean).join(""))}  </strong>`;
+            return `<div>${where}${escapeHtml(entry.message)}</div>`;
+          })
+          .join("\n")
+      : escapeHtml(fallbackMessage.length > 0 ? fallbackMessage : "PPTX UI build failed.");
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"/><title>PPTX UI preview — build failed</title>

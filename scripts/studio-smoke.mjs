@@ -41,10 +41,23 @@ async function compile(document, target) {
   invariant(isStudioCompileResponse(payload) && payload.ok, `Studio ${target} compile returned an invalid response.`);
   invariant(payload.sourceRevision === document.provenance.revision, `Studio ${target} source revision drifted.`);
   invariant(payload.target === target, `Studio ${target} response returned the wrong target.`);
-  invariant(payload.stats.overflowCount === 0, `Studio ${target} compile has ${payload.stats.overflowCount} overflows.`);
-  invariant(!payload.diagnostics.some((item) => item.severity === "error"), `Studio ${target} compile has blocking diagnostics.`);
-  invariant(new Set(payload.artifacts.map((item) => item.kind)).size === expectedArtifacts.size, `Studio ${target} artifact count is incomplete.`);
-  for (const kind of expectedArtifacts) invariant(payload.artifacts.some((item) => item.kind === kind), `Studio ${target} is missing ${kind}.`);
+  invariant(
+    payload.stats.overflowCount === 0,
+    `Studio ${target} compile has ${payload.stats.overflowCount} overflows.`,
+  );
+  invariant(
+    !payload.diagnostics.some((item) => item.severity === "error"),
+    `Studio ${target} compile has blocking diagnostics.`,
+  );
+  invariant(
+    new Set(payload.artifacts.map((item) => item.kind)).size === expectedArtifacts.size,
+    `Studio ${target} artifact count is incomplete.`,
+  );
+  for (const kind of expectedArtifacts)
+    invariant(
+      payload.artifacts.some((item) => item.kind === kind),
+      `Studio ${target} is missing ${kind}.`,
+    );
   return payload;
 }
 
@@ -75,13 +88,20 @@ try {
   for (const kind of expectedArtifacts) {
     const bytes = await downloadArtifact(wide, kind);
     if (kind === "pptx") invariant(bytes[0] === 0x50 && bytes[1] === 0x4b, "PPTX artifact is not a ZIP package.");
-    if (kind === "html") invariant(new TextDecoder().decode(bytes).includes("<!doctype html>"), "HTML artifact is not a rendered document.");
+    if (kind === "html")
+      invariant(
+        new TextDecoder().decode(bytes).includes("<!doctype html>"),
+        "HTML artifact is not a rendered document.",
+      );
   }
 
   const deckSpecBytes = await downloadArtifact(wide, "deckspec");
   const imported = JSON.parse(new TextDecoder().decode(deckSpecBytes));
   fromDeckSpec(imported);
-  invariant(imported.provenance.revision === studioStarterDeckSpec.provenance.revision, "DeckSpec reimport changed semantic revision.");
+  invariant(
+    imported.provenance.revision === studioStarterDeckSpec.provenance.revision,
+    "DeckSpec reimport changed semantic revision.",
+  );
 
   const patched = applyDeckPatch(studioStarterDeckSpec, {
     schemaVersion: 1,
@@ -89,19 +109,27 @@ try {
     actor: "studio-smoke",
     reason: "Verify semantic edit and inverse undo.",
     baseRevision: studioStarterDeckSpec.provenance.revision,
-    operations: [{
-      type: "set-text",
-      targetId: "studio-metrics--header--title",
-      text: "A semantic edit compiled into native presentation output.",
-    }],
+    operations: [
+      {
+        type: "set-text",
+        targetId: "studio-metrics--header--title",
+        text: "A semantic edit compiled into native presentation output.",
+      },
+    ],
   });
-  invariant(patched.revision !== studioStarterDeckSpec.provenance.revision, "Smoke patch did not change the semantic revision.");
+  invariant(
+    patched.revision !== studioStarterDeckSpec.provenance.revision,
+    "Smoke patch did not change the semantic revision.",
+  );
   const incrementalStart = Date.now();
   const patchedRun = await compile(patched.document, "wide");
   timings.incrementalCompileMs = Date.now() - incrementalStart;
   invariant(patchedRun.sourceRevision === patched.revision, "Incremental compile did not use the patch revision.");
   const restored = applyDeckPatch(patched.document, patched.inverse);
-  invariant(restored.revision === studioStarterDeckSpec.provenance.revision, "Inverse patch did not restore the starter revision.");
+  invariant(
+    restored.revision === studioStarterDeckSpec.provenance.revision,
+    "Inverse patch did not restore the starter revision.",
+  );
 
   await server.close();
   server = undefined;
@@ -132,7 +160,9 @@ try {
   const outputPath = resolve("artifacts", "studio-smoke.json");
   await mkdir(resolve("artifacts"), { recursive: true });
   await writeFile(outputPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
-  console.log(`Studio smoke passed: ${targets.length} targets, ${expectedArtifacts.size} artifact kinds, patch+undo, reimport, cleanup.`);
+  console.log(
+    `Studio smoke passed: ${targets.length} targets, ${expectedArtifacts.size} artifact kinds, patch+undo, reimport, cleanup.`,
+  );
   console.log(`Evidence: ${outputPath}`);
 } finally {
   if (server) await server.close();

@@ -23,7 +23,9 @@ const diagnostics = JSON.parse(await readFile(diagnosticsPath, "utf8"));
 const errors = diagnostics.diagnostics.filter((entry) => entry.severity === "error");
 const warnings = diagnostics.diagnostics.filter((entry) => entry.severity === "warning");
 if (errors.length > 0 || warnings.length > 0 || diagnostics.stats.overflowCount > 0) {
-  throw new Error(`Visual verification requires a clean build; found ${errors.length} errors, ${warnings.length} warnings and ${diagnostics.stats.overflowCount} overflows.`);
+  throw new Error(
+    `Visual verification requires a clean build; found ${errors.length} errors, ${warnings.length} warnings and ${diagnostics.stats.overflowCount} overflows.`,
+  );
 }
 
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
@@ -55,10 +57,14 @@ if (slides.length !== expectedSlides) {
 const thumbnailWidth = 480;
 const gutter = 14;
 const columns = 2;
-const thumbnails = await Promise.all(slides.map((slide) => sharp(slide)
-  .resize({ width: thumbnailWidth, withoutEnlargement: true })
-  .png()
-  .toBuffer({ resolveWithObject: true })));
+const thumbnails = await Promise.all(
+  slides.map((slide) =>
+    sharp(slide)
+      .resize({ width: thumbnailWidth, withoutEnlargement: true })
+      .png()
+      .toBuffer({ resolveWithObject: true }),
+  ),
+);
 const thumbnailHeight = Math.max(...thumbnails.map(({ info }) => info.height));
 const rows = Math.ceil(thumbnails.length / columns);
 const montageWidth = gutter + columns * (thumbnailWidth + gutter);
@@ -70,11 +76,19 @@ await sharp({
     channels: 3,
     background: "#0B1119",
   },
-}).composite(thumbnails.map(({ data, info }, index) => ({
-  input: data,
-  left: gutter + (index % columns) * (thumbnailWidth + gutter) + Math.floor((thumbnailWidth - info.width) / 2),
-  top: gutter + Math.floor(index / columns) * (thumbnailHeight + gutter) + Math.floor((thumbnailHeight - info.height) / 2),
-}))).png().toFile(resolve(renderDirectory, "montage.png"));
+})
+  .composite(
+    thumbnails.map(({ data, info }, index) => ({
+      input: data,
+      left: gutter + (index % columns) * (thumbnailWidth + gutter) + Math.floor((thumbnailWidth - info.width) / 2),
+      top:
+        gutter +
+        Math.floor(index / columns) * (thumbnailHeight + gutter) +
+        Math.floor((thumbnailHeight - info.height) / 2),
+    })),
+  )
+  .png()
+  .toFile(resolve(renderDirectory, "montage.png"));
 
 const conformance = compile(rendererConformanceFixture(), {
   layoutEngine: new StaticLayoutEngine(),
@@ -88,7 +102,20 @@ await renderPptx(conformance.deck, { outputPath: conformancePptx, writeManifest:
 await renderHtml(conformance.deck, { outputPath: conformanceHtml, diagnostics: conformance.diagnostics });
 await run("soffice", ["--headless", "--convert-to", "pdf", "--outdir", renderDirectory, conformancePptx]);
 const conformancePdf = resolve(renderDirectory, "renderer-conformance.pdf");
-await run("pdftoppm", ["-png", "-r", "120", "-f", "1", "-l", "1", "-singlefile", conformancePdf, resolve(renderDirectory, "renderer-conformance")]);
+await run("pdftoppm", [
+  "-png",
+  "-r",
+  "120",
+  "-f",
+  "1",
+  "-l",
+  "1",
+  "-singlefile",
+  conformancePdf,
+  resolve(renderDirectory, "renderer-conformance"),
+]);
 await readFile(resolve(renderDirectory, "renderer-conformance.png"));
 
-console.log(`Verified PPTX package, rendered ${slides.length} showcase slides, and wrote the renderer-conformance HTML/PPTX/PDF/PNG artifacts to ${renderDirectory}.`);
+console.log(
+  `Verified PPTX package, rendered ${slides.length} showcase slides, and wrote the renderer-conformance HTML/PPTX/PDF/PNG artifacts to ${renderDirectory}.`,
+);

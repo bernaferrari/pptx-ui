@@ -49,15 +49,16 @@ import { loadDeckModule } from "@pptx-ui/cli";
 function HookTitle() {
   const theme = useTheme();
   const [label] = useState("Reliability improved");
-  const text = useMemo(
-    () => `${label} · ${theme?.name ?? "anonymous"}`,
-    [label, theme],
+  const text = useMemo(() => `${label} · ${theme?.name ?? "anonymous"}`, [label, theme]);
+  return createElement(
+    ReactText,
+    {
+      id: "hook-title",
+      role: "title",
+      style: { width: 300, height: 72, overflow: "shrink", minFontSize: 12, maxLines: 2 },
+    },
+    text,
   );
-  return createElement(ReactText, {
-    id: "hook-title",
-    role: "title",
-    style: { width: 300, height: 72, overflow: "shrink", minFontSize: 12, maxLines: 2 },
-  }, text);
 }
 
 function HookDeck() {
@@ -67,11 +68,7 @@ function HookDeck() {
     createElement(
       NodeSlide,
       { id: "hook-slide", style: { padding: 0 } },
-      createElement(
-        ThemeProvider,
-        { value: { name: "hook-theme" } },
-        createElement(HookTitle),
-      ),
+      createElement(ThemeProvider, { value: { name: "hook-theme" } }, createElement(HookTitle)),
     ),
   );
 }
@@ -79,14 +76,27 @@ function HookDeck() {
 test("React, semantic JSX and plain JSON share a revision and accept each other's edits", () => {
   const title = "240 visitors this week";
   const props = { id: "visitors", role: "title" };
-  const json = createDeckSpec({ type: "deck", props: { id: "week" }, children: [
-    { type: "slide", props: { id: "results" }, children: [{ type: "text", props, children: [title] }] },
-  ] });
-  const jsx = toDeckSpec(Deck({ id: "week", children: Slide({ id: "results", children: Text({ ...props, children: title }) }) }));
-  const react = renderReactDeck(createElement(ReactDeck, { id: "week" },
-    createElement(ReactSlide, { id: "results" }, createElement(ReactText, props, title))));
-  const patch = { schemaVersion: 1, id: "revise-total", baseRevision: json.provenance.revision,
-    operations: [{ type: "set-text", targetId: "visitors", text: "250 visitors this week" }] };
+  const json = createDeckSpec({
+    type: "deck",
+    props: { id: "week" },
+    children: [{ type: "slide", props: { id: "results" }, children: [{ type: "text", props, children: [title] }] }],
+  });
+  const jsx = toDeckSpec(
+    Deck({ id: "week", children: Slide({ id: "results", children: Text({ ...props, children: title }) }) }),
+  );
+  const react = renderReactDeck(
+    createElement(
+      ReactDeck,
+      { id: "week" },
+      createElement(ReactSlide, { id: "results" }, createElement(ReactText, props, title)),
+    ),
+  );
+  const patch = {
+    schemaVersion: 1,
+    id: "revise-total",
+    baseRevision: json.provenance.revision,
+    operations: [{ type: "set-text", targetId: "visitors", text: "250 visitors this week" }],
+  };
   const edited = applyDeckPatch(json, patch);
   for (const document of [jsx, react]) {
     assert.deepEqual(document.structure, json.structure);
@@ -133,8 +143,8 @@ test("React context and hooks evaluate into the same document model as JSX", () 
     textMeasurer: new HeuristicTextMeasurer(),
     lint: false,
   });
-  const title = compiled.deck.slides[0].nodes.find((node) => node.id === "hook-title")
-    ?? compiled.deck.slides[0].nodes[0];
+  const title =
+    compiled.deck.slides[0].nodes.find((node) => node.id === "hook-title") ?? compiled.deck.slides[0].nodes[0];
   assert.equal(title.text.text, "Reliability improved · hook-theme");
   assert.equal(title.frame.width > 0, true);
 });
@@ -162,11 +172,23 @@ test("first-party components compose inside the real React authoring runtime", (
 });
 
 test("component wrapper props typecheck from both public React entries", () => {
-  execFileSync(process.execPath, [
-    fileURLToPath(new URL("bin/tsc", import.meta.resolve("typescript/package.json"))),
-    "--ignoreConfig", "--strict", "--exactOptionalPropertyTypes", "--skipLibCheck", "--noEmit", "--target", "es2022", "--module", "nodenext",
-    fileURLToPath(new URL("./fixtures/react-component-props.ts", import.meta.url)),
-  ], { stdio: "inherit" });
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("bin/tsc", import.meta.resolve("typescript/package.json"))),
+      "--ignoreConfig",
+      "--strict",
+      "--exactOptionalPropertyTypes",
+      "--skipLibCheck",
+      "--noEmit",
+      "--target",
+      "es2022",
+      "--module",
+      "nodenext",
+      fileURLToPath(new URL("./fixtures/react-component-props.ts", import.meta.url)),
+    ],
+    { stdio: "inherit" },
+  );
 });
 
 test("semantic JSX and React expose the same editable component parts", () => {
@@ -177,17 +199,35 @@ test("semantic JSX and React expose the same editable component parts", () => {
     ["CodeBlock", { id: "sample", children: "npm run build" }],
     ["TextBlock", { id: "summary", children: "Done" }],
   ];
-  const jsx = toDeckSpec(Deck({ id: "deck", children: Slide({ id: "slide",
-    children: rows.map(([name, props]) => semanticComponents[name](props)),
-  }) }));
-  const react = renderReactDeck(createElement(ReactDeck, { id: "deck" }, createElement(ReactSlide, { id: "slide" },
-    ...rows.map(([name, props]) => createElement(reactComponents[name], props)),
-  )));
+  const jsx = toDeckSpec(
+    Deck({
+      id: "deck",
+      children: Slide({ id: "slide", children: rows.map(([name, props]) => semanticComponents[name](props)) }),
+    }),
+  );
+  const react = renderReactDeck(
+    createElement(
+      ReactDeck,
+      { id: "deck" },
+      createElement(
+        ReactSlide,
+        { id: "slide" },
+        ...rows.map(([name, props]) => createElement(reactComponents[name], props)),
+      ),
+    ),
+  );
   const expected = {
-    "status--label": "Draft", "ship--number": "2", "ship--title": "Ship",
-    "ship--description": "Publish it", "ship--output": "Deck", "ship--output-label": "Output",
-    "sales--mark": "A", "sales--title": "Sales", "sales--detail": "Growing",
-    "sample--code": "npm run build", summary: "Done",
+    "status--label": "Draft",
+    "ship--number": "2",
+    "ship--title": "Ship",
+    "ship--description": "Publish it",
+    "ship--output": "Deck",
+    "ship--output-label": "Output",
+    "sales--mark": "A",
+    "sales--title": "Sales",
+    "sales--detail": "Growing",
+    "sample--code": "npm run build",
+    summary: "Done",
   };
   for (const document of [jsx, react]) {
     for (const [id, value] of Object.entries(expected)) {
@@ -224,7 +264,9 @@ test("the Node facade renders a real React tree in one call", async () => {
 test("the CLI treats ordinary TSX as real React while retaining the explicit semantic JSX pragma", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-react-cli-"));
   const modulePath = resolve(directory, "deck.tsx");
-  await writeFile(modulePath, `
+  await writeFile(
+    modulePath,
+    `
 import { Deck, MetricCard, Slide, Text } from "@pptx-ui/node";
 
 export const deck = (
@@ -235,7 +277,9 @@ export const deck = (
     </Slide>
   </Deck>
 );
-`, "utf8");
+`,
+    "utf8",
+  );
   const raw = await loadDeckModule(modulePath);
   const document = toDeckSpec(raw);
   assert.equal(document.data["cli-react-title"], "React by default");
@@ -259,9 +303,10 @@ test("React DeckSpec conversion rejects semantic children inside Text", () => {
 
   assert.throws(
     () => renderReactDeck(source),
-    (error) => error?.name === "AuthoringError"
-      && /decks\/react-invalid\.tsx:9/u.test(error.message)
-      && /<Text id="react-invalid-text">/u.test(error.message),
+    (error) =>
+      error?.name === "AuthoringError" &&
+      /decks\/react-invalid\.tsx:9/u.test(error.message) &&
+      /<Text id="react-invalid-text">/u.test(error.message),
   );
 });
 
@@ -287,10 +332,7 @@ test("the React evaluator supports fragments, context, memo, forwardRef, keys, a
           createElement(
             Fragment,
             null,
-            ["first", "second"].map((suffix) => createElement(
-              MemoTitle,
-              { id: `feature-${suffix}`, key: suffix },
-            )),
+            ["first", "second"].map((suffix) => createElement(MemoTitle, { id: `feature-${suffix}`, key: suffix })),
           ),
         ),
       ),
@@ -301,7 +343,10 @@ test("the React evaluator supports fragments, context, memo, forwardRef, keys, a
   const second = renderReactTree(createElement(FeatureDeck));
   assert.deepEqual(first, second);
   const slide = first.children[0];
-  assert.deepEqual(slide.children.map((child) => child.key), ["first", "second"]);
+  assert.deepEqual(
+    slide.children.map((child) => child.key),
+    ["first", "second"],
+  );
   const document = renderReactDeck(createElement(FeatureDeck));
   assert.equal(document.data["feature-first"], "supported · stable");
   assert.equal(document.data["feature-second"], "supported · stable");
@@ -309,20 +354,19 @@ test("the React evaluator supports fragments, context, memo, forwardRef, keys, a
 
 test("the real React path preserves Tailwind transforms", () => {
   function StyledCard() {
-    return createElement(
-      ReactShape,
-      { id: "react-tailwind-card", shape: "rect", className: "bg-card rounded-lg" },
-    );
+    return createElement(ReactShape, { id: "react-tailwind-card", shape: "rect", className: "bg-card rounded-lg" });
   }
-  const root = renderReactTree(createElement(
-    Tailwind,
-    null,
+  const root = renderReactTree(
     createElement(
-      ReactDeck,
-      { id: "real-tailwind-deck" },
-      createElement(ReactSlide, { id: "real-tailwind-slide" }, createElement(StyledCard)),
+      Tailwind,
+      null,
+      createElement(
+        ReactDeck,
+        { id: "real-tailwind-deck" },
+        createElement(ReactSlide, { id: "real-tailwind-slide" }, createElement(StyledCard)),
+      ),
     ),
-  ));
+  );
   assert.equal("className" in root.children[0].children[0].props, false);
   const normalized = normalizeDeck(root);
   assert.deepEqual(normalized.slides[0].nodes[0].style.borderRadius, { kind: "token", path: "radii.lg" });
@@ -362,10 +406,7 @@ test("effects are rejected before they execute and the root is disposed", () => 
   const originalError = console.error;
   console.error = () => undefined;
   try {
-    assert.throws(
-      () => renderReactTree(createElement(EffectDeck)),
-      /React effects are not supported/iu,
-    );
+    assert.throws(() => renderReactTree(createElement(EffectDeck)), /React effects are not supported/iu);
   } finally {
     console.error = originalError;
   }
@@ -380,10 +421,7 @@ test("async components fail explicitly instead of hanging", () => {
   const originalError = console.error;
   console.error = () => undefined;
   try {
-    assert.throws(
-      () => renderReactTree(createElement(AsyncDeck)),
-      /Unable to evaluate React presentation/u,
-    );
+    assert.throws(() => renderReactTree(createElement(AsyncDeck)), /Unable to evaluate React presentation/u);
   } finally {
     console.error = originalError;
   }
@@ -394,11 +432,14 @@ test("Suspense is rejected explicitly and cleanup preserves later evaluations", 
   console.error = () => undefined;
   try {
     assert.throws(
-      () => renderReactTree(createElement(
-        Suspense,
-        { fallback: createElement(ReactDeck, { id: "fallback-deck" }) },
-        createElement(ReactDeck, { id: "suspense-deck" }),
-      )),
+      () =>
+        renderReactTree(
+          createElement(
+            Suspense,
+            { fallback: createElement(ReactDeck, { id: "fallback-deck" }) },
+            createElement(ReactDeck, { id: "suspense-deck" }),
+          ),
+        ),
       /Suspense and asynchronous rendering are not supported/iu,
     );
   } finally {
@@ -440,10 +481,7 @@ test("class components fail before commit lifecycle methods execute", () => {
   const originalError = console.error;
   console.error = () => undefined;
   try {
-    assert.throws(
-      () => renderReactTree(createElement(ClassDeck)),
-      /React class components are not supported/iu,
-    );
+    assert.throws(() => renderReactTree(createElement(ClassDeck)), /React class components are not supported/iu);
   } finally {
     console.error = originalError;
   }
@@ -500,9 +538,16 @@ test("real jsxDEV source and invocation paths are sanitized before entering the 
 });
 
 test("Text preserves a newline and explains how to replace an HTML break", () => {
-  const deck = (separator) => createElement(ReactDeck, { id: "visits" },
-    createElement(ReactSlide, { id: "hours" },
-      createElement(ReactText, { id: "time" }, "Monday", separator, "10 am")));
+  const deck = (separator) =>
+    createElement(
+      ReactDeck,
+      { id: "visits" },
+      createElement(
+        ReactSlide,
+        { id: "hours" },
+        createElement(ReactText, { id: "time" }, "Monday", separator, "10 am"),
+      ),
+    );
   assert.equal(renderReactDeck(deck("\n")).data.time, "Monday\n10 am");
   assert.throws(() => renderReactDeck(deck(createElement("br"))), /<br>.*newline string/u);
 });

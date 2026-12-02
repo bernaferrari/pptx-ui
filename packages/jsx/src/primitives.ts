@@ -45,21 +45,21 @@ export const Connector = primitive<ConnectorProps>("connector");
 export function Row(props: WithChildren<BoxProps>): RawElement {
   return Box({
     ...props,
-    style: { flexDirection: "row", ...(props.style ?? {}) },
+    style: { flexDirection: "row", ...props.style },
   });
 }
 
 export function Column(props: WithChildren<BoxProps>): RawElement {
   return Box({
     ...props,
-    style: { flexDirection: "column", ...(props.style ?? {}) },
+    style: { flexDirection: "column", ...props.style },
   });
 }
 
 export function Stack(props: WithChildren<BoxProps>): RawElement {
   return Box({
     ...props,
-    style: { position: "relative", allowOverlap: true, ...(props.style ?? {}) },
+    style: { position: "relative", allowOverlap: true, ...props.style },
   });
 }
 
@@ -125,20 +125,24 @@ export function Grid({
     const columnElements: RawElement[] = [];
     for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
       const child = cells[rowIndex * columns + columnIndex];
-      columnElements.push(Box({
-        style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, ...(cellStyle ?? {}) },
-        children: child === undefined ? [] : [child],
-      }));
+      columnElements.push(
+        Box({
+          style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, ...cellStyle },
+          children: child === undefined ? [] : [child],
+        }),
+      );
     }
-    rowElements.push(Row({
-      style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap },
-      children: columnElements,
-    }));
+    rowElements.push(
+      Row({
+        style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap },
+        children: columnElements,
+      }),
+    );
   }
 
   return Column({
     ...props,
-    style: { minWidth: 0, minHeight: 0, rowGap, ...(props.style ?? {}) },
+    style: { minWidth: 0, minHeight: 0, rowGap, ...props.style },
     children: rowElements,
   });
 }

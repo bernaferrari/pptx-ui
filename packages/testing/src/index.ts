@@ -119,7 +119,10 @@ export function createLayoutSnapshot(deck: LayoutDeck, options: SnapshotOptions 
   };
 }
 
-function flatten(nodes: readonly LayoutSnapshotNode[], output = new Map<string, LayoutSnapshotNode>()): Map<string, LayoutSnapshotNode> {
+function flatten(
+  nodes: readonly LayoutSnapshotNode[],
+  output = new Map<string, LayoutSnapshotNode>(),
+): Map<string, LayoutSnapshotNode> {
   for (const node of nodes) {
     if (output.has(node.id)) throw new Error(`Duplicate layout snapshot node id: ${node.id}`);
     output.set(node.id, node);
@@ -170,7 +173,13 @@ export function diffLayoutSnapshots(
     const newNodes = flatten(slide.nodes);
     for (const [nodeId, node] of oldNodes) {
       if (!newNodes.has(nodeId)) {
-        differences.push({ kind: "node-removed", slideId, nodeId, message: `Node ${nodeId} was removed.`, before: node });
+        differences.push({
+          kind: "node-removed",
+          slideId,
+          nodeId,
+          message: `Node ${nodeId} was removed.`,
+          before: node,
+        });
       }
     }
     for (const [nodeId, node] of newNodes) {
@@ -199,7 +208,10 @@ export function diffLayoutSnapshots(
           after: { width: node.frame.width, height: node.frame.height },
         });
       }
-      if (oldNode.text?.value !== node.text?.value || JSON.stringify(oldNode.text?.lines) !== JSON.stringify(node.text?.lines)) {
+      if (
+        oldNode.text?.value !== node.text?.value ||
+        JSON.stringify(oldNode.text?.lines) !== JSON.stringify(node.text?.lines)
+      ) {
         differences.push({
           kind: "text-changed",
           slideId,
@@ -210,9 +222,10 @@ export function diffLayoutSnapshots(
         });
       }
       if (
-        oldNode.text
-        && node.text
-        && (oldNode.text.fontFamily !== node.text.fontFamily || Math.abs(oldNode.text.fontSize - node.text.fontSize) > tolerance)
+        oldNode.text &&
+        node.text &&
+        (oldNode.text.fontFamily !== node.text.fontFamily ||
+          Math.abs(oldNode.text.fontSize - node.text.fontSize) > tolerance)
       ) {
         differences.push({
           kind: "text-style-changed",
@@ -273,6 +286,8 @@ export function assertNoTextOverflow(deck: LayoutDeck): void {
       .map((node) => ({ slideId: slide.id, node })),
   );
   if (overflowed.length > 0) {
-    throw new Error(`Expected no text overflow; found ${overflowed.map(({ slideId, node }) => `${slideId}/${node.id}`).join(", ")}.`);
+    throw new Error(
+      `Expected no text overflow; found ${overflowed.map(({ slideId, node }) => `${slideId}/${node.id}`).join(", ")}.`,
+    );
   }
 }

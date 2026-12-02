@@ -18,7 +18,9 @@ async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void>
     .exclude(".studio-preview-frame")
     .exclude(".gallery-snapshot")
     .analyze();
-  expect(result.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical")).toEqual([]);
+  expect(
+    result.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical"),
+  ).toEqual([]);
 }
 
 async function openStudio(page: Page): Promise<void> {
@@ -45,9 +47,21 @@ async function corporateTemplate(): Promise<Buffer> {
     title: "Corporate bridge",
     background: { color: "F4F8F7" },
     objects: [
-      { placeholder: { options: { name: "Corporate Title", type: "title", x: 0.7, y: 0.5, w: 11.8, h: 0.8 }, text: "Title" } },
-      { placeholder: { options: { name: "Metric Value", type: "body", x: 0.8, y: 1.8, w: 5.6, h: 2.6 }, text: "Metric" } },
-      { placeholder: { options: { name: "Corporate Image", type: "pic", x: 7, y: 1.8, w: 5.2, h: 3.8 }, text: "Image" } },
+      {
+        placeholder: {
+          options: { name: "Corporate Title", type: "title", x: 0.7, y: 0.5, w: 11.8, h: 0.8 },
+          text: "Title",
+        },
+      },
+      {
+        placeholder: {
+          options: { name: "Metric Value", type: "body", x: 0.8, y: 1.8, w: 5.6, h: 2.6 },
+          text: "Metric",
+        },
+      },
+      {
+        placeholder: { options: { name: "Corporate Image", type: "pic", x: 7, y: 1.8, w: 5.2, h: 3.8 }, text: "Image" },
+      },
     ],
   });
   const slide = pptx.addSlide({ masterName: "Corporate bridge" });
@@ -62,9 +76,24 @@ async function corporateTemplate(): Promise<Buffer> {
     const xml = await part.async("string");
     zip.file(name, xml.replace(/(<p:ph\s+idx="102")/u, '$1 type="pic"'));
   }
-  zip.file("customXml/e2e-opaque.xml", '<e2e:opaque xmlns:e2e="https://example.test/e2e">preserve exactly</e2e:opaque>');
-  zip.file("[Content_Types].xml", (await zip.file("[Content_Types].xml")!.async("string")).replace("</Types>", '<Override PartName="/customXml/e2e-opaque.xml" ContentType="application/vnd.example.e2e+xml"/></Types>'));
-  zip.file("_rels/.rels", (await zip.file("_rels/.rels")!.async("string")).replace("</Relationships>", '<Relationship Id="rIdE2EOpaque" Type="https://example.test/relationships/opaque" Target="customXml/e2e-opaque.xml"/></Relationships>'));
+  zip.file(
+    "customXml/e2e-opaque.xml",
+    '<e2e:opaque xmlns:e2e="https://example.test/e2e">preserve exactly</e2e:opaque>',
+  );
+  zip.file(
+    "[Content_Types].xml",
+    (await zip.file("[Content_Types].xml")!.async("string")).replace(
+      "</Types>",
+      '<Override PartName="/customXml/e2e-opaque.xml" ContentType="application/vnd.example.e2e+xml"/></Types>',
+    ),
+  );
+  zip.file(
+    "_rels/.rels",
+    (await zip.file("_rels/.rels")!.async("string")).replace(
+      "</Relationships>",
+      '<Relationship Id="rIdE2EOpaque" Type="https://example.test/relationships/opaque" Target="customXml/e2e-opaque.xml"/></Relationships>',
+    ),
+  );
   return Buffer.from(await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" }));
 }
 
@@ -113,8 +142,10 @@ test("real compile renders and all six authenticated artifacts have valid signat
   let phase = "load";
   page.on("console", (message) => {
     if (!["error", "warning"].includes(message.type())) return;
-    const traceSandboxProbe = /^Blocked script execution in 'about:(?:blank|srcdoc)' because the document's frame is sandboxed and the 'allow-scripts' permission is not set\.$/u.test(message.text())
-      && /^about:(?:blank|srcdoc)$/u.test(message.location().url);
+    const traceSandboxProbe =
+      /^Blocked script execution in 'about:(?:blank|srcdoc)' because the document's frame is sandboxed and the 'allow-scripts' permission is not set\.$/u.test(
+        message.text(),
+      ) && /^about:(?:blank|srcdoc)$/u.test(message.location().url);
     // Playwright's retained trace probes every frame with an injected script.
     // The preview sandbox correctly rejects that probe; executable artifact
     // markup is checked independently below.
@@ -135,20 +166,36 @@ test("real compile renders and all six authenticated artifacts have valid signat
   expect(runtime.headers()["cache-control"]).toContain("no-store");
 
   await expect(page.locator(".studio-save")).toContainText("Verified", compileWait);
-  await expect(page.locator(".studio-preview-frame")).toHaveAttribute("srcdoc", /A responsive source with native PowerPoint output\./u);
+  await expect(page.locator(".studio-preview-frame")).toHaveAttribute(
+    "srcdoc",
+    /A responsive source with native PowerPoint output\./u,
+  );
   await expect(page.locator(".studio-preview-frame")).not.toHaveAttribute("srcdoc", /<script\b/iu);
   await expect(page.locator(".studio-preview-frame")).toHaveAttribute("sandbox", "allow-same-origin");
-  expect(await page.locator(".studio-preview-frame").getAttribute("sandbox")).not.toMatch(/allow-(?:scripts|forms|popups)/u);
+  expect(await page.locator(".studio-preview-frame").getAttribute("sandbox")).not.toMatch(
+    /allow-(?:scripts|forms|popups)/u,
+  );
   const activeMarkup = await page.locator(".studio-preview-frame").evaluate((frame: HTMLIFrameElement) => {
     const parsed = new DOMParser().parseFromString(frame.srcdoc, "text/html");
     return Array.from(parsed.querySelectorAll("*"))
-      .flatMap((element) => Array.from(element.attributes).filter((attribute) => {
-        const name = attribute.name.toLowerCase();
-        const value = attribute.value.trim().toLowerCase();
-        return name.startsWith("on")
-          || (["action", "formaction", "href", "src", "xlink:href"].includes(name) && /^(?:javascript:|data:text\/html)/u.test(value));
-      }).map((attribute) => `${element.tagName}:${attribute.name}`))
-      .concat(Array.from(parsed.querySelectorAll("script,iframe,object,embed,meta[http-equiv='refresh']")).map((element) => element.tagName));
+      .flatMap((element) =>
+        Array.from(element.attributes)
+          .filter((attribute) => {
+            const name = attribute.name.toLowerCase();
+            const value = attribute.value.trim().toLowerCase();
+            return (
+              name.startsWith("on") ||
+              (["action", "formaction", "href", "src", "xlink:href"].includes(name) &&
+                /^(?:javascript:|data:text\/html)/u.test(value))
+            );
+          })
+          .map((attribute) => `${element.tagName}:${attribute.name}`),
+      )
+      .concat(
+        Array.from(parsed.querySelectorAll("script,iframe,object,embed,meta[http-equiv='refresh']")).map(
+          (element) => element.tagName,
+        ),
+      );
   });
   expect(activeMarkup).toEqual([]);
 
@@ -173,7 +220,8 @@ test("real compile renders and all six authenticated artifacts have valid signat
     const bytes = await import("node:fs/promises").then(({ readFile }) => readFile(path!));
     expect(bytes.byteLength).toBeGreaterThan(0);
     if (kind === "pptx") expect([...bytes.subarray(0, 2)]).toEqual([0x50, 0x4b]);
-    else if (kind === "html") expect(bytes.toString("utf8").trimStart().toLowerCase()).toMatch(/^<!doctype html|^<html/u);
+    else if (kind === "html")
+      expect(bytes.toString("utf8").trimStart().toLowerCase()).toMatch(/^<!doctype html|^<html/u);
     else expect(() => JSON.parse(bytes.toString("utf8"))).not.toThrow();
     if (kind === "deckspec") exportedDeckSpec = bytes;
   }
@@ -193,7 +241,9 @@ test("real compile renders and all six authenticated artifacts have valid signat
   expect(consoleProblems).toEqual([]);
 });
 
-test("compiler canvas keeps idle overlay empty and reveals Keynote-like gap chrome and inline text edit", async ({ page }) => {
+test("compiler canvas keeps idle overlay empty and reveals Keynote-like gap chrome and inline text edit", async ({
+  page,
+}) => {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await openStudio(page);
@@ -230,7 +280,9 @@ test("compiler canvas keeps idle overlay empty and reveals Keynote-like gap chro
   expect(pageErrors).toEqual([]);
 });
 
-test("compiler canvas selection follows stable IDs and generated TSX remains available without write-back", async ({ page }) => {
+test("compiler canvas selection follows stable IDs and generated TSX remains available without write-back", async ({
+  page,
+}) => {
   await openStudio(page);
   const preview = page.locator(".studio-preview-frame");
   await expect(preview).toHaveAttribute("sandbox", "allow-same-origin");
@@ -243,8 +295,20 @@ test("compiler canvas selection follows stable IDs and generated TSX remains ava
   const titleBounds = await titleNode.boundingBox();
   expect(titleBounds).not.toBeNull();
   await page.mouse.click(titleBounds!.x + titleBounds!.width / 2, titleBounds!.y + titleBounds!.height / 2);
-  await expect.poll(() => canvas.locator("[data-pptx-ui-studio-selected='true']").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-node-id")))).toEqual(["studio-metrics--header--title"]);
-  await expect.poll(() => page.getByLabel("Title").evaluate((element) => element.closest("form")?.classList.contains("is-selected") ?? false)).toBe(true);
+  await expect
+    .poll(() =>
+      canvas
+        .locator("[data-pptx-ui-studio-selected='true']")
+        .evaluateAll((elements) => elements.map((element) => element.getAttribute("data-node-id"))),
+    )
+    .toEqual(["studio-metrics--header--title"]);
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Title")
+        .evaluate((element) => element.closest("form")?.classList.contains("is-selected") ?? false),
+    )
+    .toBe(true);
   await expect(titleNode).toHaveAttribute("data-pptx-ui-studio-selected", "true");
   await expect(page.getByText("No source file is linked.", { exact: true })).toBeVisible();
 
@@ -253,7 +317,14 @@ test("compiler canvas selection follows stable IDs and generated TSX remains ava
   const metricBounds = await metricNode.boundingBox();
   expect(metricBounds).not.toBeNull();
   await page.mouse.click(metricBounds!.x + metricBounds!.width / 2, metricBounds!.y + metricBounds!.height / 2);
-  await expect.poll(() => page.getByLabel("Value").first().evaluate((element) => element.closest("form")?.classList.contains("is-selected") ?? false)).toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Value")
+        .first()
+        .evaluate((element) => element.closest("form")?.classList.contains("is-selected") ?? false),
+    )
+    .toBe(true);
   await expect(canvas.locator("style[data-pptx-ui-studio-selection]")).toHaveCount(1);
 
   await page.getByRole("tab", { name: "Code", exact: true }).click();
@@ -262,7 +333,9 @@ test("compiler canvas selection follows stable IDs and generated TSX remains ava
   await expect(page.getByRole("button", { name: "Data", exact: true })).toBeEnabled();
 });
 
-test("editor, edited proof, and import decision surfaces have no serious accessibility violations", async ({ page }) => {
+test("editor, edited proof, and import decision surfaces have no serious accessibility violations", async ({
+  page,
+}) => {
   test.slow(); // Three axe audits and three real compiler runs share this test budget.
   await openStudio(page);
   await expect(page.locator(".studio-preview-frame")).toHaveAttribute("title", /native PowerPoint output/u);
@@ -284,15 +357,27 @@ test("editor, edited proof, and import decision surfaces have no serious accessi
   await expect(dialog).toBeHidden();
 });
 
-test("template bridge explicitly maps fields, preserves the original, and exports a verified copy", async ({ page }) => {
+test("template bridge explicitly maps fields, preserves the original, and exports a verified copy", async ({
+  page,
+}) => {
   test.slow(); // One accessibility audit plus inspection, export, and two downloads.
   await openStudio(page);
   const templateInput = page.locator('input[accept^=".pptx,"]').nth(1);
-  await templateInput.setInputFiles({ name: "broken.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: Buffer.from("not a package") });
-  await expect(page.locator(".studio-import-status.status-error")).toContainText(/failed defensive ZIP validation|could not be inspected|malformed/iu);
+  await templateInput.setInputFiles({
+    name: "broken.pptx",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    buffer: Buffer.from("not a package"),
+  });
+  await expect(page.locator(".studio-import-status.status-error")).toContainText(
+    /failed defensive ZIP validation|could not be inspected|malformed/iu,
+  );
 
   const original = await corporateTemplate();
-  await templateInput.setInputFiles({ name: "corporate.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: original });
+  await templateInput.setInputFiles({
+    name: "corporate.pptx",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    buffer: original,
+  });
   const dialog = page.getByRole("dialog", { name: "Use a PowerPoint template" });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   await expect(dialog).toContainText("Made here");
@@ -332,12 +417,25 @@ test("template bridge explicitly maps fields, preserves the original, and export
   expect([...output.subarray(0, 2)]).toEqual([0x50, 0x4b]);
   const originalZip = await JSZip.loadAsync(original);
   const outputZip = await JSZip.loadAsync(output);
-  expect(await outputZip.file("customXml/e2e-opaque.xml")!.async("string")).toBe(await originalZip.file("customXml/e2e-opaque.xml")!.async("string"));
-  const slideXml = (await Promise.all(Object.keys(outputZip.files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name)).map((name) => outputZip.file(name)!.async("string")))).join("\n");
+  expect(await outputZip.file("customXml/e2e-opaque.xml")!.async("string")).toBe(
+    await originalZip.file("customXml/e2e-opaque.xml")!.async("string"),
+  );
+  const slideXml = (
+    await Promise.all(
+      Object.keys(outputZip.files)
+        .filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name))
+        .map((name) => outputZip.file(name)!.async("string")),
+    )
+  ).join("\n");
   expect(slideXml).toContain("A responsive source with native PowerPoint output.");
   expect(slideXml).toContain("$4.2M");
 
-  const controls = await dialog.locator("button:not(:disabled), select:not(:disabled)").evaluateAll((elements) => elements.map((element) => ({ width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height })));
+  const controls = await dialog.locator("button:not(:disabled), select:not(:disabled)").evaluateAll((elements) =>
+    elements.map((element) => ({
+      width: element.getBoundingClientRect().width,
+      height: element.getBoundingClientRect().height,
+    })),
+  );
   expect(controls.filter((item) => item.width < 44 || item.height < 44)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -359,8 +457,16 @@ test("DeckSpec validation never mutates the current draft and confirmation opens
   const failures: readonly [string, string | Buffer, RegExp][] = [
     ["broken.json", "{", /JSON is invalid/u],
     ["future.json", JSON.stringify({ ...valid, schemaVersion: 999 }), /valid DeckSpec graph/u],
-    ["bad-graph.json", JSON.stringify({ ...valid, structure: { ...(valid.structure as object), rootId: "missing" } }), /valid DeckSpec graph/u],
-    ["revision.json", JSON.stringify({ ...valid, provenance: { ...(valid.provenance as object), revision: "fnv1a64:dead" } }), /revision mismatch/u],
+    [
+      "bad-graph.json",
+      JSON.stringify({ ...valid, structure: { ...(valid.structure as object), rootId: "missing" } }),
+      /valid DeckSpec graph/u,
+    ],
+    [
+      "revision.json",
+      JSON.stringify({ ...valid, provenance: { ...(valid.provenance as object), revision: "fnv1a64:dead" } }),
+      /revision mismatch/u,
+    ],
     ["too-large.json", Buffer.alloc(5 * 1024 * 1024 + 1, 0x20), /5 MiB/u],
   ];
   for (const [name, body, message] of failures) {
@@ -446,7 +552,11 @@ test("keyboard, touch targets, stale gating, and 390px layout remain usable", as
   const geometry = await page.evaluate(() => {
     const controls = Array.from(document.querySelectorAll<HTMLElement>(".studio button:not(:disabled)"))
       .filter((element) => element.getClientRects().length > 0)
-      .map((element) => ({ label: element.textContent?.trim() || element.getAttribute("aria-label"), width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height }));
+      .map((element) => ({
+        label: element.textContent?.trim() || element.getAttribute("aria-label"),
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+      }));
     return {
       viewport: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,

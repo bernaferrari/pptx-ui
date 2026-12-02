@@ -11,9 +11,7 @@ export const deck = (
   <Tailwind config={{ theme: { extend: { colors: { brand: "176B68" } } } }}>
     <Deck layout="wide">
       <Slide className="p-10 gap-5 bg-background">
-        <Text className="text-4xl font-bold text-brand max-lines-1 pptx-overflow-shrink">
-          Native, editable output
-        </Text>
+        <Text className="text-4xl font-bold text-brand max-lines-1 pptx-overflow-shrink">Native, editable output</Text>
       </Slide>
     </Deck>
   </Tailwind>

@@ -1,7 +1,8 @@
 /** @jsxImportSource @pptx-ui/jsx */
 import type { RawElement } from "@pptx-ui/core";
 import { Connector, Deck, Row, Shape, Slide } from "@pptx-ui/jsx";
-import { Badge, Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader, zincTheme } from "@pptx-ui/components";
+import { Badge, Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "@pptx-ui/components";
+import { zincTheme } from "../../themes/zinc.ts";
 
 const rounds = [
   { id: "spring", window: "Jan – Feb", name: "Spring round", detail: "Any community arts project.", fill: "2A9D90" },
@@ -58,17 +59,36 @@ export const deck = (
       <Row id="timeline-deck--rounds" style={{ flexGrow: 1, gap: 56, alignItems: "center" }}>
         {rounds.map((round) => (
           <Card id={`timeline-deck--round-${round.id}`} style={{ flexGrow: 1, flexBasis: 0, height: 200, gap: 14 }}>
-            <Badge id={`timeline-deck--round-${round.id}--window`} variant="outline">{round.window}</Badge>
+            <Badge id={`timeline-deck--round-${round.id}--window`} variant="outline">
+              {round.window}
+            </Badge>
             <CardContent id={`timeline-deck--round-${round.id}--content`} style={{ gap: 6 }}>
-              <CardTitle id={`timeline-deck--round-${round.id}--name`} style={{ fontSize: 22 }}>{round.name}</CardTitle>
-              <CardDescription id={`timeline-deck--round-${round.id}--detail`} style={{ fontSize: 14 }}>{round.detail}</CardDescription>
+              <CardTitle id={`timeline-deck--round-${round.id}--name`} style={{ fontSize: 22 }}>
+                {round.name}
+              </CardTitle>
+              <CardDescription id={`timeline-deck--round-${round.id}--detail`} style={{ fontSize: 14 }}>
+                {round.detail}
+              </CardDescription>
             </CardContent>
-            <Shape id={`timeline-deck--round-${round.id}--bar`} kind="roundRect" fill={round.fill} style={{ height: 4, alignSelf: "stretch", borderRadius: 2 }} />
+            <Shape
+              id={`timeline-deck--round-${round.id}--bar`}
+              kind="roundRect"
+              fill={round.fill}
+              style={{ height: 4, alignSelf: "stretch", borderRadius: 2 }}
+            />
           </Card>
         ))}
       </Row>
-      <Connector id="timeline-deck--round-link-1" from={{ node: "timeline-deck--round-spring", point: "right" }} to={{ node: "timeline-deck--round-summer", point: "left" }} />
-      <Connector id="timeline-deck--round-link-2" from={{ node: "timeline-deck--round-summer", point: "right" }} to={{ node: "timeline-deck--round-autumn", point: "left" }} />
+      <Connector
+        id="timeline-deck--round-link-1"
+        from={{ node: "timeline-deck--round-spring", point: "right" }}
+        to={{ node: "timeline-deck--round-summer", point: "left" }}
+      />
+      <Connector
+        id="timeline-deck--round-link-2"
+        from={{ node: "timeline-deck--round-summer", point: "right" }}
+        to={{ node: "timeline-deck--round-autumn", point: "left" }}
+      />
     </Slide>
   </Deck>
 ) as RawElement;

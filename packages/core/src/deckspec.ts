@@ -45,10 +45,12 @@ export interface DeckSpec {
 }
 
 function isRawElement(value: unknown): value is RawElement {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as RawElement).$$typeof === PPTX_UI_ELEMENT
+  );
 }
 
 function flattenChildren(children: readonly RawChild[]): RawChild[] {
@@ -127,9 +129,15 @@ function stripAuthoringKeys(props: Readonly<Record<string, unknown>>): Record<st
  */
 const ENCODED_ELEMENT_KEY = "$$pptx-ui-element";
 
-function isEncodedElement(value: unknown): value is { readonly type: PrimitiveType; readonly props: unknown; readonly children: unknown } {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    && (value as Record<string, unknown>)[ENCODED_ELEMENT_KEY] === true;
+function isEncodedElement(
+  value: unknown,
+): value is { readonly type: PrimitiveType; readonly props: unknown; readonly children: unknown } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as Record<string, unknown>)[ENCODED_ELEMENT_KEY] === true
+  );
 }
 
 function encodePropValue(value: unknown): unknown {
@@ -225,7 +233,9 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
     nodes[id] = Object.freeze({
       id,
       type: identified.type,
-      props: Object.freeze(encodePropValue(stripAuthoringKeys(identified.props as Record<string, unknown>)) as Record<string, unknown>),
+      props: Object.freeze(
+        encodePropValue(stripAuthoringKeys(identified.props as Record<string, unknown>)) as Record<string, unknown>,
+      ),
       childIds: Object.freeze(childIds),
       ...(identified.key === undefined ? {} : { key: identified.key }),
     });
@@ -318,12 +328,19 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
   if (candidate.format !== DECK_SPEC_FORMAT) return false;
   if (typeof candidate.structure !== "object" || candidate.structure === null) return false;
   if (typeof candidate.structure.rootId !== "string") return false;
-  if (typeof candidate.structure.nodes !== "object" || candidate.structure.nodes === null || Array.isArray(candidate.structure.nodes)) return false;
+  if (
+    typeof candidate.structure.nodes !== "object" ||
+    candidate.structure.nodes === null ||
+    Array.isArray(candidate.structure.nodes)
+  )
+    return false;
   if (typeof candidate.data !== "object" || candidate.data === null || Array.isArray(candidate.data)) return false;
-  if (typeof candidate.assets !== "object" || candidate.assets === null || Array.isArray(candidate.assets)) return false;
+  if (typeof candidate.assets !== "object" || candidate.assets === null || Array.isArray(candidate.assets))
+    return false;
   if (typeof candidate.provenance !== "object" || candidate.provenance === null) return false;
   if (typeof candidate.provenance.revision !== "string") return false;
-  if (typeof candidate.provenance.source !== "undefined" && typeof candidate.provenance.source !== "string") return false;
+  if (typeof candidate.provenance.source !== "undefined" && typeof candidate.provenance.source !== "string")
+    return false;
 
   const nodes = candidate.structure.nodes as Record<string, unknown>;
   const nodeIds = new Set(Object.keys(nodes));
@@ -334,7 +351,11 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
     if (node.id !== id || typeof node.id !== "string" || node.id.length === 0) return false;
     if (typeof node.type !== "string" || !isPrimitiveType(node.type)) return false;
     if (typeof node.props !== "object" || node.props === null || Array.isArray(node.props)) return false;
-    if (!Array.isArray(node.childIds) || node.childIds.some((childId) => typeof childId !== "string" || childId.length === 0 || !nodeIds.has(childId))) return false;
+    if (
+      !Array.isArray(node.childIds) ||
+      node.childIds.some((childId) => typeof childId !== "string" || childId.length === 0 || !nodeIds.has(childId))
+    )
+      return false;
     if (new Set(node.childIds).size !== node.childIds.length) return false;
     if (node.key !== undefined && typeof node.key !== "string") return false;
   }
@@ -366,7 +387,8 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
   const assets = candidate.assets as Record<string, unknown>;
   for (const [id, value] of Object.entries(assets)) {
     const node = nodes[id] as DeckSpecNode | undefined;
-    if (!node || node.type !== "image" || typeof value !== "object" || value === null || Array.isArray(value)) return false;
+    if (!node || node.type !== "image" || typeof value !== "object" || value === null || Array.isArray(value))
+      return false;
     const asset = value as Partial<DeckSpecAsset>;
     if (typeof asset.src !== "string" || asset.src.length === 0) return false;
     for (const key of ["alt", "fit", "exportAs"] as const) {

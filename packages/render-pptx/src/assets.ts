@@ -20,7 +20,14 @@ function isDataUri(value: string): boolean {
 }
 
 const supportedExtensions = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]);
-const supportedDataMediaTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/svg+xml", "image/webp", "image/avif"]);
+const supportedDataMediaTypes = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/svg+xml",
+  "image/webp",
+  "image/avif",
+]);
 const isobmffRiskyBrands = new Set(["avif", "avis", "heic", "heix", "hevc", "hevm", "mif1", "msf1", "jxl "]);
 const extensionByMediaType: Readonly<Record<string, string>> = {
   "image/png": ".png",
@@ -45,9 +52,15 @@ function isRiskyImageContainer(prefix: Uint8Array): boolean {
   const ascii = (start: number, end: number): string => Buffer.from(prefix.subarray(start, end)).toString("ascii");
   if (ascii(0, 4) === "icns") return true;
   if (prefix[0] === 0xff && prefix[1] === 0x0a) return true;
-  if (prefix.length >= 12
-    && prefix[0] === 0x00 && prefix[1] === 0x00 && prefix[2] === 0x00 && prefix[3] === 0x0c
-    && ascii(4, 8) === "JXL ") return true;
+  if (
+    prefix.length >= 12 &&
+    prefix[0] === 0x00 &&
+    prefix[1] === 0x00 &&
+    prefix[2] === 0x00 &&
+    prefix[3] === 0x0c &&
+    ascii(4, 8) === "JXL "
+  )
+    return true;
   return prefix.length >= 12 && ascii(4, 8) === "ftyp" && isobmffRiskyBrands.has(ascii(8, 12));
 }
 
@@ -75,7 +88,8 @@ function decodeDataUri(source: string): NormalizedImageSource {
   const metadata = source.slice(5, comma);
   const metadataParts = metadata.split(";");
   const mediaType = (metadataParts.shift() ?? "").toLowerCase();
-  if (!supportedDataMediaTypes.has(mediaType)) throw new Error(`Unsupported image data media type: ${mediaType || "missing"}.`);
+  if (!supportedDataMediaTypes.has(mediaType))
+    throw new Error(`Unsupported image data media type: ${mediaType || "missing"}.`);
   const extension = extensionByMediaType[mediaType];
   if (!extension) throw new Error(`Unsupported image data media type: ${mediaType}.`);
   const payload = source.slice(comma + 1);
@@ -140,7 +154,9 @@ export async function prepareImage(
   const normalized = await normalizeImageSource(source, cwd);
   const { default: sharp } = await import("sharp");
   if (shouldRasterize(normalized.extension, exportAs, profile)) {
-    const { data, info } = await sharp(normalized.bytes).png({ compressionLevel: 9, palette: false }).toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(normalized.bytes)
+      .png({ compressionLevel: 9, palette: false })
+      .toBuffer({ resolveWithObject: true });
     return {
       width: info.width,
       height: info.height,

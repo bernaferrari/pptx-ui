@@ -9,14 +9,7 @@ import { loadDeckModule } from "@pptx-ui/cli";
 import { renderPresentation } from "@pptx-ui/node";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const decks = [
-  "hero-deck",
-  "title-deck",
-  "metrics-deck",
-  "timeline-deck",
-  "quote-deck",
-  "data-deck",
-];
+const decks = ["hero-deck", "title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
 
 /**
  * Extract each slide's inner-canvas markup from the compiled HTML document the
@@ -29,7 +22,7 @@ function extractSlideHtml(html) {
   const sectionPattern = /<section class="slide-card[^"]*"[^>]*>[\s\S]*?<\/section>/gu;
   for (const match of html.matchAll(sectionPattern)) {
     const section = match[0];
-    const start = section.indexOf("<div class=\"slide\"");
+    const start = section.indexOf('<div class="slide"');
     if (start === -1) continue;
     // Walk forward tracking div nesting to find this element's closing tag.
     const tagPattern = /<\/?div\b[^>]*>/gu;
@@ -77,16 +70,20 @@ for (const deck of decks) {
   const slides = extractSlideHtml(html);
   await writeFile(
     join(outDir, `${deck}.slides.json`),
-    `${JSON.stringify(slides.map((html2, index) => ({ index, html: html2 })), null, 2)}\n`,
+    `${JSON.stringify(
+      slides.map((html2, index) => ({ index, html: html2 })),
+      null,
+      2,
+    )}\n`,
     "utf8",
   );
 
   const stats = result.compile.stats;
-  const ok = errors.length === 0 && warnings.length === 0 && stats.overflowCount === 0
-    && slides.length === stats.slideCount;
+  const ok =
+    errors.length === 0 && warnings.length === 0 && stats.overflowCount === 0 && slides.length === stats.slideCount;
   console.log(
-    `${ok ? "OK  " : "FAIL"} ${deck}: ${stats.slideCount} slides / ${stats.nodeCount} nodes in ${stats.durationMs.toFixed(1)}ms — `
-    + `${errors.length} errors, ${warnings.length} warnings, ${stats.overflowCount} overflows, ${slides.length} snapshots`,
+    `${ok ? "OK  " : "FAIL"} ${deck}: ${stats.slideCount} slides / ${stats.nodeCount} nodes in ${stats.durationMs.toFixed(1)}ms — ` +
+      `${errors.length} errors, ${warnings.length} warnings, ${stats.overflowCount} overflows, ${slides.length} snapshots`,
   );
   for (const diagnostic of [...errors, ...warnings]) {
     console.log(`       ${diagnostic.severity} ${diagnostic.code}: ${diagnostic.message}`);

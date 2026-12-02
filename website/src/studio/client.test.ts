@@ -1,4 +1,9 @@
-import { TEMPLATE_BINDING_FORMAT, TEMPLATE_BINDING_SCHEMA_VERSION, type StudioCompileSuccess, type StudioTemplateInspectSuccess } from "@pptx-ui/core/studio";
+import {
+  TEMPLATE_BINDING_FORMAT,
+  TEMPLATE_BINDING_SCHEMA_VERSION,
+  type StudioCompileSuccess,
+  type StudioTemplateInspectSuccess,
+} from "@pptx-ui/core/studio";
 import { describe, expect, it, vi } from "vitest";
 import { createStudioClient, StudioClientError } from "./client";
 import { createSetTextPatch } from "./patches";
@@ -46,7 +51,10 @@ describe("Studio protocol client", () => {
       });
     });
     const client = createStudioClient({ token: "secret-token", fetch });
-    await expect(client.compile(document, "wide", { documentKey: "editor_alpha" })).resolves.toMatchObject({ ok: true, runId: "run-1" });
+    await expect(client.compile(document, "wide", { documentKey: "editor_alpha" })).resolves.toMatchObject({
+      ok: true,
+      runId: "run-1",
+    });
   });
 
   it("fetches authenticated artifacts as blobs for sandboxed previews", async () => {
@@ -72,7 +80,13 @@ describe("Studio protocol client", () => {
       deckRevision: document.provenance.revision,
       sources: {
         "slide-one--header--title": {
-          authored: { file: "src/deck.tsx", startLine: 8, startColumn: 4, kind: "primitive" as const, fileHash: "a".repeat(64) },
+          authored: {
+            file: "src/deck.tsx",
+            startLine: 8,
+            startColumn: 4,
+            kind: "primitive" as const,
+            fileHash: "a".repeat(64),
+          },
         },
       },
     };
@@ -84,16 +98,45 @@ describe("Studio protocol client", () => {
       expect(body).not.toHaveProperty("relativeFile");
       expect(body).not.toHaveProperty("path");
       expect(body).not.toHaveProperty("outputPath");
-      if (path.endsWith("generated-tsx")) return new Response(JSON.stringify({ ok: true, code: "export const deck = null;", diagnostics: [] }));
-      if (path.endsWith("analyze")) return new Response(JSON.stringify({ supported: true, file: "src/deck.tsx", fileHash: "a".repeat(64), edits: [], explanation: "Safe." }));
-      if (path.endsWith("preview")) return new Response(JSON.stringify({ supported: true, file: "src/deck.tsx", fileHash: "a".repeat(64), edits: [], explanation: "Safe.", token: "0123456789abcdef", diff: "--- a/src/deck.tsx\n+++ b/src/deck.tsx\n" }));
+      if (path.endsWith("generated-tsx"))
+        return new Response(JSON.stringify({ ok: true, code: "export const deck = null;", diagnostics: [] }));
+      if (path.endsWith("analyze"))
+        return new Response(
+          JSON.stringify({
+            supported: true,
+            file: "src/deck.tsx",
+            fileHash: "a".repeat(64),
+            edits: [],
+            explanation: "Safe.",
+          }),
+        );
+      if (path.endsWith("preview"))
+        return new Response(
+          JSON.stringify({
+            supported: true,
+            file: "src/deck.tsx",
+            fileHash: "a".repeat(64),
+            edits: [],
+            explanation: "Safe.",
+            token: "0123456789abcdef",
+            diff: "--- a/src/deck.tsx\n+++ b/src/deck.tsx\n",
+          }),
+        );
       return new Response(JSON.stringify({ applied: false, cancelled: true }));
     });
     const client = createStudioClient({ token: "secret-token", fetch });
     await expect(client.generatedTsx(document)).resolves.toMatchObject({ ok: true });
-    await expect(client.analyzeSourceWriteback({ document, sourceMap, patch })).resolves.toMatchObject({ supported: true });
-    await expect(client.previewSourceWriteback({ document, sourceMap, patch })).resolves.toMatchObject({ supported: true, token: "0123456789abcdef" });
-    await expect(client.applySourceWriteback("0123456789abcdef", false)).resolves.toEqual({ applied: false, cancelled: true });
+    await expect(client.analyzeSourceWriteback({ document, sourceMap, patch })).resolves.toMatchObject({
+      supported: true,
+    });
+    await expect(client.previewSourceWriteback({ document, sourceMap, patch })).resolves.toMatchObject({
+      supported: true,
+      token: "0123456789abcdef",
+    });
+    await expect(client.applySourceWriteback("0123456789abcdef", false)).resolves.toEqual({
+      applied: false,
+      cancelled: true,
+    });
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
@@ -104,16 +147,19 @@ describe("Studio protocol client", () => {
       expect(init?.method).toBe("POST");
       expect(new Headers(init?.headers).get("Content-Type")).toContain("presentationml.presentation");
       expect(init?.body).toBeInstanceOf(Blob);
-      return new Response(JSON.stringify({
-        ok: true,
-        tier: "owned-pptx",
-        message: "PPTX UI-owned PPTX — lossless source round trip",
-        document,
-        target: "portrait",
-        revision: document.provenance.revision,
-        generator: { package: "@pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
-        slideCount: 2,
-      }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          tier: "owned-pptx",
+          message: "PPTX UI-owned PPTX — lossless source round trip",
+          document,
+          target: "portrait",
+          revision: document.provenance.revision,
+          generator: { package: "@pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
+          slideCount: 2,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
     });
     const client = createStudioClient({ token: "secret-token", fetch });
     await expect(client.importOwnedPptx(new Blob(["pptx bytes"]))).resolves.toMatchObject({
@@ -139,8 +185,31 @@ describe("Studio protocol client", () => {
         theme: null,
         fonts: [],
         masters: [{ id: "master-1", name: "Master", layoutIds: ["layout-1"] }],
-        layouts: [{ id: "layout-1", masterId: "master-1", name: "Title", type: "title", background: { kind: "none" }, placeholderIds: ["placeholder-1"], support: "supported" }],
-        placeholders: [{ id: "placeholder-1", masterId: "master-1", layoutId: "layout-1", name: "Title", type: "title", bounds: { x: 40, y: 40, width: 880, height: 100 }, acceptedContentKinds: ["text"], support: "supported", required: false, sourceIndex: 1 }],
+        layouts: [
+          {
+            id: "layout-1",
+            masterId: "master-1",
+            name: "Title",
+            type: "title",
+            background: { kind: "none" },
+            placeholderIds: ["placeholder-1"],
+            support: "supported",
+          },
+        ],
+        placeholders: [
+          {
+            id: "placeholder-1",
+            masterId: "master-1",
+            layoutId: "layout-1",
+            name: "Title",
+            type: "title",
+            bounds: { x: 40, y: 40, width: 880, height: 100 },
+            acceptedContentKinds: ["text"],
+            support: "supported",
+            required: false,
+            sourceIndex: 1,
+          },
+        ],
         diagnostics: [],
       },
       previewSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
@@ -152,32 +221,65 @@ describe("Studio protocol client", () => {
       if (input === "/api/studio/templates/template-1/export") {
         const body = JSON.parse(String(init?.body)) as { binding: { layoutId: string } };
         expect(body.binding.layoutId).toBe("layout-1");
-        return new Response(JSON.stringify({ ok: false, tier: "template-bridge", code: "MISSING_PLACEHOLDER", message: "fixture", diagnostics: [] }), { status: 422 });
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            tier: "template-bridge",
+            code: "MISSING_PLACEHOLDER",
+            message: "fixture",
+            diagnostics: [],
+          }),
+          { status: 422 },
+        );
       }
       expect(input).toBe("/api/studio/templates/template-1/original");
       return new Response(Uint8Array.from([0x50, 0x4b]));
     });
     const client = createStudioClient({ token: "secret-token", fetch });
-    await expect(client.inspectTemplate(new Blob(["pptx"]))).resolves.toMatchObject({ ok: true, templateId: "template-1" });
-    const binding = { schemaVersion: TEMPLATE_BINDING_SCHEMA_VERSION, format: TEMPLATE_BINDING_FORMAT, templateHash: inspected.spec.templateHash, sourceRevision: document.provenance.revision, layoutId: "layout-1", bindings: [] };
-    await expect(client.exportTemplate("template-1", { document, binding })).resolves.toMatchObject({ ok: false, tier: "template-bridge" });
+    await expect(client.inspectTemplate(new Blob(["pptx"]))).resolves.toMatchObject({
+      ok: true,
+      templateId: "template-1",
+    });
+    const binding = {
+      schemaVersion: TEMPLATE_BINDING_SCHEMA_VERSION,
+      format: TEMPLATE_BINDING_FORMAT,
+      templateHash: inspected.spec.templateHash,
+      sourceRevision: document.provenance.revision,
+      layoutId: "layout-1",
+      bindings: [],
+    };
+    await expect(client.exportTemplate("template-1", { document, binding })).resolves.toMatchObject({
+      ok: false,
+      tier: "template-bridge",
+    });
     await expect(client.templateArtifact(inspected.originalUrl)).resolves.toMatchObject({ size: 2 });
-    await expect(client.templateArtifact("https://example.test/original.pptx")).rejects.toMatchObject({ kind: "protocol" });
+    await expect(client.templateArtifact("https://example.test/original.pptx")).rejects.toMatchObject({
+      kind: "protocol",
+    });
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("rejects malformed service responses instead of trusting them", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(JSON.stringify({ ok: true, path: "/tmp/deck.pptx" })));
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify({ ok: true, path: "/tmp/deck.pptx" })),
+    );
     const client = createStudioClient({ fetch });
-    await expect(client.compile(studioTestDocument(), "wide")).rejects.toMatchObject({ kind: "protocol" } satisfies Partial<StudioClientError>);
+    await expect(client.compile(studioTestDocument(), "wide")).rejects.toMatchObject({
+      kind: "protocol",
+    } satisfies Partial<StudioClientError>);
   });
 
   it("bounds requests with a timeout", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>((_input, init) => new Promise((_resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
-    }));
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+        }),
+    );
     const client = createStudioClient({ fetch, timeoutMs: 5 });
-    await expect(client.compile(studioTestDocument(), "wide")).rejects.toMatchObject({ kind: "timeout" } satisfies Partial<StudioClientError>);
+    await expect(client.compile(studioTestDocument(), "wide")).rejects.toMatchObject({
+      kind: "timeout",
+    } satisfies Partial<StudioClientError>);
   });
 
   it("refuses absolute or traversal-prone base paths", () => {

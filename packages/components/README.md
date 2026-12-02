@@ -4,11 +4,11 @@ Slide parts, patterns and themes that export as native, editable PowerPoint obje
 
 ## Choose an entry point
 
-| How you write the deck | Where to import components |
-| --- | --- |
-| React 19.3 in a Node build | `@pptx-ui/node` exports deck primitives, components, their prop types and `renderPresentation`. |
+| How you write the deck                     | Where to import components                                                                                |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| React 19.3 in a Node build                 | `@pptx-ui/node` exports deck primitives, components, their prop types and `renderPresentation`.           |
 | React 19.3 with separate compiler packages | `@pptx-ui/react` for deck primitives and `@pptx-ui/components/react` for components and their prop types. |
-| Semantic JSX | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes. |
+| Semantic JSX                               | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes.                   |
 
 Both entry points produce the same deck tree and the same IDs.
 
@@ -19,10 +19,10 @@ Both entry points produce the same deck tree and the same IDs.
 ```tsx
 /** @jsxImportSource @pptx-ui/jsx */
 import { Chart, Deck, Row, Slide } from "@pptx-ui/jsx";
-import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, zincTheme } from "@pptx-ui/components";
+import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@pptx-ui/components";
 
 export const deck = (
-  <Deck id="store-review" theme={zincTheme} layout="wide">
+  <Deck id="store-review" layout="wide">
     <Slide id="sales" style={{ padding: 44 }}>
       <Row id="sales--cards" style={{ flexGrow: 1, gap: 16 }}>
         <Card id="sales--card" style={{ flexGrow: 1, flexBasis: 0 }}>
@@ -31,12 +31,22 @@ export const deck = (
             <CardDescription id="sales--description">Thousands of dollars, last four weeks</CardDescription>
           </CardHeader>
           <CardContent id="sales--content">
-            <Chart id="sales--chart" kind="bar" stacked style={{ flexGrow: 1 }}
+            <Chart
+              id="sales--chart"
+              kind="bar"
+              stacked
+              style={{ flexGrow: 1 }}
               categories={["W1", "W2", "W3", "W4"]}
-              series={[{ name: "In store", values: [212, 220, 205, 231] }, { name: "Online", values: [38, 41, 47, 52] }]} />
+              series={[
+                { name: "In store", values: [212, 220, 205, 231] },
+                { name: "Online", values: [38, 41, 47, 52] },
+              ]}
+            />
           </CardContent>
           <CardFooter id="sales--footer">
-            <Badge id="sales--trend" variant="success">Online +37%</Badge>
+            <Badge id="sales--trend" variant="success">
+              Online +37%
+            </Badge>
           </CardFooter>
         </Card>
       </Row>
@@ -45,13 +55,13 @@ export const deck = (
 );
 ```
 
-| Part | Use it for | Options |
-| --- | --- | --- |
-| `Card` | A bordered surface | `variant`: `default` (border and small shadow), `muted`, `ghost`, `inverted` |
-| `CardHeader`, `CardContent`, `CardFooter` | The card's three regions | `style` |
-| `CardTitle`, `CardDescription` | Heading and muted supporting text | `style`; both shrink to fit within two or three lines |
-| `Badge` | A word or two of status, sized to its text | `variant`: `default`, `secondary`, `outline`, `success`, `warning`, `destructive` |
-| `Separator` | A hairline rule | `orientation`, `color` (theme border by default), `thickness` (1 pt) |
+| Part                                      | Use it for                                 | Options                                                                           |
+| ----------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| `Card`                                    | A bordered surface                         | `variant`: `default` (border and small shadow), `muted`, `ghost`, `inverted`      |
+| `CardHeader`, `CardContent`, `CardFooter` | The card's three regions                   | `style`                                                                           |
+| `CardTitle`, `CardDescription`            | Heading and muted supporting text          | `style`; both shrink to fit within two or three lines                             |
+| `Badge`                                   | A word or two of status, sized to its text | `variant`: `default`, `secondary`, `outline`, `success`, `warning`, `destructive` |
+| `Separator`                               | A hairline rule                            | `orientation`, `color` (theme border by default), `thickness` (1 pt)              |
 
 Every part takes an optional `id`. Give one to anything an edit must find by name. A `Badge` named `trend` has its text at `trend--label`.
 
@@ -62,10 +72,10 @@ Every part takes an optional `id`. Give one to anything an edit must find by nam
 ```tsx
 /** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide } from "@pptx-ui/jsx";
-import { Flowchart, zincTheme } from "@pptx-ui/components";
+import { Flowchart } from "@pptx-ui/components";
 
 export const deck = (
-  <Deck id="review-process" theme={zincTheme} layout="wide">
+  <Deck id="review-process" layout="wide">
     <Slide id="process" style={{ padding: 44, justifyContent: "center" }}>
       <Flowchart
         id="flow"
@@ -88,14 +98,14 @@ export const deck = (
 );
 ```
 
-| Option | Default | Notes |
-| --- | --- | --- |
-| `direction` | `right` | `down` for a vertical flow |
-| `routing` | `elbow` | `curved` or `straight`; an edge can override it |
+| Option                    | Default                   | Notes                                                               |
+| ------------------------- | ------------------------- | ------------------------------------------------------------------- |
+| `direction`               | `right`                   | `down` for a vertical flow                                          |
+| `routing`                 | `elbow`                   | `curved` or `straight`; an edge can override it                     |
 | `nodeWidth`, `nodeHeight` | 150, 54 (70 with details) | Node text shrinks with the chart but never below its role's minimum |
-| `gap`, `rankGap` | 28, 64 | Space between nodes in a rank, and between ranks |
-| Node `shape` | `box` | `pill` for start and end points, `decision` for a diamond |
-| Node `tone` | `neutral` | `primary`, `accent`, `info`, `warning`, `danger` |
+| `gap`, `rankGap`          | 28, 64                    | Space between nodes in a rank, and between ranks                    |
+| Node `shape`              | `box`                     | `pill` for start and end points, `decision` for a diamond           |
+| Node `tone`               | `neutral`                 | `primary`, `accent`, `info`, `warning`, `danger`                    |
 
 A node named `check` in a chart named `flow` is `flow--check`, with its text at `flow--check--label`. For two or three boxes you place yourself, use `Connector` directly. See [Connect nodes with arrows](../node/docs/authoring.md#connect-nodes-with-arrows).
 
@@ -103,20 +113,20 @@ A node named `check` in a chart named `flow` is `flow--check`, with its text at 
 
 Patterns are whole slides with content budgets.
 
-| Pattern | Slide |
-| --- | --- |
-| `HeroSlide` | Cover or section opener: eyebrow, title, description |
-| `MetricGridSlide` | Two to four headline numbers under a title |
-| `PipelineSlide` | Three or four numbered steps joined by arrows |
+| Pattern                        | Slide                                                            |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `HeroSlide`                    | Cover or section opener: eyebrow, title, description             |
+| `MetricGridSlide`              | Two to four headline numbers under a title                       |
+| `PipelineSlide`                | Three or four numbered steps joined by arrows                    |
 | `EvidenceGapContributionSlide` | Evidence, gap and contribution side by side, for a research talk |
 
 ```tsx
 /** @jsxImportSource @pptx-ui/jsx */
 import { Deck } from "@pptx-ui/jsx";
-import { HeroSlide, MetricGridSlide, researchTheme } from "@pptx-ui/components";
+import { HeroSlide, MetricGridSlide } from "@pptx-ui/components";
 
 export const deck = (
-  <Deck id="quarterly" theme={researchTheme} layout="wide">
+  <Deck id="quarterly" layout="wide">
     <HeroSlide
       id="hero"
       eyebrow="QUARTERLY REVIEW"
@@ -140,14 +150,21 @@ The smaller building blocks behind the patterns are exported too: `Surface`, `Te
 
 ## Pick a theme
 
-| Theme | Look |
-| --- | --- |
-| `zincTheme` | Neutral, shadcn's zinc palette with its chart colors and small radii |
-| `researchTheme` | Light gray paper with navy ink, for talks and briefings |
-| `midnightTheme` | Dark navy slides with light ink |
-| `createBrandTheme({ … })` | Your own colors on the same semantic tokens |
+Themes are source you own, not library exports. Copy one into your project and change any value:
 
-Components read tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To bring an existing shadcn stylesheet, see [Theming](../node/docs/theming.md).
+```bash
+pptx-ui add zinc-theme --registry registry/registry.json --root .
+```
+
+That writes `themes/zinc.ts`. Import it and pass it to the deck: `<Deck theme={zincTheme}>`.
+
+| Registry item    | Look                                                      |
+| ---------------- | --------------------------------------------------------- |
+| `zinc-theme`     | Neutral, after shadcn/ui's zinc palette, with small radii |
+| `research-theme` | Light gray paper with navy ink, for talks and briefings   |
+| `midnight-theme` | Dark navy slides with light ink                           |
+
+To start from your own colors, build a theme with `createBrandTheme({ primary, background, … })`. It derives readable text and border colors for you. Components read semantic tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To reuse your app's shadcn/ui palette, see [`@pptx-ui/shadcn`](../node/docs/theming.md).
 
 ## Own the source
 
@@ -157,7 +174,7 @@ Copy a component into your project to change it:
 pptx-ui add card --registry registry/registry.json --root .
 ```
 
-The registry includes `card`, `metric-grid`, `quote-layout`, `connector-flow`, `data-table-chart`, `evidence-gap-contribution`, `research-theme` and `research-deck`.
+The registry includes `card`, `metric-grid`, `quote-layout`, `connector-flow`, `data-table-chart`, `evidence-gap-contribution`, `research-deck` and the three themes.
 
 ## Wrap a component
 
@@ -181,16 +198,16 @@ export const note = (
 
 Give a component an explicit `id` when a patch or a Studio selection must find the same content after a layout change. Its editable text gets IDs derived from it:
 
-| Component | Editable text IDs for a component named `item` |
-| --- | --- |
-| `TextBlock` | `item` |
-| `Pill` | `item--label` |
-| `Badge` | `item--label` |
-| `CodeBlock` | `item--code` |
-| `FeatureRow` | `item--mark`, `item--title`, `item--detail` |
-| `StepCard` | `item--number`, `item--title`, `item--description`. Providing `output` also creates `item--output-label` and `item--output`. |
-| `MetricCard` | `item--value`, `item--label`, and `item--detail` when supplied |
-| `Flowchart` | `item--<node>--label`, and `item--<node>--detail` when supplied |
-| `CardTitle`, `CardDescription` | The `id` you pass |
+| Component                      | Editable text IDs for a component named `item`                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `TextBlock`                    | `item`                                                                                                                       |
+| `Pill`                         | `item--label`                                                                                                                |
+| `Badge`                        | `item--label`                                                                                                                |
+| `CodeBlock`                    | `item--code`                                                                                                                 |
+| `FeatureRow`                   | `item--mark`, `item--title`, `item--detail`                                                                                  |
+| `StepCard`                     | `item--number`, `item--title`, `item--description`. Providing `output` also creates `item--output-label` and `item--output`. |
+| `MetricCard`                   | `item--value`, `item--label`, and `item--detail` when supplied                                                               |
+| `Flowchart`                    | `item--<node>--label`, and `item--<node>--detail` when supplied                                                              |
+| `CardTitle`, `CardDescription` | The `id` you pass                                                                                                            |
 
 These IDs name semantic nodes in DeckSpec. Writing a patch back into a TSX file also needs the source write-back adapter to support that component and operation.

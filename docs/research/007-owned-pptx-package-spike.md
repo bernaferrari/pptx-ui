@@ -71,15 +71,15 @@ filesystem path or remote URL.
 
 ## Spike and compatibility results
 
-| Path | Environment/result | Owned source result |
-|---|---|---|
-| PptxGenJS 4.0.1 → JSZip 3.10.1 → reader | automated, macOS/Node 22 | exact payload, hash, IDs, and revision recovered |
-| `unzip -t` | automated | package valid |
-| Native text/table/chart structure | automated | native OOXML objects and semantic names retained |
-| LibreOfficeDev 26.8.0.0.alpha0 open/export to PPTX | automated probe | valid PPTX, but custom XML was stripped; reader reports `no-source` |
-| Microsoft PowerPoint 14.5 on macOS | installation/version probed only | save preservation unverified |
-| Keynote | unavailable in this environment | unverified |
-| Google Slides import/export | manual service access unavailable | unverified |
+| Path                                               | Environment/result                | Owned source result                                                 |
+| -------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| PptxGenJS 4.0.1 → JSZip 3.10.1 → reader            | automated, macOS/Node 22          | exact payload, hash, IDs, and revision recovered                    |
+| `unzip -t`                                         | automated                         | package valid                                                       |
+| Native text/table/chart structure                  | automated                         | native OOXML objects and semantic names retained                    |
+| LibreOfficeDev 26.8.0.0.alpha0 open/export to PPTX | automated probe                   | valid PPTX, but custom XML was stripped; reader reports `no-source` |
+| Microsoft PowerPoint 14.5 on macOS                 | installation/version probed only  | save preservation unverified                                        |
+| Keynote                                            | unavailable in this environment   | unverified                                                          |
+| Google Slides import/export                        | manual service access unavailable | unverified                                                          |
 
 LibreOffice stripping is explicit product information, not an unexplained test
 result. The alpha guarantee is lossless reopen of an unchanged PPTX UI-generated

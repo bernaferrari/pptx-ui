@@ -30,9 +30,10 @@ export class SkiaTextMeasurer extends BaseTextMeasurer {
   protected override resolveFont(requested: string): ResolvedFontFamily {
     const cached = this.families.get(requested);
     if (cached) return cached;
-    const resolved = !Object.hasOwn(this.fontAliases, requested) && this.fontLibrary.has(requested)
-      ? { requested, used: requested, substituted: false, missing: false }
-      : super.resolveFont(requested);
+    const resolved =
+      !Object.hasOwn(this.fontAliases, requested) && this.fontLibrary.has(requested)
+        ? { requested, used: requested, substituted: false, missing: false }
+        : super.resolveFont(requested);
     this.families.set(requested, resolved);
     return resolved;
   }

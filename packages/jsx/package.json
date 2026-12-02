@@ -3,7 +3,10 @@
   "version": "0.0.0-alpha.3",
   "description": "Zero-dependency JSX runtime and primitive components for PPTX UI.",
   "license": "MIT",
-  "engines": { "node": ">=24.15" },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -21,15 +24,14 @@
       "import": "./dist/jsx-runtime.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
-  ],
-  "dependencies": {
-    "@pptx-ui/core": "workspace:*"
-  },
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24.15"
   }
 }

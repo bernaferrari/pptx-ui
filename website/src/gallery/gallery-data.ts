@@ -46,7 +46,8 @@ import metricsSource from "../../../examples/gallery/metrics-deck/deck.tsx?raw";
 const metricsDeck: GalleryDeck = {
   id: "metrics-deck",
   name: "Metric grid",
-  blurb: "Bike-share results from the MetricGridSlide pattern on the neutral zinc theme. Every number is editable text.",
+  blurb:
+    "Bike-share results from the MetricGridSlide pattern on the neutral zinc theme. Every number is editable text.",
   slides: metricsSlides,
   source: metricsSource,
   downloadUrl: "/gallery/metrics-deck/metrics-deck.pptx",
@@ -78,10 +79,4 @@ const quoteDeck: GalleryDeck = {
 
 import { dataDeck } from "./data-deck";
 
-export const galleryDecks: readonly GalleryDeck[] = [
-  titleDeck,
-  metricsDeck,
-  timelineDeck,
-  quoteDeck,
-  dataDeck,
-];
+export const galleryDecks: readonly GalleryDeck[] = [titleDeck, metricsDeck, timelineDeck, quoteDeck, dataDeck];

@@ -28,10 +28,14 @@ describe("Studio artifact downloads", () => {
   });
 
   it("checks real artifact signatures and rejects malformed content", async () => {
-    await expect(validateArtifactBlob("pptx", new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])]))).resolves.toBeUndefined();
+    await expect(
+      validateArtifactBlob("pptx", new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04])])),
+    ).resolves.toBeUndefined();
     await expect(validateArtifactBlob("pptx", new Blob(["no"]))).rejects.toThrow(/ZIP package/u);
-    await expect(validateArtifactBlob("html", new Blob(["<!doctype html><title>Preview</title>"]))).resolves.toBeUndefined();
-    await expect(validateArtifactBlob("manifest", new Blob(["{\"ok\":true}"]))).resolves.toBeUndefined();
+    await expect(
+      validateArtifactBlob("html", new Blob(["<!doctype html><title>Preview</title>"])),
+    ).resolves.toBeUndefined();
+    await expect(validateArtifactBlob("manifest", new Blob(['{"ok":true}']))).resolves.toBeUndefined();
     await expect(validateArtifactBlob("diagnostics", new Blob(["not json"]))).rejects.toThrow(/valid JSON/u);
   });
 

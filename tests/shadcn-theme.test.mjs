@@ -7,8 +7,8 @@ import JSZip from "jszip";
 import { DeckSourceLoader } from "../packages/cli/dist/source-loader.js";
 import { Deck, Slide, Shape } from "@pptx-ui/jsx";
 import { defineTheme, resolveColorToken, token } from "@pptx-ui/core";
-import { compileClassName } from "@pptx-ui/tailwind";
-import { importShadcnTheme } from "@pptx-ui/tailwind/shadcn";
+import { compileClassName, themeUtilities } from "@pptx-ui/tailwind";
+import { importShadcnTheme } from "@pptx-ui/shadcn";
 import { readGuide, renderPresentation } from "@pptx-ui/node";
 
 const css = `
@@ -36,20 +36,31 @@ test("shadcn themes resolve aliases, named colors, scoped overrides, legacy HSL 
   assert.equal(light.theme.colors.primaryForeground, "FFFFFF");
   assert.deepEqual({ ...light.theme.radii }, { lg: 7.5, sm: 6, xl: 10.5 });
   assert.deepEqual(light.diagnostics, []);
-  const style = compileClassName("bg-event rounded-xl", light.config, { nodeType: "box" }).style;
+  assert.deepEqual(
+    Object.keys(light),
+    ["theme", "diagnostics"],
+    "the importer returns a theme, with no Tailwind config",
+  );
+  const style = compileClassName("bg-event rounded-xl", themeUtilities(light.theme), { nodeType: "box" }).style;
   assert.equal(style.backgroundColor.path, "colors.event");
   assert.equal(style.borderRadius.path, "radii.xl");
   assert.throws(() => importShadcnTheme(css, { mode: "dark" }), /--border.*compositeOn/u);
   const dark = importShadcnTheme(css, { mode: "dark", compositeOn: "background" });
   assert.equal(dark.theme.colors.border, "404040");
-  assert.deepEqual(dark.diagnostics.map((item) => item.variable), ["--border"]);
+  assert.deepEqual(
+    dark.diagnostics.map((item) => item.variable),
+    ["--border"],
+  );
   assert.equal(importShadcnTheme(css, { rootFontSize: 20 }).theme.radii.lg, 9.375);
 });
 
 test("unresolved palette values, cycles and missing schemes identify the failing input", () => {
   assert.throws(() => importShadcnTheme(":root { --primary: var(--lost); }"), /--primary.*--lost/u);
   assert.throws(() => importShadcnTheme(":root { --primary: papaya-blue; }"), /--primary.*papaya-blue/u);
-  assert.throws(() => importShadcnTheme(":root { --primary: var(--other); --other: var(--primary); }"), /--primary.*cycle/u);
+  assert.throws(
+    () => importShadcnTheme(":root { --primary: var(--other); --other: var(--primary); }"),
+    /--primary.*cycle/u,
+  );
   assert.throws(() => importShadcnTheme(":root { --primary: red; --radius: 25%; }"), /--radius.*25%/u);
   assert.throws(() => importShadcnTheme(":root { --primary: red; }", { mode: "dark" }), /no .dark palette/u);
 });
@@ -57,10 +68,13 @@ test("unresolved palette values, cycles and missing schemes identify the failing
 test("native shape paints accept imported color names and diagnose unknown names", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-shadcn-shape-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const { config, theme } = importShadcnTheme(css);
-  const shape = (fill) => Deck({ theme, children: Slide({ children:
-    Shape({ id: "lamp", kind: "ellipse", fill, style: { width: 20, height: 20 } }),
-  }) });
+  const { theme } = importShadcnTheme(css);
+  const config = themeUtilities(theme);
+  const shape = (fill) =>
+    Deck({
+      theme,
+      children: Slide({ children: Shape({ id: "lamp", kind: "ellipse", fill, style: { width: 20, height: 20 } }) }),
+    });
   const options = { outputPath: join(dir, "shape.pptx"), strict: true };
   await assert.rejects(renderPresentation(shape("evnt"), options), /"evnt".*deck theme/u);
   const named = await renderPresentation(shape("event"), options);
@@ -83,7 +97,10 @@ test("the installed React example tracks stylesheet edits and exports actual nat
   await writeFile(stylesheet, css);
   const loader = new DeckSourceLoader(join(dir, "compiled"));
   const seen = new Set();
-  for (const [expected, palette] of [["0068B2", css], ["176B68", css.replace("oklch(0.5 0.15 245)", "#176b68")]]) {
+  for (const [expected, palette] of [
+    ["0068B2", css],
+    ["176B68", css.replace("oklch(0.5 0.15 245)", "#176b68")],
+  ]) {
     await writeFile(stylesheet, palette);
     const source = await loader.load(entry, (path) => seen.add(path));
     const outputPath = join(dir, "deck.pptx");

@@ -17,14 +17,24 @@ import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
 import { renderHtml } from "@pptx-ui/render-html";
 import { renderPptx } from "@pptx-ui/render-pptx";
 import { installFromRegistry, validateRegistryTree, type InstallRegistryResult } from "@pptx-ui/registry";
-import { createLayoutSnapshot, diffLayoutSnapshots, type LayoutDifference, type LayoutSnapshot } from "@pptx-ui/testing";
+import {
+  createLayoutSnapshot,
+  diffLayoutSnapshots,
+  type LayoutDifference,
+  type LayoutSnapshot,
+} from "@pptx-ui/testing";
 import { DeckSourceLoader, loadDeckModule, type PreviewErrorDiagnostic } from "./source-loader.js";
 import { PreviewSourceWatchers } from "./preview-source-watchers.js";
 import { injectPreviewClient, renderBuildErrorPage } from "./preview-workbench.js";
 
 export { DeckSourceLoader, getTranspileCount, loadDeckModule } from "./source-loader.js";
 
-export { startStudioServer, type StartStudioServerOptions, type StudioServerHandle, type StudioServerLimits } from "./studio-server.js";
+export {
+  startStudioServer,
+  type StartStudioServerOptions,
+  type StudioServerHandle,
+  type StudioServerLimits,
+} from "./studio-server.js";
 
 export type LayoutEngineName = "static" | "yoga";
 export type TextMeasurerName = "skia" | "heuristic";
@@ -64,19 +74,14 @@ export function previewErrorDiagnostics(error: unknown): PreviewErrorDiagnostic[
       if (typeof candidate !== "object" || candidate === null) continue;
       const record = candidate as { message?: unknown; file?: unknown; line?: unknown; source?: unknown };
       if (typeof record.message !== "string") continue;
-      const source = typeof record.source === "object" && record.source !== null
-        ? record.source as { file?: unknown; line?: unknown }
-        : undefined;
-      const file = typeof record.file === "string"
-        ? record.file
-        : typeof source?.file === "string"
-          ? source.file
+      const source =
+        typeof record.source === "object" && record.source !== null
+          ? (record.source as { file?: unknown; line?: unknown })
           : undefined;
-      const line = typeof record.line === "number"
-        ? record.line
-        : typeof source?.line === "number"
-          ? source.line
-          : undefined;
+      const file =
+        typeof record.file === "string" ? record.file : typeof source?.file === "string" ? source.file : undefined;
+      const line =
+        typeof record.line === "number" ? record.line : typeof source?.line === "number" ? source.line : undefined;
       entries.push({
         message: record.message,
         ...(file === undefined ? {} : { file }),
@@ -91,7 +96,11 @@ export function previewErrorDiagnostics(error: unknown): PreviewErrorDiagnostic[
       const file = typeof record.file === "string" ? record.file : undefined;
       const line = typeof record.line === "number" ? record.line : undefined;
       if (file !== undefined || line !== undefined) {
-        entries.push({ message: error.message, ...(file === undefined ? {} : { file }), ...(line === undefined ? {} : { line }) });
+        entries.push({
+          message: error.message,
+          ...(file === undefined ? {} : { file }),
+          ...(line === undefined ? {} : { line }),
+        });
       }
     }
   }
@@ -108,7 +117,10 @@ export function createTextMeasurer(name: TextMeasurerName = "skia"): TextMeasure
 }
 
 function sourceName(modulePath: string): string {
-  return basename(modulePath).replace(/\.(mjs|cjs|js|tsx|ts|jsx)$/iu, "").replace(/[^a-z0-9-_]+/giu, "-").toLowerCase();
+  return basename(modulePath)
+    .replace(/\.(mjs|cjs|js|tsx|ts|jsx)$/iu, "")
+    .replace(/[^a-z0-9-_]+/giu, "-")
+    .toLowerCase();
 }
 
 /**
@@ -118,7 +130,13 @@ function sourceName(modulePath: string): string {
  */
 function outputName(value: string): string {
   const name = value.trim();
-  if (name.length === 0 || name === "." || name === ".." || /[\u0000-\u001f\u007f]/u.test(name) || /[\\/]/u.test(name)) {
+  if (
+    name.length === 0 ||
+    name === "." ||
+    name === ".." ||
+    /[\u0000-\u001f\u007f]/u.test(name) ||
+    /[\\/]/u.test(name)
+  ) {
     throw new Error(`Build output name must be a single filename without path separators. Received: ${value}`);
   }
   if (name.endsWith(".")) throw new Error(`Build output name must not end with a dot. Received: ${value}`);
@@ -176,11 +194,19 @@ async function compileAndRenderDeck(element: RawElement, options: RenderDeckOpti
     cwd: assetRoot,
     showFrames: options.showFrames ?? false,
   });
-  await writeFile(diagnosticsPath, `${JSON.stringify({
-    stats: reproducibleCompileStats(compiled.stats),
-    diagnostics: compiled.diagnostics,
-    convertedAssets: pptx.convertedAssets,
-  }, null, 2)}\n`, "utf8");
+  await writeFile(
+    diagnosticsPath,
+    `${JSON.stringify(
+      {
+        stats: reproducibleCompileStats(compiled.stats),
+        diagnostics: compiled.diagnostics,
+        convertedAssets: pptx.convertedAssets,
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
   await writeFile(layoutSnapshotPath, `${JSON.stringify(createLayoutSnapshot(compiled.deck), null, 2)}\n`, "utf8");
   return { compile: compiled, pptxPath, htmlPath, diagnosticsPath, manifestPath, layoutSnapshotPath };
 }
@@ -218,7 +244,6 @@ export function printDiagnostics(result: CompileResult): void {
     `${result.stats.slideCount} slides · ${result.stats.nodeCount} nodes · ${summary.errors} errors · ${summary.warnings} warnings · ${result.stats.durationMs.toFixed(1)}ms`,
   );
 }
-
 
 export interface AddRegistryItemOptions {
   registryPath: string;
@@ -417,7 +442,9 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       delete state.errorDiagnostics;
       state.buildMs = buildMs;
       state.generation += 1;
-      console.log(`[pptx-ui preview] rebuilt deck in ${String(buildMs)} ms (generation ${String(state.generation)}, ${String(errors)} errors, ${String(warnings)} warnings)`);
+      console.log(
+        `[pptx-ui preview] rebuilt deck in ${String(buildMs)} ms (generation ${String(state.generation)}, ${String(errors)} errors, ${String(warnings)} warnings)`,
+      );
       broadcast("built", {
         generation: state.generation,
         sourceRevision: result.compile.deck.sourceRevision,
@@ -431,10 +458,11 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     } catch (error) {
       sources.finish(false);
       await rm(buildDirectory, { recursive: true, force: true });
-      const message = error instanceof Error ? error.stack ?? error.message : String(error);
+      const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
       const errorDiagnostics = previewErrorDiagnostics(error);
       state.error = message;
-      if (errorDiagnostics) state.errorDiagnostics = errorDiagnostics; else delete state.errorDiagnostics;
+      if (errorDiagnostics) state.errorDiagnostics = errorDiagnostics;
+      else delete state.errorDiagnostics;
       broadcast("build-error", errorDiagnostics ? { message, diagnostics: errorDiagnostics } : { message });
       // A failed initial build must not kill the server: the page and SSE
       // stream below serve the structured error until a rebuild succeeds.
@@ -487,10 +515,12 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
         // current failure too; otherwise it only sees `ready` and waits
         // forever for an event that was broadcast before it connected.
         if (state.error !== undefined) {
-          response.write(`event: build-error\ndata: ${JSON.stringify({
-            message: state.error,
-            ...(state.errorDiagnostics === undefined ? {} : { diagnostics: state.errorDiagnostics }),
-          })}\n\n`);
+          response.write(
+            `event: build-error\ndata: ${JSON.stringify({
+              message: state.error,
+              ...(state.errorDiagnostics === undefined ? {} : { diagnostics: state.errorDiagnostics }),
+            })}\n\n`,
+          );
         }
         clients.add(response);
         response.on("error", () => clients.delete(response));
@@ -498,12 +528,21 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
         return;
       }
       if (pathname === "/health") {
-        send(response, 200, contentType("health.json"), `${JSON.stringify({
-          status: state.error ? "degraded" : "ok",
-          generation: state.generation,
-          sourceRevision: state.result?.compile.deck.sourceRevision,
-          ...(state.error === undefined ? {} : { error: healthErrorMessage(state.error) }),
-        }, null, 2)}\n`);
+        send(
+          response,
+          200,
+          contentType("health.json"),
+          `${JSON.stringify(
+            {
+              status: state.error ? "degraded" : "ok",
+              generation: state.generation,
+              sourceRevision: state.result?.compile.deck.sourceRevision,
+              ...(state.error === undefined ? {} : { error: healthErrorMessage(state.error) }),
+            },
+            null,
+            2,
+          )}\n`,
+        );
         return;
       }
       if (pathname === "/") {
@@ -511,22 +550,25 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           send(response, 200, contentType("index.html"), state.html);
           return;
         }
-        send(response, 503, contentType("index.html"), renderBuildErrorPage(
-          state.errorDiagnostics ?? [],
-          state.error ?? "PPTX UI preview is building.",
-        ));
+        send(
+          response,
+          503,
+          contentType("index.html"),
+          renderBuildErrorPage(state.errorDiagnostics ?? [], state.error ?? "PPTX UI preview is building."),
+        );
         return;
       }
       const artifacts = state.result;
-      const artifactPath = pathname === "/deck.pptx"
-        ? artifacts?.pptxPath
-        : pathname === "/manifest.json"
-          ? artifacts?.manifestPath
-          : pathname === "/diagnostics.json"
-            ? artifacts?.diagnosticsPath
-            : pathname === "/layout.json"
-              ? artifacts?.layoutSnapshotPath
-              : undefined;
+      const artifactPath =
+        pathname === "/deck.pptx"
+          ? artifacts?.pptxPath
+          : pathname === "/manifest.json"
+            ? artifacts?.manifestPath
+            : pathname === "/diagnostics.json"
+              ? artifacts?.diagnosticsPath
+              : pathname === "/layout.json"
+                ? artifacts?.layoutSnapshotPath
+                : undefined;
       if (!artifactPath) {
         send(response, 404, "text/plain; charset=utf-8", "Not found");
         return;
@@ -588,7 +630,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     clients.clear();
     closePromise = (async (): Promise<void> => {
       await new Promise<void>((resolveClose, rejectClose) => {
-        server.close((error) => error ? rejectClose(error) : resolveClose());
+        server.close((error) => (error ? rejectClose(error) : resolveClose()));
       });
       await rm(outputDirectory, { recursive: true, force: true });
     })();

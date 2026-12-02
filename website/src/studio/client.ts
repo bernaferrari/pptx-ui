@@ -1,5 +1,20 @@
 import { type DeckSpec, type DeckPatch, type SourceMapSpec } from "@pptx-ui/core";
-import { isStudioArtifactDescriptor, isStudioCompileResponse, isStudioOwnedPptxImportResponse, isStudioTemplateArtifactUrl, isStudioTemplateExportResponse, isStudioTemplateInspectResponse, type StudioArtifactDescriptor, type StudioCompileRequest, type StudioCompileResponse, type StudioOwnedPptxImportResponse, type StudioTemplateExportRequest, type StudioTemplateExportResponse, type StudioTemplateInspectResponse, type StudioTarget } from "@pptx-ui/core/studio";
+import {
+  isStudioArtifactDescriptor,
+  isStudioCompileResponse,
+  isStudioOwnedPptxImportResponse,
+  isStudioTemplateArtifactUrl,
+  isStudioTemplateExportResponse,
+  isStudioTemplateInspectResponse,
+  type StudioArtifactDescriptor,
+  type StudioCompileRequest,
+  type StudioCompileResponse,
+  type StudioOwnedPptxImportResponse,
+  type StudioTemplateExportRequest,
+  type StudioTemplateExportResponse,
+  type StudioTemplateInspectResponse,
+  type StudioTarget,
+} from "@pptx-ui/core/studio";
 
 export interface StudioClientOptions {
   readonly basePath?: string;
@@ -62,10 +77,12 @@ export interface SourceWritebackUnsupported {
 }
 
 export type SourceWritebackAnalysis = SourceWritebackSupported | SourceWritebackUnsupported;
-export type SourceWritebackPreview = SourceWritebackUnsupported | (SourceWritebackSupported & {
-  readonly token: string;
-  readonly diff: string;
-});
+export type SourceWritebackPreview =
+  | SourceWritebackUnsupported
+  | (SourceWritebackSupported & {
+      readonly token: string;
+      readonly diff: string;
+    });
 export type SourceWritebackApply =
   | { readonly applied: true; readonly fileHash: string }
   | { readonly applied: false; readonly cancelled: true }
@@ -110,7 +127,10 @@ async function responseJson(response: Response): Promise<unknown> {
   }
 }
 
-function linkedAbortSignal(external: AbortSignal | undefined, timeoutMs: number): {
+function linkedAbortSignal(
+  external: AbortSignal | undefined,
+  timeoutMs: number,
+): {
   readonly signal: AbortSignal;
   readonly timedOut: () => boolean;
   readonly dispose: () => void;
@@ -140,12 +160,26 @@ export interface StudioClient {
   artifact(descriptor: StudioArtifactDescriptor, options?: Pick<StudioCompileOptions, "signal">): Promise<Blob>;
   importOwnedPptx(file: Blob, options?: Pick<StudioCompileOptions, "signal">): Promise<StudioOwnedPptxImportResponse>;
   inspectTemplate(file: Blob, options?: Pick<StudioCompileOptions, "signal">): Promise<StudioTemplateInspectResponse>;
-  exportTemplate(templateId: string, request: StudioTemplateExportRequest, options?: Pick<StudioCompileOptions, "signal">): Promise<StudioTemplateExportResponse>;
+  exportTemplate(
+    templateId: string,
+    request: StudioTemplateExportRequest,
+    options?: Pick<StudioCompileOptions, "signal">,
+  ): Promise<StudioTemplateExportResponse>;
   templateArtifact(url: string, options?: Pick<StudioCompileOptions, "signal">): Promise<Blob>;
   generatedTsx(document: DeckSpec, options?: Pick<StudioCompileOptions, "signal">): Promise<GeneratedTsxResponse>;
-  analyzeSourceWriteback(request: SourceWritebackRequest, options?: Pick<StudioCompileOptions, "signal">): Promise<SourceWritebackAnalysis>;
-  previewSourceWriteback(request: SourceWritebackRequest, options?: Pick<StudioCompileOptions, "signal">): Promise<SourceWritebackPreview>;
-  applySourceWriteback(token: string, confirmed: boolean, options?: Pick<StudioCompileOptions, "signal">): Promise<SourceWritebackApply>;
+  analyzeSourceWriteback(
+    request: SourceWritebackRequest,
+    options?: Pick<StudioCompileOptions, "signal">,
+  ): Promise<SourceWritebackAnalysis>;
+  previewSourceWriteback(
+    request: SourceWritebackRequest,
+    options?: Pick<StudioCompileOptions, "signal">,
+  ): Promise<SourceWritebackPreview>;
+  applySourceWriteback(
+    token: string,
+    confirmed: boolean,
+    options?: Pick<StudioCompileOptions, "signal">,
+  ): Promise<SourceWritebackApply>;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -153,34 +187,50 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 const writebackReasons = new Set<SourceWritebackReason>([
-  "NO_SOURCE_MAPPING", "PATH_MISMATCH", "STALE_SOURCE", "DYNAMIC_ID", "COMPONENT_BOUNDARY",
-  "AMBIGUOUS_TARGET", "NON_LITERAL", "VALUE_MISMATCH", "UNSUPPORTED_OPERATION", "UNSUPPORTED_PROP",
-  "PARSE_ERROR", "REVISION_MISMATCH",
+  "NO_SOURCE_MAPPING",
+  "PATH_MISMATCH",
+  "STALE_SOURCE",
+  "DYNAMIC_ID",
+  "COMPONENT_BOUNDARY",
+  "AMBIGUOUS_TARGET",
+  "NON_LITERAL",
+  "VALUE_MISMATCH",
+  "UNSUPPORTED_OPERATION",
+  "UNSUPPORTED_PROP",
+  "PARSE_ERROR",
+  "REVISION_MISMATCH",
 ]);
 
 function isSourceWritebackUnsupported(value: unknown): value is SourceWritebackUnsupported {
-  return record(value)
-    && value.supported === false
-    && typeof value.reason === "string"
-    && writebackReasons.has(value.reason as SourceWritebackReason)
-    && typeof value.explanation === "string";
+  return (
+    record(value) &&
+    value.supported === false &&
+    typeof value.reason === "string" &&
+    writebackReasons.has(value.reason as SourceWritebackReason) &&
+    typeof value.explanation === "string"
+  );
 }
 
 function isSourceWritebackSupported(value: unknown): value is SourceWritebackSupported {
-  return record(value)
-    && value.supported === true
-    && typeof value.file === "string"
-    && /^[a-f0-9]{64}$/u.test(String(value.fileHash))
-    && typeof value.explanation === "string"
-    && Array.isArray(value.edits)
-    && value.edits.every((edit) => record(edit)
-      && Number.isSafeInteger(edit.start)
-      && Number.isSafeInteger(edit.end)
-      && typeof edit.oldText === "string"
-      && typeof edit.newText === "string"
-      && typeof edit.nodeId === "string"
-      && Number.isSafeInteger(edit.operationIndex)
-      && typeof edit.description === "string");
+  return (
+    record(value) &&
+    value.supported === true &&
+    typeof value.file === "string" &&
+    /^[a-f0-9]{64}$/u.test(String(value.fileHash)) &&
+    typeof value.explanation === "string" &&
+    Array.isArray(value.edits) &&
+    value.edits.every(
+      (edit) =>
+        record(edit) &&
+        Number.isSafeInteger(edit.start) &&
+        Number.isSafeInteger(edit.end) &&
+        typeof edit.oldText === "string" &&
+        typeof edit.newText === "string" &&
+        typeof edit.nodeId === "string" &&
+        Number.isSafeInteger(edit.operationIndex) &&
+        typeof edit.description === "string",
+    )
+  );
 }
 
 function isSourceWritebackAnalysis(value: unknown): value is SourceWritebackAnalysis {
@@ -188,31 +238,38 @@ function isSourceWritebackAnalysis(value: unknown): value is SourceWritebackAnal
 }
 
 function isSourceWritebackPreview(value: unknown): value is SourceWritebackPreview {
-  return isSourceWritebackUnsupported(value)
-    || (isSourceWritebackSupported(value)
-      && "token" in value
-      && typeof value.token === "string"
-      && value.token.length >= 16
-      && "diff" in value
-      && typeof value.diff === "string");
+  return (
+    isSourceWritebackUnsupported(value) ||
+    (isSourceWritebackSupported(value) &&
+      "token" in value &&
+      typeof value.token === "string" &&
+      value.token.length >= 16 &&
+      "diff" in value &&
+      typeof value.diff === "string")
+  );
 }
 
 function isSourceWritebackApply(value: unknown): value is SourceWritebackApply {
   if (!record(value) || value.applied === undefined) return false;
   if (value.applied === true) return /^[a-f0-9]{64}$/u.test(String(value.fileHash));
   if (value.applied !== false) return false;
-  return value.cancelled === true
-    || ((value.reason === "STALE_SOURCE" || value.reason === "VALIDATION_FAILED") && typeof value.explanation === "string");
+  return (
+    value.cancelled === true ||
+    ((value.reason === "STALE_SOURCE" || value.reason === "VALIDATION_FAILED") && typeof value.explanation === "string")
+  );
 }
 
 function isGeneratedTsxResponse(value: unknown): value is GeneratedTsxResponse {
-  return record(value)
-    && typeof value.ok === "boolean"
-    && typeof value.code === "string"
-    && Array.isArray(value.diagnostics)
-    && value.diagnostics.every((diagnostic) => record(diagnostic)
-      && typeof diagnostic.code === "string"
-      && typeof diagnostic.message === "string");
+  return (
+    record(value) &&
+    typeof value.ok === "boolean" &&
+    typeof value.code === "string" &&
+    Array.isArray(value.diagnostics) &&
+    value.diagnostics.every(
+      (diagnostic) =>
+        record(diagnostic) && typeof diagnostic.code === "string" && typeof diagnostic.message === "string",
+    )
+  );
 }
 
 export function createStudioClient(options: StudioClientOptions = {}): StudioClient {
@@ -248,15 +305,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
       document: DeckSpec,
       generatedOptions: Pick<StudioCompileOptions, "signal"> = {},
     ): Promise<GeneratedTsxResponse> {
-      const response = await request("/generated-tsx", {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify({ document }),
-      }, generatedOptions.signal);
+      const response = await request(
+        "/generated-tsx",
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify({ document }),
+        },
+        generatedOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isGeneratedTsxResponse(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid generated TSX response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid generated TSX response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -264,15 +329,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
       writebackRequest: SourceWritebackRequest,
       analyzeOptions: Pick<StudioCompileOptions, "signal"> = {},
     ): Promise<SourceWritebackAnalysis> {
-      const response = await request("/source-writeback/analyze", {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify(writebackRequest),
-      }, analyzeOptions.signal);
+      const response = await request(
+        "/source-writeback/analyze",
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify(writebackRequest),
+        },
+        analyzeOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isSourceWritebackAnalysis(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid source capability response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid source capability response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -280,15 +353,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
       writebackRequest: SourceWritebackRequest,
       previewOptions: Pick<StudioCompileOptions, "signal"> = {},
     ): Promise<SourceWritebackPreview> {
-      const response = await request("/source-writeback/preview", {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify(writebackRequest),
-      }, previewOptions.signal);
+      const response = await request(
+        "/source-writeback/preview",
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify(writebackRequest),
+        },
+        previewOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isSourceWritebackPreview(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid source diff response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid source diff response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -297,15 +378,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
       confirmed: boolean,
       applyOptions: Pick<StudioCompileOptions, "signal"> = {},
     ): Promise<SourceWritebackApply> {
-      const response = await request("/source-writeback/apply", {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify({ token: analysisToken, confirmed }),
-      }, applyOptions.signal);
+      const response = await request(
+        "/source-writeback/apply",
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify({ token: analysisToken, confirmed }),
+        },
+        applyOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isSourceWritebackApply(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid source apply response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid source apply response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -315,15 +404,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
     ): Promise<StudioTemplateInspectResponse> {
       const uploadHeaders = headers(false);
       uploadHeaders.set("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-      const response = await request("/templates/inspect", {
-        method: "POST",
-        headers: uploadHeaders,
-        cache: "no-store",
-        body: file,
-      }, inspectOptions.signal);
+      const response = await request(
+        "/templates/inspect",
+        {
+          method: "POST",
+          headers: uploadHeaders,
+          cache: "no-store",
+          body: file,
+        },
+        inspectOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isStudioTemplateInspectResponse(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid template inspection response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid template inspection response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -335,31 +432,45 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
       if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u.test(templateId)) {
         throw new StudioClientError("protocol", "Template session identifier is invalid.");
       }
-      const response = await request(`/templates/${templateId}/export`, {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify(exportRequest),
-      }, exportOptions.signal);
+      const response = await request(
+        `/templates/${templateId}/export`,
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify(exportRequest),
+        },
+        exportOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isStudioTemplateExportResponse(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid template export response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid template export response.",
+          response.status,
+        );
       }
       return payload;
     },
-    async templateArtifact(
-      url: string,
-      artifactOptions: Pick<StudioCompileOptions, "signal"> = {},
-    ): Promise<Blob> {
+    async templateArtifact(url: string, artifactOptions: Pick<StudioCompileOptions, "signal"> = {}): Promise<Blob> {
       if (!isStudioTemplateArtifactUrl(url)) {
         throw new StudioClientError("protocol", "Template artifact URL is invalid.");
       }
-      const response = await request(url.slice(basePath.length), {
-        method: "GET",
-        headers: headers(false),
-        cache: "no-store",
-      }, artifactOptions.signal);
-      if (!response.ok) throw new StudioClientError("protocol", "The local compiler could not serve this template artifact.", response.status);
+      const response = await request(
+        url.slice(basePath.length),
+        {
+          method: "GET",
+          headers: headers(false),
+          cache: "no-store",
+        },
+        artifactOptions.signal,
+      );
+      if (!response.ok)
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler could not serve this template artifact.",
+          response.status,
+        );
       return response.blob();
     },
     async importOwnedPptx(
@@ -368,15 +479,23 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
     ): Promise<StudioOwnedPptxImportResponse> {
       const uploadHeaders = headers(false);
       uploadHeaders.set("Content-Type", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-      const response = await request("/imports/owned-pptx", {
-        method: "POST",
-        headers: uploadHeaders,
-        cache: "no-store",
-        body: file,
-      }, importOptions.signal);
+      const response = await request(
+        "/imports/owned-pptx",
+        {
+          method: "POST",
+          headers: uploadHeaders,
+          cache: "no-store",
+          body: file,
+        },
+        importOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isStudioOwnedPptxImportResponse(payload)) {
-        throw new StudioClientError("protocol", "The local compiler returned an invalid PPTX import response.", response.status);
+        throw new StudioClientError(
+          "protocol",
+          "The local compiler returned an invalid PPTX import response.",
+          response.status,
+        );
       }
       return payload;
     },
@@ -392,12 +511,17 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
         { method: "GET", headers: headers(false), cache: "no-store" },
         artifactOptions.signal,
       );
-      if (!response.ok) throw new StudioClientError("protocol", "The local compiler could not serve this artifact.", response.status);
+      if (!response.ok)
+        throw new StudioClientError("protocol", "The local compiler could not serve this artifact.", response.status);
       return response.blob();
     },
     async health(healthOptions: Pick<StudioCompileOptions, "signal"> = {}): Promise<boolean> {
       try {
-        const response = await request("/health", { method: "GET", headers: headers(false), cache: "no-store" }, healthOptions.signal);
+        const response = await request(
+          "/health",
+          { method: "GET", headers: headers(false), cache: "no-store" },
+          healthOptions.signal,
+        );
         return response.ok;
       } catch (error) {
         if (healthOptions.signal?.aborted) throw error;
@@ -417,12 +541,16 @@ export function createStudioClient(options: StudioClientOptions = {}): StudioCli
         ...(compileOptions.strict === undefined ? {} : { strict: compileOptions.strict }),
         ...(compileOptions.documentKey === undefined ? {} : { documentKey: compileOptions.documentKey }),
       };
-      const response = await request("/runs", {
-        method: "POST",
-        headers: headers(true),
-        cache: "no-store",
-        body: JSON.stringify(body),
-      }, compileOptions.signal);
+      const response = await request(
+        "/runs",
+        {
+          method: "POST",
+          headers: headers(true),
+          cache: "no-store",
+          body: JSON.stringify(body),
+        },
+        compileOptions.signal,
+      );
       const payload = await responseJson(response);
       if (!isStudioCompileResponse(payload)) {
         throw new StudioClientError("protocol", "The local compiler returned an invalid response.", response.status);

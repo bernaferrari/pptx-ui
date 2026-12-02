@@ -1,11 +1,52 @@
-import { compile, type CompileInput, type CompileResult, type Diagnostic, type LayoutEngine, type TextMeasurer } from "@pptx-ui/core";
+import {
+  compile,
+  type CompileInput,
+  type CompileResult,
+  type Diagnostic,
+  type LayoutEngine,
+  type TextMeasurer,
+} from "@pptx-ui/core";
 import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
 import { renderPptxBytes, type PptxBytesOptions, type PptxBytesResult } from "@pptx-ui/render-pptx";
 
 export { createDeckSpec, defineTheme, token } from "@pptx-ui/core";
-export type { BaseStyle, ChartProps, CompileInput, DeckProps, DeckSpec, ShapeProps, SlideProps, TableProps, TextProps, TextRole, TextRoleName, TextStyle, TextWrap, ThemeOverride, TypographyToken } from "@pptx-ui/core";
-export { Box, Chart, Column, Connector, Deck, Grid, Group, Image, Line, Notes, Row, Shape, Slide, Stack, Table, Text, ThemeProvider } from "@pptx-ui/jsx";
+export type {
+  BaseStyle,
+  ChartProps,
+  CompileInput,
+  DeckProps,
+  DeckSpec,
+  ShapeProps,
+  SlideProps,
+  TableProps,
+  TextProps,
+  TextRole,
+  TextRoleName,
+  TextStyle,
+  TextWrap,
+  ThemeOverride,
+  TypographyToken,
+} from "@pptx-ui/core";
+export {
+  Box,
+  Chart,
+  Column,
+  Connector,
+  Deck,
+  Grid,
+  Group,
+  Image,
+  Line,
+  Notes,
+  Row,
+  Shape,
+  Slide,
+  Stack,
+  Table,
+  Text,
+  ThemeProvider,
+} from "@pptx-ui/jsx";
 
 export type LayoutSelection = "static" | "yoga" | LayoutEngine;
 export type TextSelection = "skia" | "heuristic" | TextMeasurer;
@@ -46,7 +87,11 @@ export type PresentationInput = CompileInput | ReactElementInput;
 const REACT_ELEMENT_TYPES = new Set([Symbol.for("react.transitional.element"), Symbol.for("react.element")]);
 
 function isReactElement(value: unknown): value is ReactElementInput {
-  return typeof value === "object" && value !== null && REACT_ELEMENT_TYPES.has((value as { $$typeof?: symbol }).$$typeof as symbol);
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    REACT_ELEMENT_TYPES.has((value as { $$typeof?: symbol }).$$typeof as symbol)
+  );
 }
 
 /**
@@ -58,14 +103,20 @@ async function semanticInput(input: PresentationInput): Promise<CompileInput> {
   const specifier = "@pptx-ui/react";
   let react: { renderReactDeck(element: unknown): CompileInput };
   try {
-    react = await import(specifier) as typeof react;
+    react = (await import(specifier)) as typeof react;
   } catch (error) {
-    throw new Error("This deck is a React element. Install @pptx-ui/react (or import renderToPptx from @pptx-ui/node, which includes it).", { cause: error });
+    throw new Error(
+      "This deck is a React element. Install @pptx-ui/react (or import renderToPptx from @pptx-ui/node, which includes it).",
+      { cause: error },
+    );
   }
   return react.renderReactDeck(input);
 }
 
-export async function compilePresentation(input: PresentationInput, options: PresentationCompileOptions = {}): Promise<CompileResult> {
+export async function compilePresentation(
+  input: PresentationInput,
+  options: PresentationCompileOptions = {},
+): Promise<CompileResult> {
   return compile(await semanticInput(input), {
     layoutEngine: await resolveLayout(options.layout),
     textMeasurer: resolveText(options.text),
@@ -79,7 +130,10 @@ export async function compilePresentation(input: PresentationInput, options: Pre
  * Accepts the same input everywhere: JSX or function-call trees, DeckSpec JSON
  * and, when `@pptx-ui/react` is installed, React elements.
  */
-export async function renderToPptx(input: PresentationInput, options: PptxExportOptions = {}): Promise<PptxExportResult> {
+export async function renderToPptx(
+  input: PresentationInput,
+  options: PptxExportOptions = {},
+): Promise<PptxExportResult> {
   const { deck, diagnostics } = await compilePresentation(input, { ...options, strict: options.strict ?? true });
-  return { ...await renderPptxBytes(deck, options), diagnostics };
+  return { ...(await renderPptxBytes(deck, options)), diagnostics };
 }

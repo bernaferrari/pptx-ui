@@ -1,11 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  applyDeckPatch,
-  compile,
-  computeDeckRevision,
-  DECK_PATCH_SCHEMA_VERSION,
-} from "@pptx-ui/core";
+import { applyDeckPatch, compile, computeDeckRevision, DECK_PATCH_SCHEMA_VERSION } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
@@ -54,9 +49,8 @@ test("testing helpers produce deterministic semantic diffs", () => {
   const beforeSnapshot = createLayoutSnapshot(before.deck);
   const afterSnapshot = createLayoutSnapshot(after.deck);
   assert.deepEqual(beforeSnapshot.size, { width: 320, height: 180 });
-  const differences = diffLayoutSnapshots(
-    beforeSnapshot,
-    afterSnapshot,
+  const differences = diffLayoutSnapshots(beforeSnapshot, afterSnapshot);
+  assert.ok(
+    differences.some((difference) => difference.kind === "text-changed" && difference.nodeId === "snapshot-title"),
   );
-  assert.ok(differences.some((difference) => difference.kind === "text-changed" && difference.nodeId === "snapshot-title"));
 });

@@ -3,7 +3,18 @@ import { toDeckSpec, type DeckSpec, type RawElement } from "@pptx-ui/core";
 import { Column, Deck, Slide, Text } from "@pptx-ui/jsx";
 import { MetricGridSlide } from "./blocks.js";
 import { SlideFooter, SlideHeader, Surface } from "./primitives.js";
-import { researchTheme } from "./themes.js";
+import { createBrandTheme } from "./themes.js";
+
+// The starter carries its own palette; themes are source a project owns.
+const starterTheme = createBrandTheme({
+  name: "Studio starter",
+  primary: "176B68",
+  accent: "6657D9",
+  background: "F6F8FA",
+  foreground: "142638",
+  fontFamily: "Liberation Sans",
+  slidePadding: 40,
+});
 
 const starterSource = (
   <Deck
@@ -12,7 +23,7 @@ const starterSource = (
     author="PPTX UI"
     compatibility="portable"
     layout="wide"
-    theme={researchTheme}
+    theme={starterTheme}
   >
     <MetricGridSlide
       id="studio-metrics"
@@ -22,9 +33,27 @@ const starterSource = (
       page="01 / 02"
       metrics={[
         { id: "revenue", value: "$4.2M", label: "revenue", detail: "Up 18% year over year.", tone: "primary" },
-        { id: "retention", value: "96%", label: "retention", detail: "Enterprise cohort remained strong.", tone: "accent" },
-        { id: "pipeline", value: "3.1×", label: "pipeline coverage", detail: "Qualified demand for next quarter.", tone: "info" },
-        { id: "releases", value: "24", label: "releases", detail: "Shipped with zero critical rollbacks.", tone: "warning" },
+        {
+          id: "retention",
+          value: "96%",
+          label: "retention",
+          detail: "Enterprise cohort remained strong.",
+          tone: "accent",
+        },
+        {
+          id: "pipeline",
+          value: "3.1×",
+          label: "pipeline coverage",
+          detail: "Qualified demand for next quarter.",
+          tone: "info",
+        },
+        {
+          id: "releases",
+          value: "24",
+          label: "releases",
+          detail: "Shipped with zero critical rollbacks.",
+          tone: "warning",
+        },
       ]}
     />
     <Slide id="studio-narrative" title="The semantic document stays canonical." style={{ padding: 40, gap: 20 }}>
@@ -36,12 +65,24 @@ const starterSource = (
         page="02 / 02"
       />
       <Surface id="studio-narrative--body" tone="muted" style={{ flexGrow: 1, minHeight: 0, padding: 24 }}>
-        <Column id="studio-narrative--copy" style={{ width: "100%", height: "100%", justifyContent: "center", gap: 16 }}>
-          <Text id="studio-narrative--copy--heading" role="heading" style={{ height: 42, maxLines: 2, overflow: "shrink" }}>
+        <Column
+          id="studio-narrative--copy"
+          style={{ width: "100%", height: "100%", justifyContent: "center", gap: 16 }}
+        >
+          <Text
+            id="studio-narrative--copy--heading"
+            role="heading"
+            style={{ height: 42, maxLines: 2, overflow: "shrink" }}
+          >
             Edit DeckSpec. Derive layout. Compile native slides.
           </Text>
-          <Text id="studio-narrative--copy--body" role="body" style={{ height: 86, fontSize: 18, minFontSize: 16, lineHeight: 1.4, maxLines: 4, overflow: "shrink" }}>
-            Stable IDs keep visual edits, agent patches, diagnostics, HTML previews, and PowerPoint objects connected across every target.
+          <Text
+            id="studio-narrative--copy--body"
+            role="body"
+            style={{ height: 86, fontSize: 18, minFontSize: 16, lineHeight: 1.4, maxLines: 4, overflow: "shrink" }}
+          >
+            Stable IDs keep visual edits, agent patches, diagnostics, HTML previews, and PowerPoint objects connected
+            across every target.
           </Text>
         </Column>
       </Surface>

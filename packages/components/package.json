@@ -3,9 +3,10 @@
   "version": "0.0.0-alpha.3",
   "description": "Source-owned presentation primitives, semantic themes, and polished slide patterns for PPTX UI.",
   "license": "MIT",
-  "engines": {
-    "node": ">=24.15"
-  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -35,10 +36,10 @@
       "import": "./dist/studio-starter.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
-  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
     "@pptx-ui/core": "workspace:*",
@@ -52,8 +53,7 @@
   "peerDependencies": {
     "react": "^19.3.1"
   },
-  "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+  "engines": {
+    "node": ">=24.15"
   }
 }

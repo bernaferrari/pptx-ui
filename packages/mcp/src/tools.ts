@@ -79,14 +79,21 @@ const DECKSPEC_EXTENSIONS = [".json"] as const;
 const MAX_UNDO = 200;
 
 function annotations(title: string, readOnly: boolean, destructive = false, idempotent = readOnly): McpToolAnnotations {
-  return { title, readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: false };
+  return {
+    title,
+    readOnlyHint: readOnly,
+    destructiveHint: destructive,
+    idempotentHint: idempotent,
+    openWorldHint: false,
+  };
 }
 
 const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "read_guide",
     title: "Read the PPTX UI guide",
-    description: "Read the guide that ships with this installation. Start with topic index; authoring covers TSX decks, editing covers patches, capabilities is the renderer support catalog (JSON).",
+    description:
+      "Read the guide that ships with this installation. Start with topic index; authoring covers TSX decks, editing covers patches, capabilities is the renderer support catalog (JSON).",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -97,13 +104,17 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "open_deck",
     title: "Open a deck",
-    description: "Open a deck and get a handle for the other tools. Pass exactly one of: path (a .tsx/.ts/.jsx deck module or a DeckSpec .json file in the workspace), tree (a new deck as a JSON semantic tree), or document (a DeckSpec object). Returns the slide outline and the current revision. Opening the same path again reloads it from disk.",
+    description:
+      "Open a deck and get a handle for the other tools. Pass exactly one of: path (a .tsx/.ts/.jsx deck module or a DeckSpec .json file in the workspace), tree (a new deck as a JSON semantic tree), or document (a DeckSpec object). Returns the slide outline and the current revision. Opening the same path again reloads it from disk.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         path: { type: "string", description: "Workspace-relative path, e.g. deck.tsx or decks/q3.json." },
-        tree: { allOf: [{ $ref: "#/$defs/element" }, { properties: { type: { const: "deck" } } }], description: "Root deck node. Every node needs an explicit props.id." },
+        tree: {
+          allOf: [{ $ref: "#/$defs/element" }, { properties: { type: { const: "deck" } } }],
+          description: "Root deck node. Every node needs an explicit props.id.",
+        },
         document: { type: "object", description: "A DeckSpec document, e.g. from `pptx-ui source`." },
       },
       $defs: elementDefs,
@@ -113,7 +124,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "inspect_deck",
     title: "Inspect a deck",
-    description: "Without slideId: list slides with their titles and text. With slideId: list that slide's nodes in order with id, type, role, parent, text and props. Use the IDs it returns as edit targets.",
+    description:
+      "Without slideId: list slides with their titles and text. With slideId: list that slide's nodes in order with id, type, role, parent, text and props. Use the IDs it returns as edit targets.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -125,7 +137,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "check_deck",
     title: "Check a deck for layout and lint problems",
-    description: "Compile the deck exactly as `pptx-ui build` does and return diagnostics: overflowing text, overlaps, out-of-slide nodes, low-contrast or undersized text and unsupported features. Pass slideId to limit the report to one slide.",
+    description:
+      "Compile the deck exactly as `pptx-ui build` does and return diagnostics: overflowing text, overlaps, out-of-slide nodes, low-contrast or undersized text and unsupported features. Pass slideId to limit the report to one slide.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -137,7 +150,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "edit_deck",
     title: "Edit a deck",
-    description: "Apply typed operations to the open deck in memory. baseRevision must be the revision you last saw; a stale revision is rejected so you never overwrite edits you did not read. Returns the new revision and the diagnostics for every slide the edit touched. Use undo_edit to revert, save_deck to persist.",
+    description:
+      "Apply typed operations to the open deck in memory. baseRevision must be the revision you last saw; a stale revision is rejected so you never overwrite edits you did not read. Returns the new revision and the diagnostics for every slide the edit touched. Use undo_edit to revert, save_deck to persist.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -155,7 +169,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "undo_edit",
     title: "Undo the last edit",
-    description: "Revert the most recent edit_deck calls on an open deck. Undo history lives in memory and covers edits since the deck was opened.",
+    description:
+      "Revert the most recent edit_deck calls on an open deck. Undo history lives in memory and covers edits since the deck was opened.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -167,7 +182,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "render_slide",
     title: "Render a slide",
-    description: "Render one slide. format png (default) returns an image so you can look at the result; html returns the standalone preview markup; layout returns measured frames and fitted text lines for every node.",
+    description:
+      "Render one slide. format png (default) returns an image so you can look at the result; html returns the standalone preview markup; layout returns measured frames and fitted text lines for every node.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -176,7 +192,13 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
         deck: deckHandle,
         slideId: { type: "string" },
         format: { type: "string", enum: ["png", "html", "layout"], default: "png" },
-        scale: { type: "number", exclusiveMinimum: 0, maximum: 4, default: 1, description: "PNG pixels per point. 1 renders a 16:9 slide at 960×540." },
+        scale: {
+          type: "number",
+          exclusiveMinimum: 0,
+          maximum: 4,
+          default: 1,
+          description: "PNG pixels per point. 1 renders a 16:9 slide at 960×540.",
+        },
         showFrames: { type: "boolean", default: false, description: "Outline every node frame in the PNG." },
         text: textEngine,
         layout: layoutEngine,
@@ -187,7 +209,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "save_deck",
     title: "Save edits back to the source file",
-    description: "Persist the in-memory edits to the file the deck was opened from. For TSX decks only literal text and prop edits are written back; the tool refuses (with the reason) when an edited value is computed, comes through a component boundary or the edit is structural. For JSON decks the whole DeckSpec is written. A deck created from a tree needs path (a .json file). Set dryRun to see the diff without writing.",
+    description:
+      "Persist the in-memory edits to the file the deck was opened from. For TSX decks only literal text and prop edits are written back; the tool refuses (with the reason) when an edited value is computed, comes through a component boundary or the edit is structural. For JSON decks the whole DeckSpec is written. A deck created from a tree needs path (a .json file). Set dryRun to see the diff without writing.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -195,7 +218,10 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
       properties: {
         deck: deckHandle,
         dryRun: { type: "boolean", default: false },
-        path: { type: "string", description: "Only for decks created from a tree or document: a workspace .json path." },
+        path: {
+          type: "string",
+          description: "Only for decks created from a tree or document: a workspace .json path.",
+        },
         overwrite: { type: "boolean", default: false, description: "Allow path to replace an existing file." },
       },
     },
@@ -204,7 +230,8 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
   {
     name: "export_deck",
     title: "Export an editable PowerPoint",
-    description: "Write a native .pptx inside the workspace. Refuses to replace an existing file unless overwrite is true. Set sidecars to also write the HTML preview, diagnostics, layout snapshot and object manifest next to it.",
+    description:
+      "Write a native .pptx inside the workspace. Refuses to replace an existing file unless overwrite is true. Set sidecars to also write the HTML preview, diagnostics, layout snapshot and object manifest next to it.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -232,7 +259,12 @@ export function isMcpToolName(name: string): name is McpToolName {
 }
 
 type DeckSource =
-  | { readonly kind: "tsx"; readonly path: string; readonly sourceMap?: SourceMapSpec; readonly sourceMapError?: string }
+  | {
+      readonly kind: "tsx";
+      readonly path: string;
+      readonly sourceMap?: SourceMapSpec;
+      readonly sourceMapError?: string;
+    }
   | { readonly kind: "deckspec"; readonly path: string; readonly fileHash: string }
   | { readonly kind: "memory" };
 
@@ -260,7 +292,11 @@ function ok(payload: Record<string, unknown>, extra: readonly McpContent[] = [])
 
 function fail(error: unknown): McpToolResult {
   const message = error instanceof Error ? error.message : String(error);
-  return { content: [{ type: "text", text: JSON.stringify({ error: message }) }], structuredContent: { error: message }, isError: true };
+  return {
+    content: [{ type: "text", text: JSON.stringify({ error: message }) }],
+    structuredContent: { error: message },
+    isError: true,
+  };
 }
 
 function input(message: string): never {
@@ -273,7 +309,8 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function rejectUnknownArguments(args: Record<string, unknown>, allowed: readonly string[]): void {
   const unknown = Object.keys(args).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0) input(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Allowed: ${allowed.join(", ")}.`);
+  if (unknown.length > 0)
+    input(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Allowed: ${allowed.join(", ")}.`);
 }
 
 function string(value: unknown, field: string): string {
@@ -283,7 +320,8 @@ function string(value: unknown, field: string): string {
 
 function optionalEnum<T extends string>(value: unknown, field: string, values: readonly T[]): T | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== "string" || !values.includes(value as T)) input(`${field} must be one of: ${values.join(", ")}.`);
+  if (typeof value !== "string" || !values.includes(value as T))
+    input(`${field} must be one of: ${values.join(", ")}.`);
   return value as T;
 }
 
@@ -349,7 +387,8 @@ function slideIds(document: DeckSpec): string[] {
 
 function parentIndex(document: DeckSpec): Map<string, string> {
   const parents = new Map<string, string>();
-  for (const node of Object.values(document.structure.nodes)) for (const child of node.childIds) parents.set(child, node.id);
+  for (const node of Object.values(document.structure.nodes))
+    for (const child of node.childIds) parents.set(child, node.id);
   return parents;
 }
 
@@ -401,14 +440,21 @@ function layoutTree(node: LayoutNode): Record<string, unknown> {
   return {
     id: node.id,
     type: node.type,
-    frame: { x: round(node.frame.x), y: round(node.frame.y), width: round(node.frame.width), height: round(node.frame.height) },
-    ...(node.text ? {
-      text: node.text.text,
-      lines: node.text.lines,
-      fontSize: node.text.fontSize,
-      ...(node.text.overflowed ? { overflowed: true } : {}),
-      ...(node.text.fontSubstituted ? { fontUsed: node.text.fontFamilyUsed } : {}),
-    } : {}),
+    frame: {
+      x: round(node.frame.x),
+      y: round(node.frame.y),
+      width: round(node.frame.width),
+      height: round(node.frame.height),
+    },
+    ...(node.text
+      ? {
+          text: node.text.text,
+          lines: node.text.lines,
+          fontSize: node.text.fontSize,
+          ...(node.text.overflowed ? { overflowed: true } : {}),
+          ...(node.text.fontSubstituted ? { fontUsed: node.text.fontFamilyUsed } : {}),
+        }
+      : {}),
     ...(node.shape ? { kind: node.shape.kind } : {}),
     ...(node.children.length > 0 ? { children: node.children.map(layoutTree) } : {}),
   };
@@ -418,7 +464,10 @@ function layoutTree(node: LayoutNode): Record<string, unknown> {
  * Reduces the operations since the last save to their net effect so source
  * write-back sees one edit per target. Structural operations are kept as-is.
  */
-function netOperations(operations: readonly DeckOperation[], baseline: DeckSpec): { operations: DeckOperation[]; structural: boolean } {
+function netOperations(
+  operations: readonly DeckOperation[],
+  baseline: DeckSpec,
+): { operations: DeckOperation[]; structural: boolean } {
   if (operations.some((operation) => operation.type !== "set-text" && operation.type !== "set-props")) {
     return { operations: [...operations], structural: true };
   }
@@ -446,10 +495,17 @@ function netOperations(operations: readonly DeckOperation[], baseline: DeckSpec)
   }
   for (const [targetId, entry] of props) {
     const original = baseline.structure.nodes[targetId]?.props ?? {};
-    const changed = Object.fromEntries(Object.entries(entry.props).filter(([key, value]) => JSON.stringify(original[key]) !== JSON.stringify(value)));
+    const changed = Object.fromEntries(
+      Object.entries(entry.props).filter(([key, value]) => JSON.stringify(original[key]) !== JSON.stringify(value)),
+    );
     const unset = [...entry.unset].filter((key) => key in original);
     if (Object.keys(changed).length > 0 || unset.length > 0) {
-      result.push({ type: "set-props", targetId, ...(Object.keys(changed).length > 0 ? { props: changed } : {}), ...(unset.length > 0 ? { unset } : {}) });
+      result.push({
+        type: "set-props",
+        targetId,
+        ...(Object.keys(changed).length > 0 ? { props: changed } : {}),
+        ...(unset.length > 0 ? { unset } : {}),
+      });
     }
   }
   return { operations: result, structural: false };
@@ -479,16 +535,28 @@ export class McpToolHost {
     try {
       if (!record(args)) input("Tool arguments must be an object.");
       switch (name) {
-        case "read_guide": return await this.#readGuide(args);
-        case "open_deck": return await this.#open(args);
-        case "inspect_deck": return this.#inspect(args);
-        case "check_deck": return await this.#check(args);
-        case "edit_deck": return await this.#edit(args);
-        case "undo_edit": return await this.#undo(args);
-        case "render_slide": return await this.#render(args);
-        case "save_deck": return await this.#save(args);
-        case "export_deck": return await this.#export(args);
-        default: return fail(new McpToolInputError(`Unknown tool ${JSON.stringify(name)}. Call tools/list for the available tools.`));
+        case "read_guide":
+          return await this.#readGuide(args);
+        case "open_deck":
+          return await this.#open(args);
+        case "inspect_deck":
+          return this.#inspect(args);
+        case "check_deck":
+          return await this.#check(args);
+        case "edit_deck":
+          return await this.#edit(args);
+        case "undo_edit":
+          return await this.#undo(args);
+        case "render_slide":
+          return await this.#render(args);
+        case "save_deck":
+          return await this.#save(args);
+        case "export_deck":
+          return await this.#export(args);
+        default:
+          return fail(
+            new McpToolInputError(`Unknown tool ${JSON.stringify(name)}. Call tools/list for the available tools.`),
+          );
       }
     } catch (error) {
       return fail(error);
@@ -500,7 +568,9 @@ export class McpToolHost {
     const deck = this.#decks.get(handle);
     if (!deck) {
       const open = [...this.#decks.keys()];
-      input(`No open deck ${JSON.stringify(handle)}. ${open.length > 0 ? `Open decks: ${open.join(", ")}.` : "Call open_deck first."}`);
+      input(
+        `No open deck ${JSON.stringify(handle)}. ${open.length > 0 ? `Open decks: ${open.join(", ")}.` : "Call open_deck first."}`,
+      );
     }
     return deck;
   }
@@ -525,14 +595,20 @@ export class McpToolHost {
       try {
         layoutEngine = await YogaLayoutEngine.create();
       } catch (error) {
-        throw new Error(`The yoga layout engine failed to load; pass layout: "static" explicitly. ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(
+          `The yoga layout engine failed to load; pass layout: "static" explicitly. ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
       }
     }
     let textMeasurer;
     try {
       textMeasurer = engines.text === "heuristic" ? new HeuristicTextMeasurer() : new SkiaTextMeasurer();
     } catch (error) {
-      throw new Error(`Skia text measurement is unavailable on this machine; pass text: "heuristic" explicitly. ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(
+        `Skia text measurement is unavailable on this machine; pass text: "heuristic" explicitly. ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error },
+      );
     }
     const compiled = compile(deck.document, { layoutEngine, textMeasurer });
     if (deck.compiled.size > 8) deck.compiled.clear();
@@ -556,11 +632,21 @@ export class McpToolHost {
     return {
       deck: deck.handle,
       revision: deck.document.provenance.revision,
-      source: source.kind === "memory"
-        ? { kind: "memory", saveable: false, hint: "Call save_deck with a .json path to keep this deck, or export_deck to write a .pptx." }
-        : source.kind === "tsx"
-          ? { kind: "tsx", path: source.path, saveable: source.sourceMap !== undefined, ...(source.sourceMapError ? { notSaveableBecause: source.sourceMapError } : {}) }
-          : { kind: "deckspec", path: source.path, saveable: true },
+      source:
+        source.kind === "memory"
+          ? {
+              kind: "memory",
+              saveable: false,
+              hint: "Call save_deck with a .json path to keep this deck, or export_deck to write a .pptx.",
+            }
+          : source.kind === "tsx"
+            ? {
+                kind: "tsx",
+                path: source.path,
+                saveable: source.sourceMap !== undefined,
+                ...(source.sourceMapError ? { notSaveableBecause: source.sourceMapError } : {}),
+              }
+            : { kind: "deckspec", path: source.path, saveable: true },
       unsavedEdits: deck.sinceSave.length,
       undoDepth: deck.undo.length,
     };
@@ -595,7 +681,8 @@ export class McpToolHost {
         } catch {
           input(`${handle} is not valid JSON.`);
         }
-        if (!isDeckSpec(parsed)) input(`${handle} is not a DeckSpec document. Create one with \`pptx-ui source <deck.tsx> --out ${handle}\`.`);
+        if (!isDeckSpec(parsed))
+          input(`${handle} is not a DeckSpec document. Create one with \`pptx-ui source <deck.tsx> --out ${handle}\`.`);
         fromDeckSpec(parsed);
         document = parsed;
         source = { kind: "deckspec", path: handle, fileHash: sha256(bytes) };
@@ -604,18 +691,28 @@ export class McpToolHost {
       }
     } else if (args.tree !== undefined) {
       assertExplicitIds(args.tree);
-      if ((args.tree as { type?: unknown }).type !== "deck") input("tree must have type \"deck\" at the root.");
+      if ((args.tree as { type?: unknown }).type !== "deck") input('tree must have type "deck" at the root.');
       document = createDeckSpec(args.tree as SerializedRawElement);
       source = { kind: "memory" };
       handle = `deck:${document.structure.rootId}`;
     } else {
-      if (!isDeckSpec(args.document)) input("document must be a DeckSpec (schemaVersion, format, structure, data, assets, provenance).");
+      if (!isDeckSpec(args.document))
+        input("document must be a DeckSpec (schemaVersion, format, structure, data, assets, provenance).");
       fromDeckSpec(args.document);
       document = args.document;
       source = { kind: "memory" };
       handle = `deck:${document.structure.rootId}`;
     }
-    const deck: OpenDeck = { handle, document, baseline: document, source, undo: [], sinceSave: [], compiled: new Map(), patchCounter: 0 };
+    const deck: OpenDeck = {
+      handle,
+      document,
+      baseline: document,
+      source,
+      undo: [],
+      sinceSave: [],
+      compiled: new Map(),
+      patchCounter: 0,
+    };
     const { discardedUnsavedEdits } = this.#store(deck);
     return ok({
       ...this.#describe(deck),
@@ -637,7 +734,8 @@ export class McpToolHost {
     for (const file of files) {
       const hash = sha256(await readFile(file));
       // Key by both the loaded and the canonical path; either may appear in source locations.
-      for (const candidate of new Set([file, await realpath(file)])) fileHashes[relative(cwd, candidate).split(sep).join("/")] = hash;
+      for (const candidate of new Set([file, await realpath(file)]))
+        fileHashes[relative(cwd, candidate).split(sep).join("/")] = hash;
     }
     try {
       const sourceMap = createSourceMapSpec(root, document.provenance.revision, { projectRoot: cwd, fileHashes });
@@ -657,7 +755,8 @@ export class McpToolHost {
     }
     const slideId = string(args.slideId, "slideId");
     const slide = document.structure.nodes[slideId];
-    if (slide?.type !== "slide") input(`No slide ${JSON.stringify(slideId)}. Slides: ${slideIds(document).join(", ")}.`);
+    if (slide?.type !== "slide")
+      input(`No slide ${JSON.stringify(slideId)}. Slides: ${slideIds(document).join(", ")}.`);
     const nodes: Record<string, unknown>[] = [];
     const visit = (id: string, parentId: string | undefined, depth: number): void => {
       const node = document.structure.nodes[id];
@@ -686,9 +785,12 @@ export class McpToolHost {
     const compiled = await this.#compile(deck, engines);
     const slideId = args.slideId === undefined ? undefined : string(args.slideId, "slideId");
     if (slideId !== undefined && !compiled.deck.slides.some((slide) => slide.id === slideId)) {
-      input(`No slide ${JSON.stringify(slideId)}. Slides: ${compiled.deck.slides.map((slide) => slide.id).join(", ")}.`);
+      input(
+        `No slide ${JSON.stringify(slideId)}. Slides: ${compiled.deck.slides.map((slide) => slide.id).join(", ")}.`,
+      );
     }
-    const diagnostics = slideId === undefined ? compiled.diagnostics : compiled.diagnostics.filter((item) => item.slideId === slideId);
+    const diagnostics =
+      slideId === undefined ? compiled.diagnostics : compiled.diagnostics.filter((item) => item.slideId === slideId);
     return ok({
       deck: deck.handle,
       revision: deck.document.provenance.revision,
@@ -705,12 +807,16 @@ export class McpToolHost {
     if (!Array.isArray(args.operations) || args.operations.length === 0) input("operations must be a non-empty array.");
     args.operations.forEach((operation, index) => {
       if (!record(operation) || typeof operation.type !== "string") {
-        input(`operations[${index}] must be an object with type set-text, set-props, replace-node, remove-node or insert-child.`);
+        input(
+          `operations[${index}] must be an object with type set-text, set-props, replace-node, remove-node or insert-child.`,
+        );
       }
       if (operation.node !== undefined) assertExplicitIds(operation.node, `operations[${index}].node`);
     });
     if (baseRevision !== deck.document.provenance.revision) {
-      input(`baseRevision is stale: the deck is at ${deck.document.provenance.revision}. Inspect the deck again before editing.`);
+      input(
+        `baseRevision is stale: the deck is at ${deck.document.provenance.revision}. Inspect the deck again before editing.`,
+      );
     }
     const reason = args.reason === undefined ? undefined : string(args.reason, "reason");
     deck.patchCounter += 1;
@@ -749,8 +855,10 @@ export class McpToolHost {
     rejectUnknownArguments(args, ["deck", "steps"]);
     const deck = this.#deck(args);
     const steps = args.steps ?? 1;
-    if (typeof steps !== "number" || !Number.isSafeInteger(steps) || steps < 1) input("steps must be a positive integer.");
-    if (steps > deck.undo.length) input(`Only ${deck.undo.length} edit${deck.undo.length === 1 ? "" : "s"} can be undone.`);
+    if (typeof steps !== "number" || !Number.isSafeInteger(steps) || steps < 1)
+      input("steps must be a positive integer.");
+    if (steps > deck.undo.length)
+      input(`Only ${deck.undo.length} edit${deck.undo.length === 1 ? "" : "s"} can be undone.`);
     const undone: string[] = [];
     for (let index = 0; index < steps; index += 1) {
       const inverse = deck.undo.pop()!;
@@ -768,23 +876,38 @@ export class McpToolHost {
     const slideId = string(args.slideId, "slideId");
     const format = optionalEnum(args.format, "format", ["png", "html", "layout"] as const) ?? "png";
     const scale = args.scale ?? 1;
-    if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0 || scale > 4) input("scale must be a number greater than 0 and at most 4.");
+    if (typeof scale !== "number" || !Number.isFinite(scale) || scale <= 0 || scale > 4)
+      input("scale must be a number greater than 0 and at most 4.");
     const showFrames = optionalBoolean(args.showFrames, "showFrames") ?? false;
     const compiled = await this.#compile(deck, this.#engines(args));
     const slide = compiled.deck.slides.find((item) => item.id === slideId);
-    if (!slide) input(`No slide ${JSON.stringify(slideId)}. Slides: ${compiled.deck.slides.map((item) => item.id).join(", ")}.`);
+    if (!slide)
+      input(`No slide ${JSON.stringify(slideId)}. Slides: ${compiled.deck.slides.map((item) => item.id).join(", ")}.`);
     const diagnostics = compiled.diagnostics.filter((item) => item.slideId === slideId);
-    const base = { deck: deck.handle, revision: deck.document.provenance.revision, slideId, ...summarizeDiagnostics(diagnostics) };
+    const base = {
+      deck: deck.handle,
+      revision: deck.document.provenance.revision,
+      slideId,
+      ...summarizeDiagnostics(diagnostics),
+    };
     if (format === "layout") return ok({ ...base, nodes: slide.nodes.map(layoutTree) });
     if (format === "html") {
       const { renderHtmlDocument } = await import("@pptx-ui/render-html");
-      const html = await renderHtmlDocument({ ...compiled.deck, slides: [slide] }, { diagnostics, cwd: this.workspace.root, embedImages: true, showFrames });
+      const html = await renderHtmlDocument(
+        { ...compiled.deck, slides: [slide] },
+        { diagnostics, cwd: this.workspace.root, embedImages: true, showFrames },
+      );
       return ok({ ...base, html });
     }
     const { renderSlideImage } = await import("@pptx-ui/render-image");
     const image = await renderSlideImage(compiled.deck, slideId, { scale, cwd: this.workspace.root, showFrames });
     return ok(
-      { ...base, width: image.width, height: image.height, ...(image.approximations.length > 0 ? { approximations: image.approximations } : {}) },
+      {
+        ...base,
+        width: image.width,
+        height: image.height,
+        ...(image.approximations.length > 0 ? { approximations: image.approximations } : {}),
+      },
       [{ type: "image", data: Buffer.from(image.bytes).toString("base64"), mimeType: image.mediaType }],
     );
   }
@@ -797,19 +920,27 @@ export class McpToolHost {
     const source = deck.source;
 
     if (args.path !== undefined) {
-      if (source.kind !== "memory") input(`path is only for decks created from a tree or document. ${deck.handle} saves to ${source.path}.`);
+      if (source.kind !== "memory")
+        input(`path is only for decks created from a tree or document. ${deck.handle} saves to ${source.path}.`);
       const absolute = await this.workspace.resolve(args.path, "path", DECKSPEC_EXTENSIONS);
       await this.workspace.assertWritable(absolute, overwrite);
       const json = `${JSON.stringify(deck.document, null, 2)}\n`;
       const display = this.workspace.display(absolute);
       if (dryRun) return ok({ deck: deck.handle, dryRun: true, path: display, bytes: Buffer.byteLength(json) });
       await this.workspace.writeAtomic(absolute, json);
-      const saved: OpenDeck = { ...deck, handle: display, baseline: deck.document, sinceSave: [], source: { kind: "deckspec", path: display, fileHash: sha256(json) } };
+      const saved: OpenDeck = {
+        ...deck,
+        handle: display,
+        baseline: deck.document,
+        sinceSave: [],
+        source: { kind: "deckspec", path: display, fileHash: sha256(json) },
+      };
       this.#decks.delete(deck.handle);
       this.#store(saved);
       return ok({ ...this.#describe(saved), saved: true, path: display, previousHandle: deck.handle });
     }
-    if (source.kind === "memory") input("This deck has no source file. Pass path (a workspace .json file) to save it as a DeckSpec.");
+    if (source.kind === "memory")
+      input("This deck has no source file. Pass path (a workspace .json file) to save it as a DeckSpec.");
     if (deck.sinceSave.length === 0) return ok({ ...this.#describe(deck), saved: false, reason: "No unsaved edits." });
 
     if (source.kind === "deckspec") {
@@ -825,9 +956,18 @@ export class McpToolHost {
     return this.#saveTsx(deck, source, dryRun);
   }
 
-  async #saveTsx(deck: OpenDeck, source: Extract<DeckSource, { kind: "tsx" }>, dryRun: boolean): Promise<McpToolResult> {
+  async #saveTsx(
+    deck: OpenDeck,
+    source: Extract<DeckSource, { kind: "tsx" }>,
+    dryRun: boolean,
+  ): Promise<McpToolResult> {
     if (!source.sourceMap) {
-      return ok({ ...this.#describe(deck), saved: false, reason: "NO_SOURCE_MAPPING", explanation: source.sourceMapError ?? "The deck has no source map." });
+      return ok({
+        ...this.#describe(deck),
+        saved: false,
+        reason: "NO_SOURCE_MAPPING",
+        explanation: source.sourceMapError ?? "The deck has no source map.",
+      });
     }
     const net = netOperations(deck.sinceSave, deck.baseline);
     if (net.structural) {
@@ -835,7 +975,8 @@ export class McpToolHost {
         ...this.#describe(deck),
         saved: false,
         reason: "UNSUPPORTED_OPERATION",
-        explanation: "Inserted, removed or replaced nodes cannot be written into TSX automatically. Edit the source file directly, or export the deck.",
+        explanation:
+          "Inserted, removed or replaced nodes cannot be written into TSX automatically. Edit the source file directly, or export the deck.",
       });
     }
     if (net.operations.length === 0) {
@@ -851,18 +992,46 @@ export class McpToolHost {
       const entry = source.sourceMap.sources[targetId];
       const location = entry?.invocation ?? entry?.authored;
       if (!location) {
-        return ok({ ...this.#describe(deck), saved: false, reason: "NO_SOURCE_MAPPING", nodeId: targetId, explanation: `${targetId} has no source location, so its literal cannot be found.` });
+        return ok({
+          ...this.#describe(deck),
+          saved: false,
+          reason: "NO_SOURCE_MAPPING",
+          nodeId: targetId,
+          explanation: `${targetId} has no source location, so its literal cannot be found.`,
+        });
       }
       byFile.set(location.file, [...(byFile.get(location.file) ?? []), operation]);
     }
     const previews: { file: string; token: string; diff: string }[] = [];
     for (const [file, operations] of byFile) {
-      const patch: DeckPatch = { schemaVersion: DECK_PATCH_SCHEMA_VERSION, id: `mcp-save-${deck.patchCounter}`, baseRevision: deck.baseline.provenance.revision, operations };
-      const preview = await service.preview({ relativeFile: file, document: deck.baseline, sourceMap: source.sourceMap, patch, patternAdapters: [metricGridSourceEditAdapter] });
+      const patch: DeckPatch = {
+        schemaVersion: DECK_PATCH_SCHEMA_VERSION,
+        id: `mcp-save-${deck.patchCounter}`,
+        baseRevision: deck.baseline.provenance.revision,
+        operations,
+      };
+      const preview = await service.preview({
+        relativeFile: file,
+        document: deck.baseline,
+        sourceMap: source.sourceMap,
+        patch,
+        patternAdapters: [metricGridSourceEditAdapter],
+      });
       if (!preview.supported) {
-        return ok({ ...this.#describe(deck), saved: false, reason: preview.reason, explanation: preview.explanation, ...(preview.nodeId ? { nodeId: preview.nodeId } : {}), file });
+        return ok({
+          ...this.#describe(deck),
+          saved: false,
+          reason: preview.reason,
+          explanation: preview.explanation,
+          ...(preview.nodeId ? { nodeId: preview.nodeId } : {}),
+          file,
+        });
       }
-      previews.push({ file, token: "token" in preview ? preview.token : "", diff: "diff" in preview ? preview.diff : "" });
+      previews.push({
+        file,
+        token: "token" in preview ? preview.token : "",
+        diff: "diff" in preview ? preview.diff : "",
+      });
     }
     const diff = previews.map((preview) => preview.diff).join("");
     if (dryRun) {
@@ -879,13 +1048,20 @@ export class McpToolHost {
     let failure: string | undefined;
     try {
       reloaded = await this.#loadTsx(absolute, deck.handle);
-      if (reloaded.document.provenance.revision !== deck.document.provenance.revision) failure = "The rewritten source compiles to a different deck than the edited one.";
+      if (reloaded.document.provenance.revision !== deck.document.provenance.revision)
+        failure = "The rewritten source compiles to a different deck than the edited one.";
     } catch (error) {
       failure = `The rewritten source no longer loads: ${error instanceof Error ? error.message : String(error)}`;
     }
     if (failure !== undefined || reloaded === undefined) {
       for (const [file, text] of originals) await this.workspace.writeAtomic(resolve(process.cwd(), file), text);
-      return ok({ ...this.#describe(deck), saved: false, reason: "VERIFICATION_FAILED", explanation: `${failure} The original files were restored.`, diff });
+      return ok({
+        ...this.#describe(deck),
+        saved: false,
+        reason: "VERIFICATION_FAILED",
+        explanation: `${failure} The original files were restored.`,
+        diff,
+      });
     }
     deck.baseline = reloaded.document;
     deck.document = reloaded.document;
@@ -903,7 +1079,12 @@ export class McpToolHost {
     const sidecars = optionalBoolean(args.sidecars, "sidecars") ?? false;
     const outputPath = await this.workspace.resolve(args.outputPath, "outputPath", [".pptx"]);
     const stem = outputPath.replace(/\.pptx$/iu, "");
-    const targets = [outputPath, ...(sidecars ? [".html", ".diagnostics.json", ".layout.json", ".manifest.json"].map((suffix) => `${stem}${suffix}`) : [])];
+    const targets = [
+      outputPath,
+      ...(sidecars
+        ? [".html", ".diagnostics.json", ".layout.json", ".manifest.json"].map((suffix) => `${stem}${suffix}`)
+        : []),
+    ];
     for (const target of targets) await this.workspace.assertWritable(target, overwrite);
     const { renderPresentation } = await import("@pptx-ui/node");
     const exported = await renderPresentation(deck.document, {
@@ -920,7 +1101,9 @@ export class McpToolHost {
       exported.diagnosticsPath,
       exported.layoutSnapshotPath,
       exported.manifestPath,
-    ].filter((path): path is string => path !== undefined).map((path) => this.workspace.display(path));
+    ]
+      .filter((path): path is string => path !== undefined)
+      .map((path) => this.workspace.display(path));
     return ok({
       deck: deck.handle,
       revision: deck.document.provenance.revision,

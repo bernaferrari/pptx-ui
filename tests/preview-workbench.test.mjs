@@ -3,11 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { request } from "node:http";
 import { startDevServer } from "@pptx-ui/cli";
-
-const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
 const twoSlideDeck = `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
@@ -81,8 +78,10 @@ test("preview workbench renders one section per slide plus pager markup", async 
 
 test("preview workbench stage shows deck title in bar and hides dots for large decks", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-stage-"));
-  const slideLines = Array.from({ length: 13 }, (_, index) =>
-    `    <Slide id={"slide-${index}"}><Text id={"t-${index}"} role="title">Slide ${index}</Text></Slide>`).join("\n");
+  const slideLines = Array.from(
+    { length: 13 },
+    (_, index) => `    <Slide id={"slide-${index}"}><Text id={"t-${index}"} role="title">Slide ${index}</Text></Slide>`,
+  ).join("\n");
   const manySlides = `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 
@@ -191,7 +190,6 @@ async function pageHtml(handle) {
   return (await fetch(`${handle.url}/`)).text();
 }
 
-
 test("build-error event carries structured diagnostics with file and line", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-err-"));
   const deckPath = resolve(directory, "deck.tsx");
@@ -207,12 +205,17 @@ test("build-error event carries structured diagnostics with file and line", asyn
     const errorPromise = nextSseEvent(handle, "build-error");
     await new Promise((resolveWait) => setTimeout(resolveWait, 50));
     // Force a rebuild that fails at transpile time.
-    const broken = twoSlideDeck.replace("export const deck =", "export const deckBroken =\nconst x: : 1;\nexport const deck =");
+    const broken = twoSlideDeck.replace(
+      "export const deck =",
+      "export const deckBroken =\nconst x: : 1;\nexport const deck =",
+    );
     await writeFile(deckPath, broken, "utf8");
     await handle.rebuild();
     const payload = await Promise.race([
       errorPromise,
-      new Promise((_, rejectTimeout) => setTimeout(() => rejectTimeout(new Error("no build-error event within 5s")), 5000)),
+      new Promise((_, rejectTimeout) =>
+        setTimeout(() => rejectTimeout(new Error("no build-error event within 5s")), 5000),
+      ),
     ]);
     assert.equal(typeof payload.message, "string");
     assert.ok(Array.isArray(payload.diagnostics));
@@ -232,10 +235,13 @@ test("assets watcher survives rebuilds: image edits keep triggering rebuilds", a
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-assets-"));
   const assetsDir = resolve(directory, "assets");
   await mkdir(assetsDir, { recursive: true });
-  const svg = (fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${fill}"/></svg>`;
+  const svg = (fill) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${fill}"/></svg>`;
   await writeFile(resolve(assetsDir, "mark.svg"), svg("#176B68"), "utf8");
   const deckPath = resolve(directory, "deck.tsx");
-  await writeFile(deckPath, `/** @jsxImportSource @pptx-ui/jsx */
+  await writeFile(
+    deckPath,
+    `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Image, Slide } from "@pptx-ui/jsx";
 
 export const deck = (
@@ -245,7 +251,9 @@ export const deck = (
     </Slide>
   </Deck>
 );
-`, "utf8");
+`,
+    "utf8",
+  );
   const handle = await startDevServer({
     modulePath: deckPath,
     host: "127.0.0.1",
@@ -263,7 +271,8 @@ export const deck = (
     const payload = await Promise.race([
       builtPromise,
       new Promise((_, rejectTimeout) =>
-        setTimeout(() => rejectTimeout(new Error("no built event within 5s after asset change")), 5000)),
+        setTimeout(() => rejectTimeout(new Error("no built event within 5s after asset change")), 5000),
+      ),
     ]);
     assert.ok(payload.generation >= 2);
   } finally {
@@ -275,7 +284,10 @@ export const deck = (
 test("first-run compile failure serves a structured error page instead of crashing", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-first-"));
   const deckPath = resolve(directory, "deck.tsx");
-  const broken = twoSlideDeck.replace("export const deck =", "export const deckBroken =\nconst x: : 1;\nexport const deck =");
+  const broken = twoSlideDeck.replace(
+    "export const deck =",
+    "export const deckBroken =\nconst x: : 1;\nexport const deck =",
+  );
   await writeFile(deckPath, broken, "utf8");
   // Before the fix this rejected: the server never opened on first-run errors.
   const handle = await startDevServer({
@@ -309,9 +321,18 @@ test("first-run compile failure serves a structured error page instead of crashi
 test("new preview clients receive the latest initial build failure over SSE", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-replay-"));
   const deckPath = resolve(directory, "deck.tsx");
-  const broken = twoSlideDeck.replace("export const deck =", "export const deckBroken =\nconst x: : 1;\nexport const deck =");
+  const broken = twoSlideDeck.replace(
+    "export const deck =",
+    "export const deckBroken =\nconst x: : 1;\nexport const deck =",
+  );
   await writeFile(deckPath, broken, "utf8");
-  const handle = await startDevServer({ modulePath: deckPath, host: "127.0.0.1", port: 0, layout: "static", text: "heuristic" });
+  const handle = await startDevServer({
+    modulePath: deckPath,
+    host: "127.0.0.1",
+    port: 0,
+    layout: "static",
+    text: "heuristic",
+  });
   try {
     const payload = await Promise.race([
       nextSseEvent(handle, "build-error"),
@@ -339,28 +360,30 @@ test("SSE endpoint rejects clients beyond the concurrency cap with 429", async (
   try {
     const sockets = [];
     for (let index = 0; index < 34; index += 1) {
-      sockets.push(await new Promise((resolveSocket, rejectSocket) => {
-        const request_ = request(`${handle.url}/events`, (response) => {
-          const status = response.statusCode;
-          if (status === 429) {
-            response.resume();
-            resolveSocket({ req: request_, status });
-            return;
-          }
-          // A 200 stream never ends on its own; the ready event confirms it.
-          let body = "";
-          response.setEncoding("utf8");
-          response.on("data", (chunk) => {
-            body += chunk;
-            if (body.includes("event: ready")) {
+      sockets.push(
+        await new Promise((resolveSocket, rejectSocket) => {
+          const request_ = request(`${handle.url}/events`, (response) => {
+            const status = response.statusCode;
+            if (status === 429) {
+              response.resume();
               resolveSocket({ req: request_, status });
+              return;
             }
+            // A 200 stream never ends on its own; the ready event confirms it.
+            let body = "";
+            response.setEncoding("utf8");
+            response.on("data", (chunk) => {
+              body += chunk;
+              if (body.includes("event: ready")) {
+                resolveSocket({ req: request_, status });
+              }
+            });
+            response.on("error", rejectSocket);
           });
-          response.on("error", rejectSocket);
-        });
-        request_.on("error", rejectSocket);
-        request_.end();
-      }));
+          request_.on("error", rejectSocket);
+          request_.end();
+        }),
+      );
     }
     const statuses = sockets.map((socket) => socket.status);
     assert.equal(statuses.filter((status) => status === 200).length, 32);
@@ -376,10 +399,14 @@ test("fallback error page escapes HTML and health reports message-only errors", 
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-workbench-esc-"));
   const deckPath = resolve(directory, "deck.tsx");
   // Hostile markup plus a fake stack frame in the thrown message.
-  await writeFile(deckPath, twoSlideDeck.replace(
-    "export const deck =",
-    'throw new Error("<script>alert(1)</script>\\nat sneaky (evil.js:1:1)");\nexport const deck =',
-  ), "utf8");
+  await writeFile(
+    deckPath,
+    twoSlideDeck.replace(
+      "export const deck =",
+      'throw new Error("<script>alert(1)</script>\\nat sneaky (evil.js:1:1)");\nexport const deck =',
+    ),
+    "utf8",
+  );
   const handle = await startDevServer({
     modulePath: deckPath,
     host: "127.0.0.1",
@@ -393,7 +420,9 @@ test("fallback error page escapes HTML and health reports message-only errors", 
     assert.doesNotMatch(fallback, /<script>alert/u);
     const health = await (await fetch(`${handle.url}/health`)).json();
     assert.equal(health.status, "degraded");
-    const stackLines = String(health.error).split("\n").filter((line) => line.trimStart().startsWith("at "));
+    const stackLines = String(health.error)
+      .split("\n")
+      .filter((line) => line.trimStart().startsWith("at "));
     assert.equal(stackLines.length, 0);
     assert.ok(String(health.error).length <= 200);
   } finally {
@@ -407,11 +436,22 @@ test("preview watches a new dependency through a syntax error and an atomic save
   t.after(() => rm(directory, { recursive: true, force: true }));
   const entry = resolve(directory, "deck.tsx");
   await writeFile(entry, twoSlideDeck);
-  const handle = await startDevServer({ modulePath: entry, host: "127.0.0.1", port: 0, layout: "static", text: "heuristic" });
+  const handle = await startDevServer({
+    modulePath: entry,
+    host: "127.0.0.1",
+    port: 0,
+    layout: "static",
+    text: "heuristic",
+  });
   t.after(() => handle.close());
   const dependency = resolve(directory, "labels.ts");
   await writeFile(dependency, "export const title: : 1;");
-  await writeFile(entry, twoSlideDeck.replace("export const deck", 'import { title } from "./labels.ts";\nexport const deck').replace("First slide", "{title}"));
+  await writeFile(
+    entry,
+    twoSlideDeck
+      .replace("export const deck", 'import { title } from "./labels.ts";\nexport const deck')
+      .replace("First slide", "{title}"),
+  );
   await waitForHealth(handle, "degraded", 1);
   const replacement = resolve(directory, "replacement.ts");
   await writeFile(replacement, 'export const title = "Recovered dependency";');

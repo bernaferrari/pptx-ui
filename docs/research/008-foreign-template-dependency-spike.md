@@ -35,12 +35,12 @@ Primary metadata checked on 2026-08-21:
 Scores are 0–5 for the foreign-template bridge, with preservation and runtime weighted
 most heavily.
 
-| Candidate | Exact version | License/runtime | Read APIs | Preservation writer | Safety/API stability | Score | Decision |
-|---|---:|---|---:|---:|---:|---:|---|
-| `@office-kit/pptx` | 0.12.0 | MIT; ESM; Node >=22.18; `fflate` only | 5 | 5 | 3 | 4.3 | selected behind runtime gate |
-| `@pagus-kit/core` | 0.1.1 | MIT; ESM; no engine declared; JSZip + fast-xml-parser | 4 | 0 | 2 | 2.0 | rejected: parser/renderer, no preservation save |
-| PptxGenJS | existing 4.0.1 | MIT; current repo dependency | 2 | 0 | 4 | 2.1 | rejected: authors new packages, cannot load/save foreign packages |
-| new local PresentationML parser | n/a | repository-owned | 1 | 0 | 0 | 0.4 | prohibited by plan; not attempted |
+| Candidate                       |  Exact version | License/runtime                                       | Read APIs | Preservation writer | Safety/API stability | Score | Decision                                                          |
+| ------------------------------- | -------------: | ----------------------------------------------------- | --------: | ------------------: | -------------------: | ----: | ----------------------------------------------------------------- |
+| `@office-kit/pptx`              |         0.12.0 | MIT; ESM; Node >=22.18; `fflate` only                 |         5 |                   5 |                    3 |   4.3 | selected behind runtime gate                                      |
+| `@pagus-kit/core`               |          0.1.1 | MIT; ESM; no engine declared; JSZip + fast-xml-parser |         4 |                   0 |                    2 |   2.0 | rejected: parser/renderer, no preservation save                   |
+| PptxGenJS                       | existing 4.0.1 | MIT; current repo dependency                          |         2 |                   0 |                    4 |   2.1 | rejected: authors new packages, cannot load/save foreign packages |
+| new local PresentationML parser |            n/a | repository-owned                                      |         1 |                   0 |                    0 |   0.4 | prohibited by plan; not attempted                                 |
 
 `@office-kit/pptx` is pre-1.0 and its public API may change in a minor release,
 so the dependency is exact-pinned and fixture gates are mandatory for upgrades.
@@ -69,11 +69,11 @@ output part and fail if an untouched/unknown part disappears or changes.
 
 Generated performance fixtures and their SHA-256 hashes:
 
-| Slides | Fixture SHA-256 | Bytes | Load | Save |
-|---:|---|---:|---:|---:|
-| 1 | `ffd5037c6dffa67348c13978b4f951989ab7db8716182022e89e3c2587ab8011` | 51,135 | 2.25 ms | 15.51 ms |
-| 20 | `ad93a13cb5af0ec206e9babf228418a13a50cc2a41852e330e5500eb649c47e2` | 175,638 | 1.33 ms | 21.70 ms |
-| 100 | `bedc10b7b19946362525e7f73e2ca06689f7220c30c39da35d5fa7e963802884` | 700,551 | 14.08 ms | 32.94 ms |
+| Slides | Fixture SHA-256                                                    |   Bytes |     Load |     Save |
+| -----: | ------------------------------------------------------------------ | ------: | -------: | -------: |
+|      1 | `ffd5037c6dffa67348c13978b4f951989ab7db8716182022e89e3c2587ab8011` |  51,135 |  2.25 ms | 15.51 ms |
+|     20 | `ad93a13cb5af0ec206e9babf228418a13a50cc2a41852e330e5500eb649c47e2` | 175,638 |  1.33 ms | 21.70 ms |
+|    100 | `bedc10b7b19946362525e7f73e2ca06689f7220c30c39da35d5fa7e963802884` | 700,551 | 14.08 ms | 32.94 ms |
 
 Timings are one local Node 22.23.2 run and are evidence of bounded suitability,
 not a benchmark guarantee. The fixture exposed wide slide size, two layouts,
@@ -108,13 +108,13 @@ and decompression-ratio mutations are checked without committing foreign binarie
 
 ## Viewer matrix at the decision gate
 
-| Viewer path | Result |
-|---|---|
-| PptxGenJS 4.0.1 → OfficeKit 0.12.0 → `unzip -t` | structurally valid; placeholders/theme/fonts readable |
-| LibreOfficeDev 26.8.0.0.alpha0 | available for automated open/save probes in the fixture suite |
-| Microsoft PowerPoint 14.5 for macOS | installation detected; automated save not available, so unverified |
-| Keynote | unavailable; unverified |
-| Google Slides | authenticated manual import/export unavailable; unverified |
+| Viewer path                                     | Result                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| PptxGenJS 4.0.1 → OfficeKit 0.12.0 → `unzip -t` | structurally valid; placeholders/theme/fonts readable              |
+| LibreOfficeDev 26.8.0.0.alpha0                  | available for automated open/save probes in the fixture suite      |
+| Microsoft PowerPoint 14.5 for macOS             | installation detected; automated save not available, so unverified |
+| Keynote                                         | unavailable; unverified                                            |
+| Google Slides                                   | authenticated manual import/export unavailable; unverified         |
 
 The supported promise is therefore deliberately narrow: inspect template/theme/
 font/layout/placeholder metadata, explicitly bind DeckSpec text or embedded images,

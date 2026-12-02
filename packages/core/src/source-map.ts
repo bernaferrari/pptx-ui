@@ -45,10 +45,12 @@ export interface SourceMappedDeckSpec {
 }
 
 function isRawElement(value: unknown): value is RawElement {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as RawElement).$$typeof === PPTX_UI_ELEMENT
+  );
 }
 
 function flatten(children: readonly RawChild[]): RawChild[] {
@@ -85,8 +87,10 @@ function collapseRelative(value: string): string {
 
 function portablePath(file: string, projectRoot?: string): string {
   const normalizedFile = normalizeSlashes(file);
-  if (normalizedFile.includes("\0")
-    || (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(normalizedFile) && !/^[A-Za-z]:\//u.test(normalizedFile))) {
+  if (
+    normalizedFile.includes("\0") ||
+    (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(normalizedFile) && !/^[A-Za-z]:\//u.test(normalizedFile))
+  ) {
     throw new Error(`Source path must be a project-relative file, not a URI: ${file}`);
   }
   if (!isAbsolutePortable(normalizedFile)) return collapseRelative(normalizedFile);
@@ -117,10 +121,11 @@ function locationFrom(
     throw new Error(`Mapped source location must have positive line and column: ${source.file}`);
   }
   const file = portablePath(source.file, options.projectRoot);
-  const hash = source.fileHash
-    ?? options.fileHashes?.[source.file]
-    ?? options.fileHashes?.[normalizeSlashes(source.file)]
-    ?? options.fileHashes?.[file];
+  const hash =
+    source.fileHash ??
+    options.fileHashes?.[source.file] ??
+    options.fileHashes?.[normalizeSlashes(source.file)] ??
+    options.fileHashes?.[file];
   if (!hash || !validHash(hash)) throw new Error(`Mapped source file requires a lowercase SHA-256: ${file}`);
   if ((source.endLine === undefined) !== (source.endColumn === undefined)) {
     throw new Error(`Mapped source end line and column must be provided together: ${file}`);
@@ -161,17 +166,11 @@ export function createSourceMapSpec(
     if (id) {
       if (seenIds.has(id)) throw new Error(`Duplicate source-map node id: ${id}`);
       seenIds.add(id);
-      const authored = element.source === undefined
-        ? undefined
-        : locationFrom(element.source, "primitive", options);
-      const invocation = element.invocation === undefined
-        ? undefined
-        : locationFrom(
-          element.invocation.source,
-          "component-invocation",
-          options,
-          element.invocation.component,
-        );
+      const authored = element.source === undefined ? undefined : locationFrom(element.source, "primitive", options);
+      const invocation =
+        element.invocation === undefined
+          ? undefined
+          : locationFrom(element.invocation.source, "component-invocation", options, element.invocation.component);
       if (authored !== undefined || invocation !== undefined) {
         sources[id] = Object.freeze({
           ...(authored === undefined ? {} : { authored }),
@@ -208,25 +207,29 @@ export function toDeckSpecWithSourceMap(
 function isLocation(value: unknown): value is SourceMapLocation {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const location = value as Partial<SourceMapLocation>;
-  return typeof location.file === "string"
-    && !location.file.includes("\0")
-    && !/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(location.file)
-    && !isAbsolutePortable(normalizeSlashes(location.file))
-    && (() => {
+  return (
+    typeof location.file === "string" &&
+    !location.file.includes("\0") &&
+    !/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(location.file) &&
+    !isAbsolutePortable(normalizeSlashes(location.file)) &&
+    (() => {
       try {
         return collapseRelative(location.file) === normalizeSlashes(location.file);
       } catch {
         return false;
       }
-    })()
-    && positiveInteger(location.startLine)
-    && positiveInteger(location.startColumn)
-    && ((location.endLine === undefined && location.endColumn === undefined)
-      || (positiveInteger(location.endLine) && positiveInteger(location.endColumn)))
-    && (location.kind === "primitive" || location.kind === "component-invocation" || location.kind === "registry-pattern")
-    && typeof location.fileHash === "string"
-    && validHash(location.fileHash)
-    && (location.component === undefined || typeof location.component === "string");
+    })() &&
+    positiveInteger(location.startLine) &&
+    positiveInteger(location.startColumn) &&
+    ((location.endLine === undefined && location.endColumn === undefined) ||
+      (positiveInteger(location.endLine) && positiveInteger(location.endColumn))) &&
+    (location.kind === "primitive" ||
+      location.kind === "component-invocation" ||
+      location.kind === "registry-pattern") &&
+    typeof location.fileHash === "string" &&
+    validHash(location.fileHash) &&
+    (location.component === undefined || typeof location.component === "string")
+  );
 }
 
 export function isSourceMapSpec(value: unknown): value is SourceMapSpec {
@@ -239,8 +242,10 @@ export function isSourceMapSpec(value: unknown): value is SourceMapSpec {
     if (id.length === 0 || typeof entry !== "object" || entry === null || Array.isArray(entry)) return false;
     const candidate = entry as SourceMapEntry;
     if (candidate.authored === undefined && candidate.invocation === undefined) return false;
-    return (candidate.authored === undefined || isLocation(candidate.authored))
-      && (candidate.invocation === undefined || isLocation(candidate.invocation));
+    return (
+      (candidate.authored === undefined || isLocation(candidate.authored)) &&
+      (candidate.invocation === undefined || isLocation(candidate.invocation))
+    );
   });
 }
 

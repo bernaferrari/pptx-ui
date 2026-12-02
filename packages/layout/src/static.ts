@@ -149,8 +149,10 @@ function intrinsicSize(
   }
   if (count > 1) totalMain += gap * (count - 1);
 
-  const naturalWidth = direction === "row" ? totalMain + padding.left + padding.right : maxCross + padding.left + padding.right;
-  const naturalHeight = direction === "column" ? totalMain + padding.top + padding.bottom : maxCross + padding.top + padding.bottom;
+  const naturalWidth =
+    direction === "row" ? totalMain + padding.left + padding.right : maxCross + padding.left + padding.right;
+  const naturalHeight =
+    direction === "column" ? totalMain + padding.top + padding.bottom : maxCross + padding.top + padding.bottom;
 
   return {
     width: clamp(width ?? naturalWidth, minWidth, maxWidth),
@@ -158,49 +160,13 @@ function intrinsicSize(
   };
 }
 
-function distribute(items: FlexItem[], availableMain: number, gap: number): void {
-  const totalGap = Math.max(0, items.length - 1) * gap;
-  const base = items.reduce(
-    (sum, item) => sum + item.baseMain + (item.margin.left + item.margin.right),
-    0,
-  );
-  // Margin contribution is corrected by caller for column orientation.
-  let free = availableMain - totalGap - base;
-  if (Math.abs(free) < 0.001) return;
-
-  if (free > 0) {
-    const growTotal = items.reduce((sum, item) => sum + item.grow, 0);
-    if (growTotal <= 0) return;
-    for (const item of items) item.main += free * (item.grow / growTotal);
-    return;
-  }
-
-  const shrinkWeights = items.map((item) => item.shrink * Math.max(1, item.baseMain));
-  const shrinkTotal = shrinkWeights.reduce((sum, weight) => sum + weight, 0);
-  if (shrinkTotal <= 0) return;
-  for (let index = 0; index < items.length; index += 1) {
-    const item = items[index];
-    const weight = shrinkWeights[index] ?? 0;
-    if (item) item.main = Math.max(0, item.main + free * (weight / shrinkTotal));
-  }
-}
-
-function renderNode(
-  node: NormalizedNode,
-  frame: Frame,
-  textMeasurer: TextMeasurer,
-): LayoutNode {
-  const children = node.type === "box" || node.type === "group"
-    ? layoutChildren(node.children, frame, node.style, textMeasurer)
-    : [];
+function renderNode(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasurer): LayoutNode {
+  const children =
+    node.type === "box" || node.type === "group" ? layoutChildren(node.children, frame, node.style, textMeasurer) : [];
   return decorateLayoutNode(node, frame, children, textMeasurer);
 }
 
-function layoutAbsolute(
-  node: NormalizedNode,
-  parent: Frame,
-  textMeasurer: TextMeasurer,
-): LayoutNode {
+function layoutAbsolute(node: NormalizedNode, parent: Frame, textMeasurer: TextMeasurer): LayoutNode {
   const style = node.style;
   const intrinsic = intrinsicSize(node, parent.width, parent.height, textMeasurer);
   const width = explicitDimension(style.width, parent.width) ?? intrinsic.width;
@@ -236,8 +202,8 @@ function layoutChildren(
     const intrinsic = intrinsicSize(node, content.width, content.height, textMeasurer);
     const intrinsicMain = direction === "row" ? intrinsic.width : intrinsic.height;
     const intrinsicCross = direction === "row" ? intrinsic.height : intrinsic.width;
-    const explicitMain = explicitDimension(dimensions.main, mainAvailable)
-      ?? explicitDimension(style.flexBasis, mainAvailable);
+    const explicitMain =
+      explicitDimension(dimensions.main, mainAvailable) ?? explicitDimension(style.flexBasis, mainAvailable);
     const minMain = explicitDimension(dimensions.minMain, mainAvailable);
     const maxMain = explicitDimension(dimensions.maxMain, mainAvailable);
     const minCross = explicitDimension(dimensions.minCross, crossAvailable);
@@ -246,7 +212,13 @@ function layoutChildren(
     const explicitCross = explicitDimension(dimensions.cross, crossAvailable);
     const align = alignFor(node, parentStyle);
     const cross = clamp(
-      explicitCross ?? (align === "stretch" ? Math.max(0, crossAvailable - (direction === "row" ? margin.top + margin.bottom : margin.left + margin.right)) : intrinsicCross),
+      explicitCross ??
+        (align === "stretch"
+          ? Math.max(
+              0,
+              crossAvailable - (direction === "row" ? margin.top + margin.bottom : margin.left + margin.right),
+            )
+          : intrinsicCross),
       minCross,
       maxCross,
     );
@@ -266,9 +238,7 @@ function layoutChildren(
 
   // Correct base margin accounting for the active main axis.
   const totalBase = items.reduce((sum, item) => {
-    const margins = direction === "row"
-      ? item.margin.left + item.margin.right
-      : item.margin.top + item.margin.bottom;
+    const margins = direction === "row" ? item.margin.left + item.margin.right : item.margin.top + item.margin.bottom;
     return sum + item.baseMain + margins;
   }, 0);
   const totalGap = Math.max(0, items.length - 1) * gap;
@@ -289,22 +259,25 @@ function layoutChildren(
     }
   }
 
-  const itemMargins = (item: FlexItem) => direction === "row"
-    ? item.margin.left + item.margin.right
-    : item.margin.top + item.margin.bottom;
+  const itemMargins = (item: FlexItem) =>
+    direction === "row" ? item.margin.left + item.margin.right : item.margin.top + item.margin.bottom;
   const usedMainSize = () => items.reduce((sum, item) => sum + item.main + itemMargins(item), 0) + totalGap;
   for (let pass = 0; pass <= items.length; pass += 1) {
     for (const item of items) item.main = clamp(item.main, item.minMain, item.maxMain);
     const leftover = mainAvailable - usedMainSize();
     if (Math.abs(leftover) < 0.001) break;
     if (leftover > 0) {
-      const growable = items.filter((item) => item.grow > 0 && (item.maxMain === undefined || item.main < item.maxMain - 0.001));
+      const growable = items.filter(
+        (item) => item.grow > 0 && (item.maxMain === undefined || item.main < item.maxMain - 0.001),
+      );
       const growTotal = growable.reduce((sum, item) => sum + item.grow, 0);
       if (growTotal <= 0) break;
       for (const item of growable) item.main += leftover * (item.grow / growTotal);
       continue;
     }
-    const shrinkable = items.filter((item) => item.shrink > 0 && (item.minMain === undefined || item.main > item.minMain + 0.001));
+    const shrinkable = items.filter(
+      (item) => item.shrink > 0 && (item.minMain === undefined || item.main > item.minMain + 0.001),
+    );
     const weights = shrinkable.map((item) => item.shrink * Math.max(1, item.baseMain));
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     if (total <= 0) break;
@@ -314,12 +287,11 @@ function layoutChildren(
     }
   }
 
-  const usedMain = items.reduce((sum, item) => {
-    const margins = direction === "row"
-      ? item.margin.left + item.margin.right
-      : item.margin.top + item.margin.bottom;
-    return sum + item.main + margins;
-  }, 0) + totalGap;
+  const usedMain =
+    items.reduce((sum, item) => {
+      const margins = direction === "row" ? item.margin.left + item.margin.right : item.margin.top + item.margin.bottom;
+      return sum + item.main + margins;
+    }, 0) + totalGap;
   const remaining = Math.max(0, mainAvailable - usedMain);
   let startOffset = 0;
   let extraGap = 0;
@@ -359,9 +331,10 @@ function layoutChildren(
     if (align === "center") crossOffset = crossBefore + Math.max(0, availableForCross - item.cross) / 2;
     else if (align === "end") crossOffset = crossBefore + Math.max(0, availableForCross - item.cross);
 
-    const frame: Frame = direction === "row"
-      ? { x: content.x + cursor, y: content.y + crossOffset, width: item.main, height: item.cross }
-      : { x: content.x + crossOffset, y: content.y + cursor, width: item.cross, height: item.main };
+    const frame: Frame =
+      direction === "row"
+        ? { x: content.x + cursor, y: content.y + crossOffset, width: item.main, height: item.cross }
+        : { x: content.x + crossOffset, y: content.y + cursor, width: item.cross, height: item.main };
     output.push(renderNode(item.node, frame, textMeasurer));
     cursor += item.main + mainAfter + gap + extraGap;
   }
@@ -370,7 +343,8 @@ function layoutChildren(
   output.sort((a, b) => (a.style.zIndex ?? 0) - (b.style.zIndex ?? 0));
   // Connectors have no intrinsic box; give them a zero frame at parent origin and
   // append last so they render on top of (after) regular children.
-  for (const node of connectors) output.push(renderNode(node, { x: content.x, y: content.y, width: 0, height: 0 }, textMeasurer));
+  for (const node of connectors)
+    output.push(renderNode(node, { x: content.x, y: content.y, width: 0, height: 0 }, textMeasurer));
   return output;
 }
 

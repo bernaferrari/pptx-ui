@@ -40,11 +40,11 @@ the evidence plumbing is broken.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Clean-env tests | `env -u PPTX_UI_SCRATCH npm test` | 122+ tests pass |
-| Override tests | `PPTX_UI_SCRATCH="$(mktemp -d /tmp/pptx-ui-evidence.XXXXXX)" npm test` | pass; evidence written under override |
-| Full gate | `env -u PPTX_UI_SCRATCH npm run verify` | exit 0 |
+| Purpose         | Command                                                                | Expected on success                   |
+| --------------- | ---------------------------------------------------------------------- | ------------------------------------- |
+| Clean-env tests | `env -u PPTX_UI_SCRATCH npm test`                                      | 122+ tests pass                       |
+| Override tests  | `PPTX_UI_SCRATCH="$(mktemp -d /tmp/pptx-ui-evidence.XXXXXX)" npm test` | pass; evidence written under override |
+| Full gate       | `env -u PPTX_UI_SCRATCH npm run verify`                                | exit 0                                |
 
 ## Scope
 

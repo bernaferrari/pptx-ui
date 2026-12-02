@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMemoryStudioMetricsSink, createStudioMetricsRecorder, disabledStudioMetricsSink, isStudioMetricEvent } from "@pptx-ui/core/studio";
+import {
+  createMemoryStudioMetricsSink,
+  createStudioMetricsRecorder,
+  disabledStudioMetricsSink,
+  isStudioMetricEvent,
+} from "@pptx-ui/core/studio";
 
 const cleanCompile = Object.freeze({
   schemaVersion: 1,

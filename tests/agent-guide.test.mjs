@@ -20,12 +20,21 @@ test("authoring mistakes identify the unsupported prop or role before rendering"
   assert.throws(() => normalizeDeck(deck(Chart({ ...data, kind: "column" }))), /Unknown Chart kind "column"/u);
   const caption = Text({ id: "threshold", style: { margin: { left: 60 } }, children: "25 seconds" });
   assert.throws(() => normalizeDeck(deck(caption)), /threshold.*style.margin|style.margin.*threshold/u);
-  assert.throws(() => normalizeDeck(Deck({ children: Slide({ id: "intro", style: { padding: [10, 20, 30] } }) })), /style.padding/u);
+  assert.throws(
+    () => normalizeDeck(Deck({ children: Slide({ id: "intro", style: { padding: [10, 20, 30] } }) })),
+    /style.padding/u,
+  );
   const eyebrow = Text({ id: "section", role: "eyebrow", children: "Results" });
   assert.throws(() => normalizeDeck(deck(eyebrow)), /Unknown Text role "eyebrow".*label/u);
-  assert.doesNotThrow(() => normalizeDeck(deck(eyebrow, { typography: {
-    eyebrow: { fontFamily: "Arial", fontSize: 14, fontWeight: 600, lineHeight: 1.1 },
-  } })));
+  assert.doesNotThrow(() =>
+    normalizeDeck(
+      deck(eyebrow, {
+        typography: {
+          eyebrow: { fontFamily: "Arial", fontSize: 14, fontWeight: 600, lineHeight: 1.1 },
+        },
+      }),
+    ),
+  );
 });
 
 test("the installed guides take an author from TSX to a scoped edit, a source save, export and undo", async () => {
@@ -34,12 +43,18 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
   try {
     const index = cli("guide");
     for (const topic of ["authoring", "editing"]) assert.ok(index.includes(`./${topic}.md`));
-    const [source, chart] = [...cli("guide", "authoring").matchAll(/```tsx\n([\s\S]+?)\n```/gu)].map((match) => match[1]);
+    const [source, chart] = [...cli("guide", "authoring").matchAll(/```tsx\n([\s\S]+?)\n```/gu)].map(
+      (match) => match[1],
+    );
     const example = JSON.parse(cli("guide", "editing").match(/```json\n([\s\S]+?)\n```/u)?.[1] ?? "null");
     assert.ok(source && chart && example);
     const entry = join(directory, "deck.tsx");
-    await writeFile(entry, source.replace("Deck, MetricGridSlide", "Deck, MetricGridSlide, Chart, Slide, Text")
-      .replace("</Deck>", `${chart}\n</Deck>`));
+    await writeFile(
+      entry,
+      source
+        .replace("Deck, MetricGridSlide", "Deck, MetricGridSlide, Chart, Slide, Text")
+        .replace("</Deck>", `${chart}\n</Deck>`),
+    );
     process.chdir(directory);
     const loader = new DeckSourceLoader();
     const host = new McpToolHost({ root: directory, loadSource: (path, onSource) => loader.load(path, onSource) });
@@ -50,7 +65,10 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
     };
 
     const opened = await call("open_deck", { path: "deck.tsx" });
-    assert.deepEqual(opened.slides.map((slide) => slide.id), ["results", "requests"]);
+    assert.deepEqual(
+      opened.slides.map((slide) => slide.id),
+      ["results", "requests"],
+    );
     const { nodes, revision } = await call("inspect_deck", { deck: "deck.tsx", slideId: "results" });
     const target = example.operations[0].targetId;
     assert.equal(nodes.find((node) => node.id === target)?.text, "82%");
@@ -60,7 +78,11 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
 
     const edited = await call("edit_deck", { ...example, baseRevision: revision });
     assert.deepEqual(edited.affectedSlides, ["results"]);
-    assert.equal((await host.call("edit_deck", { ...example, baseRevision: revision })).isError, true, "a stale revision must be refused");
+    assert.equal(
+      (await host.call("edit_deck", { ...example, baseRevision: revision })).isError,
+      true,
+      "a stale revision must be refused",
+    );
     const png = await host.call("render_slide", { deck: "deck.tsx", slideId: "results" });
     assert.equal(png.content[0].type, "image");
 
@@ -69,7 +91,10 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
     assert.equal(JSON.parse(cli("source", entry)).data[target], "85%");
 
     const exported = await call("export_deck", { deck: "deck.tsx", outputPath: "edited.pptx" });
-    assert.deepEqual(exported.diagnostics.filter((d) => d.severity !== "info"), []);
+    assert.deepEqual(
+      exported.diagnostics.filter((d) => d.severity !== "info"),
+      [],
+    );
     assert.equal((await readFile(join(directory, "edited.pptx"))).subarray(0, 2).toString(), "PK");
 
     const undone = await call("undo_edit", { deck: "deck.tsx" });
@@ -80,10 +105,15 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
     cli("source", entry, "--out", output);
     const spec = JSON.parse(await readFile(output, "utf8"));
     const patchFile = join(directory, "patch.json");
-    await writeFile(patchFile, JSON.stringify({
-      schemaVersion: 1, id: "revert", baseRevision: spec.provenance.revision,
-      operations: [{ type: "set-text", targetId: target, text: "82%" }],
-    }));
+    await writeFile(
+      patchFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        id: "revert",
+        baseRevision: spec.provenance.revision,
+        operations: [{ type: "set-text", targetId: target, text: "82%" }],
+      }),
+    );
     const local = JSON.parse(cli("patch", output, patchFile));
     assert.equal(local.document.provenance.revision, revision);
     await writeFile(output, JSON.stringify(local.document));
@@ -154,21 +184,26 @@ test("the installed typography example exports its named roles as editable type"
   const entry = join(directory, "proof.tsx");
   await writeFile(entry, source);
   cli("build", entry, "--out", directory, "--name", "proof", "--strict");
-  const xml = execFileSync("unzip", ["-p", join(directory, "proof.pptx"), "ppt/slides/slide1.xml"], { encoding: "utf8" });
+  const xml = execFileSync("unzip", ["-p", join(directory, "proof.pptx"), "ppt/slides/slide1.xml"], {
+    encoding: "utf8",
+  });
   const shapes = xml.match(/<p:sp>[\s\S]*?<\/p:sp>/gu);
-  const quote = shapes.find(shape => shape.includes('name="note"'));
+  const quote = shapes.find((shape) => shape.includes('name="note"'));
   assert.match(quote, /typeface="Georgia"/u);
   assert.match(quote, /sz="3200"/u);
   assert.match(quote, /i="1"/u);
   assert.match(quote, /space between the words/u);
-  assert.ok(shapes.find(shape => shape.includes('name="section"')).includes("LETTERPRESS WORKSHOP"));
+  assert.ok(shapes.find((shape) => shape.includes('name="section"')).includes("LETTERPRESS WORKSHOP"));
   const html = await readFile(join(directory, "proof.html"), "utf8");
   assert.match(html, /font-style:italic/u);
   const snapshot = JSON.parse(await readFile(join(directory, "proof.layout.json"), "utf8"));
-  const { lines } = snapshot.slides[0].nodes.find(node => node.id === "instruction").text;
+  const { lines } = snapshot.slides[0].nodes.find((node) => node.id === "instruction").text;
   assert.equal(lines.length, 2);
   assert.ok(lines[1].split(" ").length > 1, "the last line should carry more than a stranded word");
-  const instruction = shapes.find(shape => shape.includes('name="instruction"'));
-  assert.deepEqual(Array.from(instruction.matchAll(/<a:t>([^<]*)<\/a:t>/gu), match => match[1]), lines);
+  const instruction = shapes.find((shape) => shape.includes('name="instruction"'));
+  assert.deepEqual(
+    Array.from(instruction.matchAll(/<a:t>([^<]*)<\/a:t>/gu), (match) => match[1]),
+    lines,
+  );
   assert.ok(html.includes(lines.join("\n")));
 });

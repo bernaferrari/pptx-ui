@@ -28,9 +28,18 @@ try {
   for (const directory of packageDirectories) {
     const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
     if (packageJson.private === true) continue;
-    invariant(typeof packageJson.name === "string" && packageJson.name.startsWith("@pptx-ui/"), `Unexpected package name in ${directory}.`);
-    invariant(Array.isArray(packageJson.files) && packageJson.files.includes("dist"), `${packageJson.name} does not publish dist.`);
-    const packed = await run("pnpm", ["--dir", directory, "pack", "--pack-destination", packedDirectory], { cwd: root, maxBuffer: 4 * 1024 * 1024 });
+    invariant(
+      typeof packageJson.name === "string" && packageJson.name.startsWith("@pptx-ui/"),
+      `Unexpected package name in ${directory}.`,
+    );
+    invariant(
+      Array.isArray(packageJson.files) && packageJson.files.includes("dist"),
+      `${packageJson.name} does not publish dist.`,
+    );
+    const packed = await run("pnpm", ["--dir", directory, "pack", "--pack-destination", packedDirectory], {
+      cwd: root,
+      maxBuffer: 4 * 1024 * 1024,
+    });
     const tarballName = packed.stdout.trim().split(/\r?\n/u).at(-1);
     invariant(tarballName, `${packageJson.name} did not report a packed tarball.`);
     const tarball = resolve(packedDirectory, basename(tarballName));
@@ -43,20 +52,42 @@ try {
     invariant(listing.includes("package/LICENSE"), `${packageJson.name} tarball has no license.`);
     invariant(listing.includes("package/README.md"), `${packageJson.name} tarball has no README.`);
     if (packageJson.name === "@pptx-ui/node") {
-      for (const file of ["llms.txt", "authoring.md", "editing.md", "theming.md", "typography.md", "briefing.tsx", "illustration.tsx", "renderer-conformance.v1.json"]) {
+      for (const file of [
+        "llms.txt",
+        "authoring.md",
+        "editing.md",
+        "theming.md",
+        "typography.md",
+        "briefing.tsx",
+        "illustration.tsx",
+        "renderer-conformance.v1.json",
+      ]) {
         invariant(listing.includes(`package/docs/${file}`), `Missing installed agent guide ${file}.`);
       }
     }
-    if (packageJson.name === "@pptx-ui/tailwind") invariant(listing.includes("package/css-raw.d.ts"), "Packed CSS import declarations are missing.");
-    if (packageJson.name === "@pptx-ui/create") invariant(listing.includes("package/templates/AGENTS.md"), "Missing scaffold agent instructions.");
-    invariant(!listing.includes("node_modules") && !listing.includes(".tsbuildinfo"), `${packageJson.name} tarball contains build-only files.`);
+    if (packageJson.name === "@pptx-ui/shadcn")
+      invariant(listing.includes("package/css-raw.d.ts"), "Packed CSS import declarations are missing.");
+    if (packageJson.name === "@pptx-ui/create")
+      invariant(listing.includes("package/templates/AGENTS.md"), "Missing scaffold agent instructions.");
+    invariant(
+      !listing.includes("node_modules") && !listing.includes(".tsbuildinfo"),
+      `${packageJson.name} tarball contains build-only files.`,
+    );
 
     const packedManifestText = (await run("tar", ["-xOzf", tarball, "package/package.json"])).stdout;
     const packedManifest = JSON.parse(packedManifestText);
     const manifestText = JSON.stringify(packedManifest);
-    invariant(!manifestText.includes("workspace:") && !manifestText.includes(root), `${packageJson.name} packed manifest contains a workspace or local path.`);
+    invariant(
+      !manifestText.includes("workspace:") && !manifestText.includes(root),
+      `${packageJson.name} packed manifest contains a workspace or local path.`,
+    );
 
-    tarballs.push({ name: packageJson.name, file: tarball, bytes: (await stat(tarball)).size, manifest: packedManifest });
+    tarballs.push({
+      name: packageJson.name,
+      file: tarball,
+      bytes: (await stat(tarball)).size,
+      manifest: packedManifest,
+    });
     dependencies[packageJson.name] = `file:${tarball}`;
   }
 
@@ -80,7 +111,10 @@ try {
   const isolatedRoot = resolve(temporary, "isolated");
   await mkdir(isolatedRoot, { recursive: true });
   for (const packageJson of tarballs) {
-    const isolatedDirectory = resolve(isolatedRoot, packageJson.name.replace(/^@pptx-ui\//u, "").replace(/[^a-z0-9._-]+/giu, "-"));
+    const isolatedDirectory = resolve(
+      isolatedRoot,
+      packageJson.name.replace(/^@pptx-ui\//u, "").replace(/[^a-z0-9._-]+/giu, "-"),
+    );
     await mkdir(isolatedDirectory, { recursive: true });
     const closure = closureFor(packageJson.name);
     const isolatedDependencies = {};
@@ -98,16 +132,35 @@ try {
         if (!name.startsWith("@pptx-ui/")) isolatedDependencies[name] = range;
       }
     }
-    await writeFile(resolve(isolatedDirectory, "package.json"), `${JSON.stringify({
-      name: `pptx-ui-isolated-${packageJson.name.replace(/^@pptx-ui\//u, "")}`,
-      private: true,
-      type: "module",
-      dependencies: isolatedDependencies,
-    }, null, 2)}\n`, "utf8");
-    await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: isolatedDirectory, maxBuffer: 16 * 1024 * 1024 });
-    await run(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(packageJson.name)});`], { cwd: isolatedDirectory, maxBuffer: 8 * 1024 * 1024 });
+    await writeFile(
+      resolve(isolatedDirectory, "package.json"),
+      `${JSON.stringify(
+        {
+          name: `pptx-ui-isolated-${packageJson.name.replace(/^@pptx-ui\//u, "")}`,
+          private: true,
+          type: "module",
+          dependencies: isolatedDependencies,
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+    await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
+      cwd: isolatedDirectory,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    await run(process.execPath, ["--input-type=module", "-e", `await import(${JSON.stringify(packageJson.name)});`], {
+      cwd: isolatedDirectory,
+      maxBuffer: 8 * 1024 * 1024,
+    });
     if (packageJson.name === "@pptx-ui/node") {
-      await run(process.execPath, ["--input-type=module", "-e", `
+      await run(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `
         import assert from "node:assert/strict";
         import { createRequire } from "node:module";
         await import("@pptx-ui/node");
@@ -115,10 +168,18 @@ try {
         const fromRenderer = createRequire(import.meta.resolve("@pptx-ui/render-pptx"));
         assert.equal(fromNode.cache[fromNode.resolve("@typescript/typescript6")], undefined, "Eager TSX parser");
         assert.equal(fromRenderer.cache[fromRenderer.resolve("sharp")], undefined, "Eager image processor");
-      `], { cwd: isolatedDirectory });
+      `,
+        ],
+        { cwd: isolatedDirectory },
+      );
     }
     if (packageJson.name === "@pptx-ui/export") {
-      await run(process.execPath, ["--input-type=module", "-e", `
+      await run(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `
         import assert from "node:assert/strict";
         import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
         for (const framework of ["react", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
@@ -130,10 +191,18 @@ try {
         assert.equal(Buffer.from(bytes.subarray(0, 2)).toString(), "PK");
         assert.equal(new Response(bytes, { headers: { "Content-Type": mediaType } }).headers.get("Content-Type"), mediaType);
         await import("./node_modules/@pptx-ui/export/examples/weekly-report.mjs");
-      `], { cwd: isolatedDirectory });
+      `,
+        ],
+        { cwd: isolatedDirectory },
+      );
     }
     if (packageJson.name === "@pptx-ui/core") {
-      await run(process.execPath, ["--input-type=module", "-e", `
+      await run(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `
         import assert from "node:assert/strict";
         import { createDeckSpec } from "@pptx-ui/core";
         assert.throws(() => import.meta.resolve("react"), { code: "ERR_MODULE_NOT_FOUND" });
@@ -143,18 +212,31 @@ try {
           ] }
         ] });
         assert.equal(spec.data.title, "Editable");
-      `], { cwd: isolatedDirectory });
+      `,
+        ],
+        { cwd: isolatedDirectory },
+      );
     }
   }
 
   await mkdir(consumerDirectory, { recursive: true });
-  await writeFile(resolve(consumerDirectory, "package.json"), `${JSON.stringify({
-    name: "pptx-ui-clean-consumer-smoke",
-    private: true,
-    type: "module",
-    dependencies: { ...dependencies, react: supportedReactVersions[0], "@types/react": "^19.3.3" },
-  }, null, 2)}\n`, "utf8");
-  await writeFile(resolve(consumerDirectory, "smoke.mjs"), `
+  await writeFile(
+    resolve(consumerDirectory, "package.json"),
+    `${JSON.stringify(
+      {
+        name: "pptx-ui-clean-consumer-smoke",
+        private: true,
+        type: "module",
+        dependencies: { ...dependencies, react: supportedReactVersions[0], "@types/react": "^19.3.3" },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  await writeFile(
+    resolve(consumerDirectory, "smoke.mjs"),
+    `
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import {
   Deck as ReactDeck,
@@ -233,10 +315,23 @@ if (explicitStatic.compile.stats.layoutEngine !== "static-flex-alpha") throw new
 if ((await createLayoutEngine()).name !== "yoga-flex") throw new Error("CLI default did not use Yoga.");
 if ((await createLayoutEngine("yoga")).name !== "yoga-flex") throw new Error("CLI explicit Yoga selection changed engines.");
 if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new Error("CLI explicit static selection changed engines.");
-`, "utf8");
-  const installed = await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: consumerDirectory, maxBuffer: 16 * 1024 * 1024 });
-  invariant(!/deprecated.*react-test-renderer|invalid hook call|more than one copy of react/iu.test(`${installed.stdout}\n${installed.stderr}`), "Packed React install emitted an evaluator compatibility warning.");
-  const reactTree = JSON.parse((await run("npm", ["ls", "react", "--all", "--json"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 })).stdout);
+`,
+    "utf8",
+  );
+  const installed = await run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
+    cwd: consumerDirectory,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  invariant(
+    !/deprecated.*react-test-renderer|invalid hook call|more than one copy of react/iu.test(
+      `${installed.stdout}\n${installed.stderr}`,
+    ),
+    "Packed React install emitted an evaluator compatibility warning.",
+  );
+  const reactTree = JSON.parse(
+    (await run("npm", ["ls", "react", "--all", "--json"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 }))
+      .stdout,
+  );
   const installedReactVersions = new Set();
   function collectReactVersions(node) {
     if (!node || typeof node !== "object") return;
@@ -245,22 +340,68 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
     for (const dependency of Object.values(node.dependencies ?? {})) collectReactVersions(dependency);
   }
   collectReactVersions(reactTree);
-  invariant(installedReactVersions.size === 1 && installedReactVersions.has(supportedReactVersions[0]), `Packed consumer resolved unexpected React versions: ${[...installedReactVersions].join(", ")}.`);
+  invariant(
+    installedReactVersions.size === 1 && installedReactVersions.has(supportedReactVersions[0]),
+    `Packed consumer resolved unexpected React versions: ${[...installedReactVersions].join(", ")}.`,
+  );
   const guide = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide"], { cwd: consumerDirectory });
   invariant(guide.stdout.includes("pptx-ui guide authoring"), "The installed CLI bin did not print its guide.");
-  const theming = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "theming"], { cwd: consumerDirectory });
+  const theming = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "theming"], {
+    cwd: consumerDirectory,
+  });
   const themeExample = theming.stdout.match(/```tsx\n([\s\S]+?)\n```/u)?.[1];
   invariant(themeExample, "The installed shadcn guide is missing its React example.");
   await writeFile(resolve(consumerDirectory, "theme.tsx"), themeExample);
-  await writeFile(resolve(consumerDirectory, "globals.css"), ":root { --background: #fff; --primary: #176b68; --primary-foreground: #fff; --radius: .5rem; }");
-  await run("npm", ["exec", "--offline", "--", "tsc", "--noEmit", "--strict", "--skipLibCheck", "--jsx", "react-jsx", "--module", "NodeNext", "--target", "ES2022", "theme.tsx"], { cwd: consumerDirectory });
-  await run("npm", ["exec", "--offline", "--", "pptx-ui", "build", "theme.tsx", "--out", "themed", "--strict", "--text", "heuristic"], { cwd: consumerDirectory });
-  invariant((await stat(resolve(consumerDirectory, "themed/theme.pptx"))).size > 0, "The installed shadcn guide did not export a deck.");
+  await writeFile(
+    resolve(consumerDirectory, "globals.css"),
+    ":root { --background: #fff; --primary: #176b68; --primary-foreground: #fff; --radius: .5rem; }",
+  );
+  await run(
+    "npm",
+    [
+      "exec",
+      "--offline",
+      "--",
+      "tsc",
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--jsx",
+      "react-jsx",
+      "--module",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "theme.tsx",
+    ],
+    { cwd: consumerDirectory },
+  );
+  await run(
+    "npm",
+    ["exec", "--offline", "--", "pptx-ui", "build", "theme.tsx", "--out", "themed", "--strict", "--text", "heuristic"],
+    { cwd: consumerDirectory },
+  );
+  invariant(
+    (await stat(resolve(consumerDirectory, "themed/theme.pptx"))).size > 0,
+    "The installed shadcn guide did not export a deck.",
+  );
   await run(process.execPath, ["smoke.mjs"], { cwd: consumerDirectory, maxBuffer: 8 * 1024 * 1024 });
-  for (const name of ["consumer.pptx", "consumer.html", "consumer.manifest.json", "consumer.diagnostics.json", "consumer.layout.json"]) {
+  for (const name of [
+    "consumer.pptx",
+    "consumer.html",
+    "consumer.manifest.json",
+    "consumer.diagnostics.json",
+    "consumer.layout.json",
+  ]) {
     invariant((await stat(resolve(consumerDirectory, name))).size > 0, `Clean consumer did not create ${name}.`);
   }
-  for (const name of ["react-consumer.pptx", "react-consumer.html", "react-consumer.manifest.json", "react-consumer.diagnostics.json", "react-consumer.layout.json"]) {
+  for (const name of [
+    "react-consumer.pptx",
+    "react-consumer.html",
+    "react-consumer.manifest.json",
+    "react-consumer.diagnostics.json",
+    "react-consumer.layout.json",
+  ]) {
     invariant((await stat(resolve(consumerDirectory, name))).size > 0, `Packed React consumer did not create ${name}.`);
   }
 

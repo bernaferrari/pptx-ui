@@ -45,12 +45,12 @@ against accidental floods and malicious localhost clients that acquire access.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/studio-server.test.mjs tests/studio-protocol.test.mjs tests/studio-artifact-run.test.mjs` | all pass |
-| Studio unit tests | `pnpm --dir website test` | all pass |
-| Smoke/benchmark | `npm run studio:smoke && npm run benchmark:studio` | exit 0; budgets pass |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose           | Command                                                                                                      | Expected on success  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ | -------------------- |
+| Focused tests     | `node --test tests/studio-server.test.mjs tests/studio-protocol.test.mjs tests/studio-artifact-run.test.mjs` | all pass             |
+| Studio unit tests | `pnpm --dir website test`                                                                                    | all pass             |
+| Smoke/benchmark   | `npm run studio:smoke && npm run benchmark:studio`                                                           | exit 0; budgets pass |
+| Full gate         | `npm run bootstrap:local && npm run verify`                                                                  | exit 0               |
 
 ## Scope
 

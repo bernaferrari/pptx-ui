@@ -53,8 +53,8 @@ result. Never record slide content in the checklist.
 
 ## Alpha.3 release evidence
 
-| Date | Environment | Coverage | Result |
-|---|---|---|---|
+| Date       | Environment                              | Coverage                                                                                                                                                                                                                               | Result                                    |
+| ---------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
 | 2026-08-21 | Playwright 1.61, bundled Chromium, macOS | Fresh editor, edited Proof view, DeckSpec import decision, draft conflict, and template bridge scanned with axe-core 4.13; keyboard focus restoration, 390px geometry, 44px controls, stale-result gating, and sandbox naming asserted | Pass: no serious or critical axe findings |
 
 The automated gate does not claim a full VoiceOver, NVDA, or JAWS certification.

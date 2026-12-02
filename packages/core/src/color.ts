@@ -34,7 +34,11 @@ export function hexToRgb(value: string): Rgb {
 
 export function rgbToHex([red, green, blue]: Rgb): string {
   return [red, green, blue]
-    .map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, "0"))
+    .map((channel) =>
+      Math.max(0, Math.min(255, Math.round(channel)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
     .join("")
     .toUpperCase();
 }
@@ -44,13 +48,8 @@ export function mixHexColor(from: string, to: string, amount: number): string {
   const a = hexToRgb(from);
   const b = hexToRgb(to);
   const t = Math.max(0, Math.min(1, amount));
-  return rgbToHex([
-    a[0] + (b[0] - a[0]) * t,
-    a[1] + (b[1] - a[1]) * t,
-    a[2] + (b[2] - a[2]) * t,
-  ]);
+  return rgbToHex([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
 }
-
 
 /** Alpha-composites an sRGB foreground over an opaque sRGB background. */
 export function compositeHexColor(foreground: string, background: string, opacity: number): string {
@@ -60,9 +59,7 @@ export function compositeHexColor(foreground: string, background: string, opacit
 export function relativeLuminance(value: string): number {
   const linearize = (channel: number): number => {
     const normalized = channel / 255;
-    return normalized <= 0.04045
-      ? normalized / 12.92
-      : ((normalized + 0.055) / 1.055) ** 2.4;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
   };
   const rgb = hexToRgb(value);
   const red = linearize(rgb[0]);
@@ -89,10 +86,7 @@ export interface ContrastOptions {
 }
 
 /** Chooses the more readable of a light and dark foreground for a surface. */
-export function bestContrastingForeground(
-  background: string,
-  options: Omit<ContrastOptions, "minimum"> = {},
-): string {
+export function bestContrastingForeground(background: string, options: Omit<ContrastOptions, "minimum"> = {}): string {
   const dark = normalizeHexColor(options.dark ?? "111827");
   const light = normalizeHexColor(options.light ?? "FFFFFF");
   return colorContrastRatio(light, background) >= colorContrastRatio(dark, background) ? light : dark;

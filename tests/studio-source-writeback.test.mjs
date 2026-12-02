@@ -16,10 +16,12 @@ export const deck = <Deck id="server-deck"><Slide id="server-slide"><Text id="se
 `;
 
 function fixture(sourceText = source) {
-  const document = toDeckSpec(Deck({
-    id: "server-deck",
-    children: Slide({ id: "server-slide", children: Text({ id: "server-title", children: "Before" }) }),
-  }));
+  const document = toDeckSpec(
+    Deck({
+      id: "server-deck",
+      children: Slide({ id: "server-slide", children: Text({ id: "server-title", children: "Before" }) }),
+    }),
+  );
   const fileHash = createHash("sha256").update(sourceText).digest("hex");
   const sourceMap = {
     schemaVersion: 1,
@@ -78,7 +80,10 @@ test("Studio source routes analyze, preview, cancel and hash-bound apply without
     assert.match(preview.diff, /^--- a\/src\/deck\.tsx/mu);
     assert.equal(await readFile(sourceFile, "utf8"), source);
 
-    const cancelled = await post(handle, "/api/studio/source-writeback/apply", { token: preview.token, confirmed: false });
+    const cancelled = await post(handle, "/api/studio/source-writeback/apply", {
+      token: preview.token,
+      confirmed: false,
+    });
     assert.equal(cancelled.status, 200);
     assert.deepEqual(await cancelled.json(), { applied: false, cancelled: true });
     assert.equal(await readFile(sourceFile, "utf8"), source);
@@ -90,7 +95,10 @@ test("Studio source routes analyze, preview, cancel and hash-bound apply without
     assert.equal((await applied.json()).applied, true);
     assert.match(await readFile(sourceFile, "utf8"), /\{"After"\}/u);
 
-    const injectedPath = await post(handle, "/api/studio/source-writeback/analyze", { ...request, relativeFile: "../escape.tsx" });
+    const injectedPath = await post(handle, "/api/studio/source-writeback/analyze", {
+      ...request,
+      relativeFile: "../escape.tsx",
+    });
     assert.equal(injectedPath.status, 400);
   } finally {
     await handle.close();

@@ -116,17 +116,20 @@ test("structural PPTX golden: content types, relationships, series and cell text
 
   const firstDir = join(dir, "first");
   const secondDir = join(dir, "second");
-  assert.ok((await readFile(firstPath)).equals(await readFile(secondPath)), "PPTX and embedded workbooks must reproduce byte for byte");
+  assert.ok(
+    (await readFile(firstPath)).equals(await readFile(secondPath)),
+    "PPTX and embedded workbooks must reproduce byte for byte",
+  );
   extractPptx(firstPath, firstDir);
   extractPptx(secondPath, secondDir);
 
   const entries = execFileSync("unzip", ["-Z1", firstPath], { encoding: "utf8" }).trim().split("\n").sort();
-  const expectedEntries = [
-    "[Content_Types].xml",
-    "ppt/slides/slide1.xml",
-  ];
+  const expectedEntries = ["[Content_Types].xml", "ppt/slides/slide1.xml"];
   for (const entry of expectedEntries) assert.ok(entries.includes(entry), `missing ${entry}`);
-  assert.ok(entries.some((entry) => /ppt\/charts\/chart\d+\.xml$/u.test(entry)), "missing chart part");
+  assert.ok(
+    entries.some((entry) => /ppt\/charts\/chart\d+\.xml$/u.test(entry)),
+    "missing chart part",
+  );
 
   const types = await readExtracted(firstDir, "[Content_Types].xml");
   assert.match(types, /presentationml\.presentation\.main/u);
@@ -155,7 +158,11 @@ test("structural PPTX golden: content types, relationships, series and cell text
   };
   const secondSlide = await readExtracted(secondDir, "ppt/slides/slide1.xml");
   const secondFingerprint = {
-    entries: execFileSync("unzip", ["-Z1", secondPath], { encoding: "utf8" }).trim().split("\n").map(normalizeEntry).sort(),
+    entries: execFileSync("unzip", ["-Z1", secondPath], { encoding: "utf8" })
+      .trim()
+      .split("\n")
+      .map(normalizeEntry)
+      .sort(),
     names: objectNames(secondSlide).sort(),
     tableCells: [...secondSlide.matchAll(/<a:t>([^<]*)<\/a:t>/gu)].map((match) => match[1]),
   };
@@ -175,12 +182,20 @@ test("structural PPTX golden: content types, relationships, series and cell text
 
 test("strict builds catch table columns wider than their resolved frame", async () => {
   const dir = await mkdtemp(join(tmpdir(), "table-column-fit-"));
-  const source = (widths) => Deck({ id: "museum", children: Slide({
-    id: "waits", style: { padding: 52 }, children: Table({
-      id: "wait-table", columns: widths.map((width) => ({ header: "Wait", width })),
-      rows: [["28", "14", "18", "16"]], style: { height: 160 },
-    }),
-  }) });
+  const source = (widths) =>
+    Deck({
+      id: "museum",
+      children: Slide({
+        id: "waits",
+        style: { padding: 52 },
+        children: Table({
+          id: "wait-table",
+          columns: widths.map((width) => ({ header: "Wait", width })),
+          rows: [["28", "14", "18", "16"]],
+          style: { height: 160 },
+        }),
+      }),
+    });
   const options = { outputPath: join(dir, "waits.pptx"), strict: true, text: "heuristic" };
   await assert.rejects(renderPresentation(source([270, 220, 270, 200]), options), /Table columns total 960pt.*856/u);
   for (const widths of [[220, 210, 220, 206], Array(4).fill(undefined)]) {
@@ -192,12 +207,25 @@ test("strict builds catch table columns wider than their resolved frame", async 
 test("declared column widths that total less than the frame stretch to fill it in PPTX", async () => {
   const dir = await mkdtemp(join(tmpdir(), "table-column-stretch-"));
   const outputPath = join(dir, "stretch.pptx");
-  await renderPresentation(Deck({ id: "stretch", children: Slide({
-    id: "s", style: { padding: 52 }, children: Table({
-      id: "t", columns: [{ header: "Store", width: 300 }, { header: "Sales", width: 100 }],
-      rows: [["Mill Street", "964"]], style: { height: 120 },
+  await renderPresentation(
+    Deck({
+      id: "stretch",
+      children: Slide({
+        id: "s",
+        style: { padding: 52 },
+        children: Table({
+          id: "t",
+          columns: [
+            { header: "Store", width: 300 },
+            { header: "Sales", width: 100 },
+          ],
+          rows: [["Mill Street", "964"]],
+          style: { height: 120 },
+        }),
+      }),
     }),
-  }) }), { outputPath, text: "heuristic" });
+    { outputPath, text: "heuristic" },
+  );
   const xml = execFileSync("unzip", ["-p", outputPath, "ppt/slides/slide1.xml"], { encoding: "utf8" });
   const widths = [...xml.matchAll(/<a:gridCol w="(\d+)"/gu)].map((match) => Number(match[1]));
   assert.equal(widths.length, 2);

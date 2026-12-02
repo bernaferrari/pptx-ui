@@ -16,7 +16,15 @@ export type ConnectorPathCommand =
   | { readonly op: "move"; readonly x: number; readonly y: number }
   | { readonly op: "line"; readonly x: number; readonly y: number }
   | { readonly op: "quad"; readonly cx: number; readonly cy: number; readonly x: number; readonly y: number }
-  | { readonly op: "cubic"; readonly c1x: number; readonly c1y: number; readonly c2x: number; readonly c2y: number; readonly x: number; readonly y: number };
+  | {
+      readonly op: "cubic";
+      readonly c1x: number;
+      readonly c1y: number;
+      readonly c2x: number;
+      readonly c2y: number;
+      readonly x: number;
+      readonly y: number;
+    };
 
 export type ConnectorSide = Exclude<ConnectorPoint, "center">;
 
@@ -66,10 +74,14 @@ function center(frame: Frame): PathPoint {
 function sidePoint(frame: Frame, side: ConnectorSide): PathPoint {
   const c = center(frame);
   switch (side) {
-    case "top": return { x: c.x, y: frame.y };
-    case "bottom": return { x: c.x, y: frame.y + frame.height };
-    case "left": return { x: frame.x, y: c.y };
-    case "right": return { x: frame.x + frame.width, y: c.y };
+    case "top":
+      return { x: c.x, y: frame.y };
+    case "bottom":
+      return { x: c.x, y: frame.y + frame.height };
+    case "left":
+      return { x: frame.x, y: c.y };
+    case "right":
+      return { x: frame.x + frame.width, y: c.y };
   }
 }
 
@@ -120,8 +132,9 @@ function simplify(points: readonly PathPoint[]): PathPoint[] {
     while (result.length >= 2) {
       const a = result[result.length - 2]!;
       const b = result[result.length - 1]!;
-      const collinear = (Math.abs(a.x - b.x) < EPSILON && Math.abs(b.x - point.x) < EPSILON)
-        || (Math.abs(a.y - b.y) < EPSILON && Math.abs(b.y - point.y) < EPSILON);
+      const collinear =
+        (Math.abs(a.x - b.x) < EPSILON && Math.abs(b.x - point.x) < EPSILON) ||
+        (Math.abs(a.y - b.y) < EPSILON && Math.abs(b.y - point.y) < EPSILON);
       if (!collinear) break;
       result.pop();
     }
@@ -146,7 +159,14 @@ function corridor(aStart: number, aSize: number, bStart: number, bSize: number):
  * Orthogonal route from `start` leaving along `out` to `end` arriving against
  * `into` (the direction pointing out of the target side).
  */
-function elbowPoints(start: PathPoint, out: PathPoint, end: PathPoint, into: PathPoint, fromFrame: Frame, toFrame: Frame): PathPoint[] {
+function elbowPoints(
+  start: PathPoint,
+  out: PathPoint,
+  end: PathPoint,
+  into: PathPoint,
+  fromFrame: Frame,
+  toFrame: Frame,
+): PathPoint[] {
   const horizontalOut = out.y === 0;
   const horizontalIn = into.y === 0;
   const dx = end.x - start.x;
@@ -202,8 +222,14 @@ function roundedPath(points: readonly PathPoint[], radius: number): ConnectorPat
       commands.push({ op: "line", x: corner.x, y: corner.y });
       continue;
     }
-    const before = { x: corner.x - ((corner.x - previous.x) / inLength) * r, y: corner.y - ((corner.y - previous.y) / inLength) * r };
-    const after = { x: corner.x + ((next.x - corner.x) / outLength) * r, y: corner.y + ((next.y - corner.y) / outLength) * r };
+    const before = {
+      x: corner.x - ((corner.x - previous.x) / inLength) * r,
+      y: corner.y - ((corner.y - previous.y) / inLength) * r,
+    };
+    const after = {
+      x: corner.x + ((next.x - corner.x) / outLength) * r,
+      y: corner.y + ((next.y - corner.y) / outLength) * r,
+    };
     commands.push({ op: "line", x: before.x, y: before.y });
     commands.push({ op: "quad", cx: corner.x, cy: corner.y, x: after.x, y: after.y });
   }
@@ -225,7 +251,10 @@ export function flattenConnectorPath(path: readonly ConnectorPathCommand[], step
       for (let step = 1; step <= steps; step += 1) {
         const t = step / steps;
         const u = 1 - t;
-        points.push({ x: u * u * from.x + 2 * u * t * command.cx + t * t * command.x, y: u * u * from.y + 2 * u * t * command.cy + t * t * command.y });
+        points.push({
+          x: u * u * from.x + 2 * u * t * command.cx + t * t * command.x,
+          y: u * u * from.y + 2 * u * t * command.cy + t * t * command.y,
+        });
       }
       current = { x: command.x, y: command.y };
     } else {
@@ -245,7 +274,9 @@ export function flattenConnectorPath(path: readonly ConnectorPathCommand[], step
 }
 
 function polylineMidpoint(points: readonly PathPoint[]): PathPoint {
-  const lengths = points.slice(1).map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
+  const lengths = points
+    .slice(1)
+    .map((point, index) => Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y));
   let remaining = lengths.reduce((sum, value) => sum + value, 0) / 2;
   for (let index = 0; index < lengths.length; index += 1) {
     const length = lengths[index]!;
@@ -279,7 +310,14 @@ function longestRunMidpoint(points: readonly PathPoint[]): PathPoint {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-function resolveEnd(frame: Frame, other: Frame, point: ConnectorPoint, routing: ConnectorRouting, gap: number, offset = 0): { point: PathPoint; direction: PathPoint } {
+function resolveEnd(
+  frame: Frame,
+  other: Frame,
+  point: ConnectorPoint,
+  routing: ConnectorRouting,
+  gap: number,
+  offset = 0,
+): { point: PathPoint; direction: PathPoint } {
   const side = connectorSide(frame, other, point, routing);
   if (side === undefined) {
     const ray = boundaryToward(frame, center(other));
@@ -297,7 +335,12 @@ function resolveEnd(frame: Frame, other: Frame, point: ConnectorPoint, routing: 
  * The side a connector end attaches to, or `undefined` for a straight
  * `center` end, which leaves wherever the line crosses the node's edge.
  */
-export function connectorSide(frame: Frame, other: Frame, point: ConnectorPoint, routing: ConnectorRouting): ConnectorSide | undefined {
+export function connectorSide(
+  frame: Frame,
+  other: Frame,
+  point: ConnectorPoint,
+  routing: ConnectorRouting,
+): ConnectorSide | undefined {
   if (point === "center" && routing === "straight") return undefined;
   return point === "center" ? facingSide(frame, other) : point;
 }
@@ -322,7 +365,11 @@ export function routeConnector(input: ConnectorRouteInput): ConnectorRoute {
     // the other end lies that way, so the curve never overshoots and sags.
     const distance = Math.hypot(end.x - start.x, end.y - start.y);
     const handle = (along: number) => Math.max(20, along > 0 ? along * 0.6 : distance * 0.3);
-    const c1 = add(start, from.direction, handle((end.x - start.x) * from.direction.x + (end.y - start.y) * from.direction.y));
+    const c1 = add(
+      start,
+      from.direction,
+      handle((end.x - start.x) * from.direction.x + (end.y - start.y) * from.direction.y),
+    );
     const c2 = add(end, to.direction, handle((start.x - end.x) * to.direction.x + (start.y - end.y) * to.direction.y));
     const path: ConnectorPathCommand[] = [
       { op: "move", x: start.x, y: start.y },
@@ -330,7 +377,10 @@ export function routeConnector(input: ConnectorRouteInput): ConnectorRoute {
     ];
     return { start, end, waypoints: [], path, midpoint: polylineMidpoint(flattenConnectorPath(path)) };
   }
-  const path: ConnectorPathCommand[] = [{ op: "move", x: start.x, y: start.y }, { op: "line", x: end.x, y: end.y }];
+  const path: ConnectorPathCommand[] = [
+    { op: "move", x: start.x, y: start.y },
+    { op: "line", x: end.x, y: end.y },
+  ];
   return { start, end, waypoints: [], path, midpoint: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 } };
 }
 
@@ -346,13 +396,20 @@ const SIZE_FACTOR: Record<ConnectorArrowSize, number> = { sm: 2, md: 3, lg: 5 };
  * step shorter than it is wide, which gives the airy ~40° chevron Figma uses
  * instead of a long, narrow dart. Every other head is as long as it is wide.
  */
-export function arrowHeadSteps(kind: ConnectorArrow, size: ConnectorArrowSize): { width: ConnectorArrowSize; length: ConnectorArrowSize } {
+export function arrowHeadSteps(
+  kind: ConnectorArrow,
+  size: ConnectorArrowSize,
+): { width: ConnectorArrowSize; length: ConnectorArrowSize } {
   if (kind === "arrow") return { width: size, length: size === "lg" ? "md" : "sm" };
   return { width: size, length: size };
 }
 
 /** Arrowhead width (across the line) and length (along it) in points. */
-export function arrowHeadDimensions(kind: ConnectorArrow, size: ConnectorArrowSize, lineWidth: number): { width: number; length: number } {
+export function arrowHeadDimensions(
+  kind: ConnectorArrow,
+  size: ConnectorArrowSize,
+  lineWidth: number,
+): { width: number; length: number } {
   const steps = arrowHeadSteps(kind, size);
   const base = Math.max(lineWidth, 2);
   return { width: SIZE_FACTOR[steps.width] * base, length: SIZE_FACTOR[steps.length] * base };
@@ -372,14 +429,23 @@ export interface ArrowHeadShape {
  * `depth` the length along it (see `arrowHeadDimensions`). Matches
  * PowerPoint's line-end shapes.
  */
-export function arrowHeadShape(kind: ConnectorArrow, tip: PathPoint, from: PathPoint, size: number, depth = size): ArrowHeadShape | undefined {
+export function arrowHeadShape(
+  kind: ConnectorArrow,
+  tip: PathPoint,
+  from: PathPoint,
+  size: number,
+  depth = size,
+): ArrowHeadShape | undefined {
   if (kind === "none") return undefined;
   const length = Math.hypot(tip.x - from.x, tip.y - from.y);
   const ux = length < EPSILON ? 1 : (tip.x - from.x) / length;
   const uy = length < EPSILON ? 0 : (tip.y - from.y) / length;
   const nx = -uy;
   const ny = ux;
-  const at = (back: number, side: number): PathPoint => ({ x: tip.x - ux * back + nx * side, y: tip.y - uy * back + ny * side });
+  const at = (back: number, side: number): PathPoint => ({
+    x: tip.x - ux * back + nx * side,
+    y: tip.y - uy * back + ny * side,
+  });
   const half = size / 2;
   switch (kind) {
     case "triangle":
@@ -396,11 +462,15 @@ export function arrowHeadShape(kind: ConnectorArrow, tip: PathPoint, from: PathP
 }
 
 /** The point a path's first or last segment heads from, for orienting an arrowhead. */
-export function pathEndTangent(path: readonly ConnectorPathCommand[], end: "begin" | "end"): { tip: PathPoint; from: PathPoint } {
+export function pathEndTangent(
+  path: readonly ConnectorPathCommand[],
+  end: "begin" | "end",
+): { tip: PathPoint; from: PathPoint } {
   const flat = flattenConnectorPath(path, 24);
   if (end === "begin") return { tip: flat[0]!, from: flat.find((point) => !same(point, flat[0]!)) ?? flat[0]! };
   const tip = flat[flat.length - 1]!;
-  for (let index = flat.length - 2; index >= 0; index -= 1) if (!same(flat[index]!, tip)) return { tip, from: flat[index]! };
+  for (let index = flat.length - 2; index >= 0; index -= 1)
+    if (!same(flat[index]!, tip)) return { tip, from: flat[index]! };
   return { tip, from: tip };
 }
 
@@ -427,13 +497,24 @@ export function connectorHead(
   const { width, length } = arrowHeadDimensions(kind, arrowSize, lineWidth);
   const inset = lineWidth / 2;
   if (kind === "oval") {
-    return { points: [], closed: true, circle: { cx: tip.x, cy: tip.y, r: Math.max(width / 2 - inset, lineWidth / 2) }, strokeWidth: lineWidth };
+    return {
+      points: [],
+      closed: true,
+      circle: { cx: tip.x, cy: tip.y, r: Math.max(width / 2 - inset, lineWidth / 2) },
+      strokeWidth: lineWidth,
+    };
   }
   const distance = Math.hypot(tip.x - from.x, tip.y - from.y);
   const ux = distance < EPSILON ? 1 : (tip.x - from.x) / distance;
   const uy = distance < EPSILON ? 0 : (tip.y - from.y) / distance;
   const insetTip = { x: tip.x - ux * inset, y: tip.y - uy * inset };
-  const shape = arrowHeadShape(kind, insetTip, from, Math.max(width - lineWidth, lineWidth), Math.max(length - lineWidth, lineWidth));
+  const shape = arrowHeadShape(
+    kind,
+    insetTip,
+    from,
+    Math.max(width - lineWidth, lineWidth),
+    Math.max(length - lineWidth, lineWidth),
+  );
   return shape ? { ...shape, strokeWidth: lineWidth } : undefined;
 }
 
@@ -452,7 +533,11 @@ export function connectorHeadTrim(kind: ConnectorArrow, arrowSize: ConnectorArro
  * the trimmed stretch is always under an arrowhead, so only the visible
  * endpoint matters.
  */
-export function trimConnectorPath(path: readonly ConnectorPathCommand[], beginTrim: number, endTrim: number): ConnectorPathCommand[] {
+export function trimConnectorPath(
+  path: readonly ConnectorPathCommand[],
+  beginTrim: number,
+  endTrim: number,
+): ConnectorPathCommand[] {
   const result = path.map((command) => ({ ...command }));
   if (result.length < 2) return result;
   if (endTrim > 0) {

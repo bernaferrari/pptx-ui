@@ -35,7 +35,10 @@ export function buildViewerFixtureDeck() {
             { header: "Target", width: 180 },
             { header: "Status", width: 140 },
           ],
-          rows: [["LibreOffice", "probed"], ["PowerPoint", "probed"]],
+          rows: [
+            ["LibreOffice", "probed"],
+            ["PowerPoint", "probed"],
+          ],
           style: { width: 360, height: 120 },
         }),
         Chart({
@@ -85,16 +88,17 @@ function runAppleScript(args, timeoutMs) {
   }
   return {
     ok: result.status === 0 && Boolean(result.stdout?.trim()),
-    detail: result.status === 0
-      ? ""
-      : (result.stderr || result.stdout || `osascript exited ${result.status}`).trim(),
+    detail: result.status === 0 ? "" : (result.stderr || result.stdout || `osascript exited ${result.status}`).trim(),
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
   };
 }
 
 function runOsaScript(scriptLines, timeoutMs) {
-  return runAppleScript(scriptLines.flatMap((line) => ["-e", line]), timeoutMs);
+  return runAppleScript(
+    scriptLines.flatMap((line) => ["-e", line]),
+    timeoutMs,
+  );
 }
 
 function applicationIdentity(applicationName) {
@@ -107,7 +111,9 @@ export function keynoteAvailability() {
 }
 
 async function sha256File(path) {
-  return createHash("sha256").update(await readFile(path)).digest("hex");
+  return createHash("sha256")
+    .update(await readFile(path))
+    .digest("hex");
 }
 
 export async function keynoteProbe(pptxPath, pdfPath) {
@@ -234,7 +240,8 @@ export function googleSlidesProbeRecord() {
   return {
     target: "google-slides",
     status: "unavailable",
-    detail: "Web viewer; never automatable from this runner. Requires the documented manual import procedure performed by a human.",
+    detail:
+      "Web viewer; never automatable from this runner. Requires the documented manual import procedure performed by a human.",
     timestamp: new Date().toISOString(),
   };
 }

@@ -5,15 +5,8 @@
   "title": "Connector flow slide",
   "description": "A Flowchart process diagram plus a row of cards joined by top-level Connectors. Edges use rounded elbows, automatic sides, large arrowheads and labels.",
   "type": "registry:component",
-  "registryDependencies": [
-    "base-primitives",
-    "card",
-    "research-theme"
-  ],
-  "dependencies": [
-    "@pptx-ui/core",
-    "@pptx-ui/jsx"
-  ],
+  "registryDependencies": ["base-primitives", "card", "zinc-theme"],
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
   "files": [
     {
       "path": "../../examples/gallery/timeline-deck/deck.tsx",

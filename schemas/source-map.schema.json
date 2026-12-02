@@ -18,10 +18,7 @@
     "entry": {
       "type": "object",
       "additionalProperties": false,
-      "anyOf": [
-        { "required": ["authored"] },
-        { "required": ["invocation"] }
-      ],
+      "anyOf": [{ "required": ["authored"] }, { "required": ["invocation"] }],
       "properties": {
         "authored": { "$ref": "#/$defs/location" },
         "invocation": { "$ref": "#/$defs/location" }

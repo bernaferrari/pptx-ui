@@ -3,9 +3,10 @@
   "version": "0.0.0-alpha.3",
   "description": "Optional presentation-safe Tailwind utility adapter for PPTX UI.",
   "license": "MIT",
-  "engines": {
-    "node": ">=24.15"
-  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,30 +15,22 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./shadcn": {
-      "types": "./dist/shadcn.d.ts",
-      "import": "./dist/shadcn.js"
-    },
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo",
-    "css-raw.d.ts"
-  ],
-  "dependencies": {
-    "@asamuzakjp/css-color": "7.2.0",
-    "@pptx-ui/core": "workspace:*",
-    "postcss": "8.5.34"
-  },
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false"
   },
+  "dependencies": {
+    "@pptx-ui/core": "workspace:*"
+  },
   "devDependencies": {
     "@types/react": "^19.3.3"
+  },
+  "engines": {
+    "node": ">=24.15"
   }
 }

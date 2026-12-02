@@ -10,7 +10,9 @@ import { Deck, MetricCard, Slide, Text, renderPresentation } from "@pptx-ui/node
 const deck = (
   <Deck id="review" layout="wide">
     <Slide id="summary">
-      <Text id="title" role="title">Quarterly review</Text>
+      <Text id="title" role="title">
+        Quarterly review
+      </Text>
       <MetricCard id="growth" value="42%" label="growth" />
     </Slide>
   </Deck>
@@ -68,11 +70,7 @@ content into a selected foreign layout without claiming arbitrary import:
 
 ```ts
 import { readFile, writeFile } from "node:fs/promises";
-import {
-  createTemplateBinding,
-  exportTemplateCopy,
-  inspectForeignPptxTemplate,
-} from "@pptx-ui/node";
+import { createTemplateBinding, exportTemplateCopy, inspectForeignPptxTemplate } from "@pptx-ui/node";
 
 const original = await readFile("corporate-template.pptx");
 const inspected = await inspectForeignPptxTemplate(original);

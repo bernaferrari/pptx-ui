@@ -20,10 +20,7 @@ images, filenames, filesystem paths, document/draft/revision/actor IDs, source
 locations, asset URLs, serialized errors, DeckSpec, or an arbitrary payload.
 
 ```ts
-import {
-  createMemoryStudioMetricsSink,
-  createStudioMetricsRecorder,
-} from "@pptx-ui/core";
+import { createMemoryStudioMetricsSink, createStudioMetricsRecorder } from "@pptx-ui/core";
 
 const sink = createMemoryStudioMetricsSink(); // explicit local opt-in
 const record = createStudioMetricsRecorder(sink);

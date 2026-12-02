@@ -1,0 +1,32 @@
+{
+  "name": "@pptx-ui/shadcn",
+  "version": "0.0.0-alpha.3",
+  "description": "Turn a shadcn/ui stylesheet into a PPTX UI deck theme.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "css-raw.d.ts"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@asamuzakjp/css-color": "7.2.0",
+    "@pptx-ui/core": "workspace:*",
+    "postcss": "8.5.34"
+  },
+  "engines": {
+    "node": ">=24.15"
+  }
+}

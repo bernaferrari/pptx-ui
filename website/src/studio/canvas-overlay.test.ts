@@ -108,7 +108,9 @@ describe("studio canvas overlay helpers", () => {
   });
 
   it("forces idle measurement chrome out of paint even when overlay styles set display", () => {
-    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/\.pptx-ui-gap-band\[hidden\],\s*\.pptx-ui-gap-label\[hidden\]\s*\{\s*display:\s*none\s*!important/u);
+    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(
+      /\.pptx-ui-gap-band\[hidden\],\s*\.pptx-ui-gap-label\[hidden\]\s*\{\s*display:\s*none\s*!important/u,
+    );
   });
 
   it("uses one system-blue ink and never paints idle chrome or borrowed plugin colors", () => {
@@ -118,9 +120,13 @@ describe("studio canvas overlay helpers", () => {
     expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/font-variant-numeric:\s*tabular-nums/u);
     expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/min-width:\s*2ch/u);
     expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/\[data-node-type="text"\]/u);
-    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/html\[data-pptx-ui-semantic-canvas="true"\] \[data-node-type="text"\]/u);
+    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(
+      /html\[data-pptx-ui-semantic-canvas="true"\] \[data-node-type="text"\]/u,
+    );
     expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/cursor:\s*text/u);
-    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/html\[data-pptx-ui-semantic-canvas="true"\] \[data-pptx-ui-studio-reorder="true"\]/u);
+    expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(
+      /html\[data-pptx-ui-semantic-canvas="true"\] \[data-pptx-ui-studio-reorder="true"\]/u,
+    );
     expect(STUDIO_PREVIEW_OVERLAY_CSS).not.toMatch(/#176b68|#ff2d92|#6657d9/iu);
     expect(STUDIO_PREVIEW_OVERLAY_CSS).not.toMatch(/transition:\s*all/u);
     expect(STUDIO_PREVIEW_OVERLAY_CSS).toMatch(/\[data-pptx-ui-studio-lift="true"\]\s*\{\s*z-index:\s*24/u);
@@ -135,7 +141,10 @@ describe("studio canvas overlay helpers", () => {
     const first = rect("card-a", 10, 10, 80, 60);
     const second = rect("card-b", 130, 10, 80, 60);
     expect(inferLayoutAxis([first, second])).toBe("x");
-    expect(directContainedChildren(parent, [parent, first, second]).map((item) => item.id)).toEqual(["card-a", "card-b"]);
+    expect(directContainedChildren(parent, [parent, first, second]).map((item) => item.id)).toEqual([
+      "card-a",
+      "card-b",
+    ]);
     expect(smallestContainingParent(first, [parent, first, second])?.id).toBe("row");
     expect(siblingGapMeasures(parent, [first, second], "x")).toEqual([
       expect.objectContaining({ kind: "gap", targetId: "row", beforeId: "card-a", afterId: "card-b", value: 40 }),
@@ -147,7 +156,10 @@ describe("studio canvas overlay helpers", () => {
       expect.objectContaining({ kind: "padding", edge: "left", value: 10 }),
     ]);
     expect(overlayRectRight(second)).toBe(210);
-    const selected = measuresForSelection("card-a", [parent, first, second], "slide-one", () => ({ padding: 10, gap: 16 }));
+    const selected = measuresForSelection("card-a", [parent, first, second], "slide-one", () => ({
+      padding: 10,
+      gap: 16,
+    }));
     expect(selected.some((measure) => measure.kind === "gap" && measure.targetId === "row")).toBe(true);
     expect(selected.some((measure) => measure.kind === "padding" && measure.targetId === "row")).toBe(true);
     expect(measuresForSelection(undefined, [parent, first, second], "slide-one")).toEqual([]);
@@ -171,26 +183,79 @@ describe("studio canvas overlay helpers", () => {
   });
 
   it("hides Metric Grid writes that target composition will discard", () => {
-    expect(measureWriteSurvivesTargetCompose({ nodeId: "studio-metrics", kind: "gap", nodeType: "slide", slideHasMetricGrid: true })).toBe(true);
-    expect(measureWriteSurvivesTargetCompose({ nodeId: "studio-metrics", kind: "padding", nodeType: "slide", slideHasMetricGrid: true })).toBe(false);
-    expect(measureWriteSurvivesTargetCompose({ nodeId: "studio-metrics--header", kind: "gap", nodeType: "box", slideHasMetricGrid: true })).toBe(false);
-    expect(measureWriteSurvivesTargetCompose({
-      nodeId: "studio-metrics--metrics--layout-wide",
-      kind: "gap",
-      patternRole: "pptx-ui.pattern/metric-grid@1",
-      slideHasMetricGrid: true,
-    })).toBe(false);
-    expect(measureWriteSurvivesTargetCompose({ nodeId: "studio-metrics--metric-revenue", kind: "padding", slideHasMetricGrid: true })).toBe(false);
-    expect(measureWriteSurvivesTargetCompose({ nodeId: "slide-one--metric-revenue", kind: "padding", slideHasMetricGrid: false })).toBe(true);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "studio-metrics",
+        kind: "gap",
+        nodeType: "slide",
+        slideHasMetricGrid: true,
+      }),
+    ).toBe(true);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "studio-metrics",
+        kind: "padding",
+        nodeType: "slide",
+        slideHasMetricGrid: true,
+      }),
+    ).toBe(false);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "studio-metrics--header",
+        kind: "gap",
+        nodeType: "box",
+        slideHasMetricGrid: true,
+      }),
+    ).toBe(false);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "studio-metrics--metrics--layout-wide",
+        kind: "gap",
+        patternRole: "pptx-ui.pattern/metric-grid@1",
+        slideHasMetricGrid: true,
+      }),
+    ).toBe(false);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "studio-metrics--metric-revenue",
+        kind: "padding",
+        slideHasMetricGrid: true,
+      }),
+    ).toBe(false);
+    expect(
+      measureWriteSurvivesTargetCompose({
+        nodeId: "slide-one--metric-revenue",
+        kind: "padding",
+        slideHasMetricGrid: false,
+      }),
+    ).toBe(true);
   });
 
   it("resolves a flattened metric card from a child id or a client hit", () => {
-    expect(metricCardIdFromHit("slide-one--metric-retention--value", ["slide-one--metric-revenue", "slide-one--metric-retention"])).toBe("slide-one--metric-retention");
+    expect(
+      metricCardIdFromHit("slide-one--metric-retention--value", [
+        "slide-one--metric-revenue",
+        "slide-one--metric-retention",
+      ]),
+    ).toBe("slide-one--metric-retention");
     expect(metricCardIdFromHit("slide-one--header--title", ["slide-one--metric-revenue"])).toBeUndefined();
     expect(clientToSlide(180, 80, 2)).toBe(200);
     const frame = document.createElement("iframe");
     document.body.append(frame);
-    frame.getBoundingClientRect = () => ({ left: 80, top: 40, right: 580, bottom: 321, width: 500, height: 281, x: 80, y: 40, toJSON() { return this; } }) as DOMRect;
+    frame.getBoundingClientRect = () =>
+      ({
+        left: 80,
+        top: 40,
+        right: 580,
+        bottom: 321,
+        width: 500,
+        height: 281,
+        x: 80,
+        y: 40,
+        toJSON() {
+          return this;
+        },
+      }) as DOMRect;
     expect(pointerClientInIframe({ clientX: 200, clientY: 80, view: window }, frame)).toEqual({ x: 120, y: 40 });
     expect(pointerClientInIframe({ clientX: 180, clientY: 80 }, frame)).toEqual({ x: 180, y: 80 });
     frame.remove();
@@ -206,13 +271,29 @@ describe("studio canvas overlay helpers", () => {
     const title = document.createElement("h1");
     title.dataset.nodeId = "slide-one--header--title";
     expect(nodesInSemanticGroup("slide-one--header", [card, header, title])).toEqual([header, title]);
-    expect(resolvePlaceableHostId("slide-one--header--title", ["slide-one", "slide-one--header", "slide-one--header--title"], "slide-one")).toBe("slide-one--header");
-    expect(resolvePlaceableHostId("slide-one--metric-revenue--value", ["slide-one", "slide-one--metric-revenue", "slide-one--metric-revenue--value"], "slide-one")).toBe("slide-one--metric-revenue");
-    expect(resolvePlaceableHostId("slide-one--header--title", ["slide-one", "slide-one--header--title"], "slide-one")).toBe("slide-one--header--title");
-    expect(metricCardIdAtClientPoint(120, 70, [
-      { id: "slide-one--metric-revenue", left: 100, top: 60, right: 140, bottom: 120 },
-      { id: "slide-one--metric-retention", left: 160, top: 60, right: 200, bottom: 120 },
-    ])).toBe("slide-one--metric-revenue");
+    expect(
+      resolvePlaceableHostId(
+        "slide-one--header--title",
+        ["slide-one", "slide-one--header", "slide-one--header--title"],
+        "slide-one",
+      ),
+    ).toBe("slide-one--header");
+    expect(
+      resolvePlaceableHostId(
+        "slide-one--metric-revenue--value",
+        ["slide-one", "slide-one--metric-revenue", "slide-one--metric-revenue--value"],
+        "slide-one",
+      ),
+    ).toBe("slide-one--metric-revenue");
+    expect(
+      resolvePlaceableHostId("slide-one--header--title", ["slide-one", "slide-one--header--title"], "slide-one"),
+    ).toBe("slide-one--header--title");
+    expect(
+      metricCardIdAtClientPoint(120, 70, [
+        { id: "slide-one--metric-revenue", left: 100, top: 60, right: 140, bottom: 120 },
+        { id: "slide-one--metric-retention", left: 160, top: 60, right: 200, bottom: 120 },
+      ]),
+    ).toBe("slide-one--metric-revenue");
   });
 
   it("lifts a card along the auto-layout axis and shifts siblings to the insert slot", () => {
@@ -235,59 +316,82 @@ describe("studio canvas overlay helpers", () => {
       flexShrink: 0,
       allowOverlap: true,
     });
-    expect(stylePatchForFreeform({ left: 81.4, top: 20.2, width: 120.6, height: 40.4 })).not.toHaveProperty("allowOutside");
+    expect(stylePatchForFreeform({ left: 81.4, top: 20.2, width: 120.6, height: 40.4 })).not.toHaveProperty(
+      "allowOutside",
+    );
     expect(parentRelativeBox({ left: 120, top: 80, width: 40, height: 20 }, { left: 40, top: 20 })).toEqual({
       left: 80,
       top: 60,
       width: 40,
       height: 20,
     });
-    expect(documentParentOrigin(
-      "slide-one--metric-revenue",
-      "slide-one",
-      (id) => id === "slide-one--metric-revenue" ? "slide-one--metrics" : undefined,
-      [rect("slide-one", 0, 0, 400, 300), rect("slide-one--metrics", 20, 16, 80, 80), rect("slide-one--metric-revenue", 140, 160, 40, 40)],
-    )).toEqual({ left: 20, top: 16 });
-    expect(documentParentOrigin("slide-one--header", "slide-one", () => "slide-one", [rect("slide-one", 0, 0, 400, 300)])).toBeUndefined();
-    const portraitParents = (id: string) => (
-      id === "studio-metrics--metric-revenue" ? "studio-metrics--metrics-row-1--layout-portrait"
-        : id === "studio-metrics--metrics-row-1--layout-portrait" ? "studio-metrics--metrics--layout-portrait"
-          : id === "studio-metrics--metrics--layout-portrait" ? "studio-metrics"
-            : undefined
-    );
-    expect(documentParentOrigin(
-      "studio-metrics--metric-revenue",
-      "studio-metrics",
-      portraitParents,
-      [
+    expect(
+      documentParentOrigin(
+        "slide-one--metric-revenue",
+        "slide-one",
+        (id) => (id === "slide-one--metric-revenue" ? "slide-one--metrics" : undefined),
+        [
+          rect("slide-one", 0, 0, 400, 300),
+          rect("slide-one--metrics", 20, 16, 80, 80),
+          rect("slide-one--metric-revenue", 140, 160, 40, 40),
+        ],
+      ),
+    ).toEqual({ left: 20, top: 16 });
+    expect(
+      documentParentOrigin("slide-one--header", "slide-one", () => "slide-one", [rect("slide-one", 0, 0, 400, 300)]),
+    ).toBeUndefined();
+    const portraitParents = (id: string) =>
+      id === "studio-metrics--metric-revenue"
+        ? "studio-metrics--metrics-row-1--layout-portrait"
+        : id === "studio-metrics--metrics-row-1--layout-portrait"
+          ? "studio-metrics--metrics--layout-portrait"
+          : id === "studio-metrics--metrics--layout-portrait"
+            ? "studio-metrics"
+            : undefined;
+    expect(
+      documentParentOrigin("studio-metrics--metric-revenue", "studio-metrics", portraitParents, [
         rect("studio-metrics", 0, 0, 540, 960),
         rect("studio-metrics--metrics--layout-portrait", 36, 200, 468, 600),
         rect("studio-metrics--metric-revenue", 50, 220, 200, 180),
-      ],
-    )).toEqual({ left: 36, top: 200 });
-    expect(documentParentOrigin(
-      "studio-metrics--metric-revenue",
-      "studio-metrics",
-      (id) => id === "studio-metrics--metric-revenue" ? "studio-metrics--metrics--layout-wide" : "studio-metrics",
-      [
-        rect("studio-metrics", 0, 0, 540, 960),
-        rect("studio-metrics--metrics--layout-portrait", 36, 200, 468, 600),
-        rect("studio-metrics--metric-revenue", 50, 220, 200, 180),
-      ],
-    )).toBeUndefined();
+      ]),
+    ).toEqual({ left: 36, top: 200 });
+    expect(
+      documentParentOrigin(
+        "studio-metrics--metric-revenue",
+        "studio-metrics",
+        (id) => (id === "studio-metrics--metric-revenue" ? "studio-metrics--metrics--layout-wide" : "studio-metrics"),
+        [
+          rect("studio-metrics", 0, 0, 540, 960),
+          rect("studio-metrics--metrics--layout-portrait", 36, 200, 468, 600),
+          rect("studio-metrics--metric-revenue", 50, 220, 200, 180),
+        ],
+      ),
+    ).toBeUndefined();
     expect(survivesCompose("place", { nodeId: "studio-metrics--metric-revenue", nodeType: "box" })).toBe(false);
-    expect(survivesCompose("place", { nodeId: "studio-metrics--metric-revenue", nodeType: "box", position: "absolute" })).toBe(true);
+    expect(
+      survivesCompose("place", { nodeId: "studio-metrics--metric-revenue", nodeType: "box", position: "absolute" }),
+    ).toBe(true);
     expect(survivesCompose("place", { nodeId: "studio-metrics--header--title", nodeType: "text" })).toBe(false);
-    expect(survivesCompose("place", { nodeId: "studio-metrics--header--title", nodeType: "text", position: "absolute" })).toBe(true);
-    expect(survivesCompose("place", {
-      nodeId: "studio-metrics--metrics--layout-wide",
-      patternRole: "pptx-ui.pattern/metric-grid@1",
-      position: "absolute",
-    })).toBe(false);
-    expect(survivesCompose("place", { nodeId: "studio-metrics--metrics--layout-portrait", position: "absolute" })).toBe(false);
+    expect(
+      survivesCompose("place", { nodeId: "studio-metrics--header--title", nodeType: "text", position: "absolute" }),
+    ).toBe(true);
+    expect(
+      survivesCompose("place", {
+        nodeId: "studio-metrics--metrics--layout-wide",
+        patternRole: "pptx-ui.pattern/metric-grid@1",
+        position: "absolute",
+      }),
+    ).toBe(false);
+    expect(survivesCompose("place", { nodeId: "studio-metrics--metrics--layout-portrait", position: "absolute" })).toBe(
+      false,
+    );
     expect(survivesCompose("place", { nodeId: "studio-metrics", nodeType: "slide", position: "absolute" })).toBe(false);
-    expect(survivesCompose("return-to-flow", { nodeId: "studio-metrics--metric-revenue", position: "absolute" })).toBe(true);
-    expect(freeformWriteSurvivesTargetCompose({ nodeId: "studio-metrics--metric-revenue", nodeType: "box" })).toBe(false);
+    expect(survivesCompose("return-to-flow", { nodeId: "studio-metrics--metric-revenue", position: "absolute" })).toBe(
+      true,
+    );
+    expect(freeformWriteSurvivesTargetCompose({ nodeId: "studio-metrics--metric-revenue", nodeType: "box" })).toBe(
+      false,
+    );
     expect(frameOverflowsTarget({ x: 700, y: 80, width: 120, height: 80 }, { width: 540, height: 960 })).toBe(true);
     expect(frameOverflowsTarget({ x: 480, y: 80, width: 80, height: 40 }, { width: 540, height: 960 })).toBe(true);
     expect(frameOverflowsTarget({ x: 20, y: 80, width: 80, height: 40 }, { width: 540, height: 960 })).toBe(false);
@@ -316,7 +420,16 @@ describe("studio canvas overlay helpers", () => {
   });
 
   it("resizes from the opposite origin and keeps mid-edge handles on large boxes", () => {
-    expect(resizeAnchorsForBox({ left: 0, top: 0, width: 80, height: 40 })).toEqual(["n", "ne", "e", "se", "s", "sw", "w", "nw"]);
+    expect(resizeAnchorsForBox({ left: 0, top: 0, width: 80, height: 40 })).toEqual([
+      "n",
+      "ne",
+      "e",
+      "se",
+      "s",
+      "sw",
+      "w",
+      "nw",
+    ]);
     expect(resizeAnchorsForBox({ left: 0, top: 0, width: 16, height: 16 })).toEqual(["ne", "se", "sw", "nw"]);
     expect(resizeBoxByAnchor({ left: 40, top: 20, width: 80, height: 40 }, "se", 10, 6)).toEqual({
       left: 40,
@@ -330,12 +443,12 @@ describe("studio canvas overlay helpers", () => {
       width: 70,
       height: 34,
     });
-    expect(snapResizeBox(
-      { left: 40, top: 20, width: 82, height: 40 },
-      "e",
-      [{ left: 120, top: 0, width: 20, height: 20 }],
-      { width: 400, height: 200 },
-    ).box).toEqual({ left: 40, top: 20, width: 80, height: 40 });
+    expect(
+      snapResizeBox({ left: 40, top: 20, width: 82, height: 40 }, "e", [{ left: 120, top: 0, width: 20, height: 20 }], {
+        width: 400,
+        height: 200,
+      }).box,
+    ).toEqual({ left: 40, top: 20, width: 80, height: 40 });
     expect(resizeNudgeDelta("se", "ArrowRight", false)).toEqual({ dx: NUDGE_DISTANCE, dy: 0 });
     expect(resizeNudgeDelta("e", "ArrowDown", false)).toBeUndefined();
     expect(resizeAnchorLabel("se")).toBe("bottom-right");

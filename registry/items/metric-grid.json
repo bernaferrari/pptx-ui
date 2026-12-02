@@ -5,7 +5,7 @@
   "title": "Metric grid slide",
   "description": "Copies the slide-pattern collection containing a polished metric grid and its dependencies.",
   "type": "registry:component",
-  "registryDependencies": ["base-primitives", "research-theme"],
+  "registryDependencies": ["base-primitives"],
   "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
   "files": [
     {

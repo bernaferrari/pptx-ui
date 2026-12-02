@@ -4,7 +4,12 @@ const SLIDE_HEIGHT = 540;
 
 export function SnapshotStage({ html }: { html: string }) {
   return (
-    <div className="gallery-snapshot" aria-hidden="true" data-slide-width={SLIDE_WIDTH} data-slide-height={SLIDE_HEIGHT}>
+    <div
+      className="gallery-snapshot"
+      aria-hidden="true"
+      data-slide-width={SLIDE_WIDTH}
+      data-slide-height={SLIDE_HEIGHT}
+    >
       <div
         className="gallery-snapshot-scale"
         style={{

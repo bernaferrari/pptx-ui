@@ -1,13 +1,28 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, RouterProvider, useLoaderData, ScrollRestoration, type LoaderFunctionArgs } from "react-router";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  useLoaderData,
+  ScrollRestoration,
+  type LoaderFunctionArgs,
+} from "react-router";
 import type { Root } from "fumadocs-core/page-tree";
 import { RootProvider } from "fumadocs-ui/provider/react-router";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
 import { TypeTable } from "fumadocs-ui/components/type-table";
-import { SearchDialog, SearchDialogClose, SearchDialogContent, SearchDialogHeader, SearchDialogInput, SearchDialogList, SearchDialogOverlay, type SharedProps } from "fumadocs-ui/components/dialog/search";
+import {
+  SearchDialog,
+  SearchDialogClose,
+  SearchDialogContent,
+  SearchDialogHeader,
+  SearchDialogInput,
+  SearchDialogList,
+  SearchDialogOverlay,
+  type SharedProps,
+} from "fumadocs-ui/components/dialog/search";
 import "fumadocs-ui/style.css";
 import "./docs.css";
 import entries from "virtual:pptx-docs";
@@ -15,28 +30,45 @@ import entries from "virtual:pptx-docs";
 const tree: Root = {
   name: "PPTX UI",
   children: ["Guides", "Components", "Packages", "Further reading"].map((group) => {
-    const pages = entries.filter((entry) => entry.group === group).map(({ title, url }) => ({
-      type: "page" as const, name: title, url: url.replace(/\/$/, ""),
-    }));
+    const pages = entries
+      .filter((entry) => entry.group === group)
+      .map(({ title, url }) => ({
+        type: "page" as const,
+        name: title,
+        url: url.replace(/\/$/, ""),
+      }));
     const index = pages.find((page) => page.name === group);
-    return { type: "folder", name: group, ...(index && { index }), defaultOpen: group === "Guides",
-      children: pages.filter((page) => page !== index) };
+    return {
+      type: "folder",
+      name: group,
+      ...(index && { index }),
+      defaultOpen: group === "Guides",
+      children: pages.filter((page) => page !== index),
+    };
   }),
 };
 
 function DocsSearch(props: SharedProps) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
-  const matches = entries.filter(({ title, keywords }) => (title + " " + keywords).toLowerCase().includes(query))
+  const matches = entries
+    .filter(({ title, keywords }) => (title + " " + keywords).toLowerCase().includes(query))
     .sort((a, b) => Number(b.title.toLowerCase().includes(query)) - Number(a.title.toLowerCase().includes(query)));
-  const items = matches.slice(0, 24).map(({ title, group, url }) => ({ id: url, type: "page" as const, content: title, breadcrumbs: [group], url }));
-  return <SearchDialog {...props} search={search} onSearchChange={setSearch}>
-    <SearchDialogOverlay />
-    <SearchDialogContent>
-      <SearchDialogHeader><SearchDialogInput placeholder="Search components, props and guides…" /><SearchDialogClose /></SearchDialogHeader>
-      <SearchDialogList items={items} />
-    </SearchDialogContent>
-  </SearchDialog>;
+  const items = matches
+    .slice(0, 24)
+    .map(({ title, group, url }) => ({ id: url, type: "page" as const, content: title, breadcrumbs: [group], url }));
+  return (
+    <SearchDialog {...props} search={search} onSearchChange={setSearch}>
+      <SearchDialogOverlay />
+      <SearchDialogContent>
+        <SearchDialogHeader>
+          <SearchDialogInput placeholder="Search components, props and guides…" />
+          <SearchDialogClose />
+        </SearchDialogHeader>
+        <SearchDialogList items={items} />
+      </SearchDialogContent>
+    </SearchDialog>
+  );
 }
 
 async function loadDoc({ request }: LoaderFunctionArgs) {
@@ -47,24 +79,46 @@ async function loadDoc({ request }: LoaderFunctionArgs) {
 
 function Documentation() {
   const page = useLoaderData<typeof loadDoc>();
-  return <RootProvider theme={{ enabled: false }} search={{ SearchDialog: DocsSearch }}>
-    <DocsLayout tree={tree} nav={{ title: "PPTX UI", url: "/docs/" }} themeSwitch={{ enabled: false }}
-      links={[{ text: "Slide gallery", url: "/#gallery", external: true }]}>
-      <DocsPage key={page?.title} toc={page?.toc ?? []}>
-        <title>{page ? page.title + " · PPTX UI" : "Page not found · PPTX UI"}</title>
-        <DocsTitle>{page?.title ?? "Page not found"}</DocsTitle>
-        {page?.description && <DocsDescription>{page.description}</DocsDescription>}
-        <DocsBody>
-          {page?.html && <div dangerouslySetInnerHTML={{ __html: page.html }} />}
-          {page?.example && <><h2 id="example">Example</h2><CodeBlock title="deck.tsx"><Pre className="px-4"><code>{page.example}</code></Pre></CodeBlock></>}
-          {page?.props && <><h2 id="props">Props</h2><TypeTable id="prop" type={page.props} /></>}
-          {!page && <a href="/docs/">Back to getting started</a>}
-        </DocsBody>
-      </DocsPage>
-    </DocsLayout>
-    <ScrollRestoration />
-  </RootProvider>;
+  return (
+    <RootProvider theme={{ enabled: false }} search={{ SearchDialog: DocsSearch }}>
+      <DocsLayout
+        tree={tree}
+        nav={{ title: "PPTX UI", url: "/docs/" }}
+        themeSwitch={{ enabled: false }}
+        links={[{ text: "Slide gallery", url: "/#gallery", external: true }]}
+      >
+        <DocsPage key={page?.title} toc={page?.toc ?? []}>
+          <title>{page ? page.title + " · PPTX UI" : "Page not found · PPTX UI"}</title>
+          <DocsTitle>{page?.title ?? "Page not found"}</DocsTitle>
+          {page?.description && <DocsDescription>{page.description}</DocsDescription>}
+          <DocsBody>
+            {page?.html && <div dangerouslySetInnerHTML={{ __html: page.html }} />}
+            {page?.example && (
+              <>
+                <h2 id="example">Example</h2>
+                <CodeBlock title="deck.tsx">
+                  <Pre className="px-4">
+                    <code>{page.example}</code>
+                  </Pre>
+                </CodeBlock>
+              </>
+            )}
+            {page?.props && (
+              <>
+                <h2 id="props">Props</h2>
+                <TypeTable id="prop" type={page.props} />
+              </>
+            )}
+            {!page && <a href="/docs/">Back to getting started</a>}
+          </DocsBody>
+        </DocsPage>
+      </DocsLayout>
+      <ScrollRestoration />
+    </RootProvider>
+  );
 }
 
-const router = createBrowserRouter([{ path: "*", loader: loadDoc, HydrateFallback: () => null, Component: Documentation }]);
+const router = createBrowserRouter([
+  { path: "*", loader: loadDoc, HydrateFallback: () => null, Component: Documentation },
+]);
 createRoot(document.getElementById("docs-root")!).render(<RouterProvider router={router} />);

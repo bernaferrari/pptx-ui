@@ -11,9 +11,7 @@ export const STUDIO_INK = "#0A84FF";
 
 export type GapOverlayChrome = "idle" | "visible";
 export type InlineTextEditAction = "commit" | "cancel";
-export type InlineTextEditDecision =
-  | { readonly kind: "commit"; readonly text: string }
-  | { readonly kind: "noop" };
+export type InlineTextEditDecision = { readonly kind: "commit"; readonly text: string } | { readonly kind: "noop" };
 export type MeasureKind = "gap" | "padding";
 export type MeasureAxis = "x" | "y";
 export type PaddingEdge = "top" | "right" | "bottom" | "left";
@@ -177,7 +175,11 @@ export function setGapOverlayChrome(handle: HTMLElement, interaction: GapOverlay
   if (label) label.hidden = !visible;
 }
 
-export function decideInlineTextEdit(original: string, draft: string, action: InlineTextEditAction): InlineTextEditDecision {
+export function decideInlineTextEdit(
+  original: string,
+  draft: string,
+  action: InlineTextEditAction,
+): InlineTextEditDecision {
   if (action === "cancel") return { kind: "noop" };
   const next = draft.replaceAll("\r\n", "\n").trim();
   if (next === original) return { kind: "noop" };
@@ -189,8 +191,9 @@ export function metricContextId(nodeId: string): string | undefined {
 }
 
 export function isMetricCardNodeId(nodeId: string): boolean {
-  return /--metric-(?!grid$)[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(nodeId)
-    && !/--(?:accent|value|label|detail)$/u.test(nodeId);
+  return (
+    /--metric-(?!grid$)[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(nodeId) && !/--(?:accent|value|label|detail)$/u.test(nodeId)
+  );
 }
 
 export function metricCardIdFromHit(hitId: string | undefined, cardIds: readonly string[]): string | undefined {
@@ -206,13 +209,21 @@ export function resolvePlaceableHostId(
   slideId: string,
 ): string | undefined {
   if (!hitId) return undefined;
-  const card = metricCardIdFromHit(hitId, presentIds.filter((id) => isMetricCardNodeId(id)));
+  const card = metricCardIdFromHit(
+    hitId,
+    presentIds.filter((id) => isMetricCardNodeId(id)),
+  );
   if (card) return card;
   let host = hitId;
   let cut = host.lastIndexOf("--");
   while (cut > 0) {
     const parent = host.slice(0, cut);
-    if (parent === slideId || isComposedAutoLayoutId(parent) || isMetricCardNodeId(parent) || !presentIds.includes(parent)) {
+    if (
+      parent === slideId ||
+      isComposedAutoLayoutId(parent) ||
+      isMetricCardNodeId(parent) ||
+      !presentIds.includes(parent)
+    ) {
       break;
     }
     host = parent;
@@ -224,11 +235,20 @@ export function resolvePlaceableHostId(
 export function metricCardIdAtClientPoint(
   clientX: number,
   clientY: number,
-  cards: readonly { readonly id: string; readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }[],
+  cards: readonly {
+    readonly id: string;
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+  }[],
 ): string | undefined {
   const hits = cards
     .filter((card) => clientX >= card.left && clientX <= card.right && clientY >= card.top && clientY <= card.bottom)
-    .sort((left, right) => ((left.right - left.left) * (left.bottom - left.top)) - ((right.right - right.left) * (right.bottom - right.top)));
+    .sort(
+      (left, right) =>
+        (left.right - left.left) * (left.bottom - left.top) - (right.right - right.left) * (right.bottom - right.top),
+    );
   return hits[0]?.id;
 }
 
@@ -248,12 +268,11 @@ export function isComposedAutoLayoutId(nodeId: string): boolean {
 }
 
 export function isTargetOnlyLayoutId(nodeId: string): boolean {
-  return /--metrics--layout-(?:standard|portrait)$/u.test(nodeId)
-    || /--metrics-row-\d+--layout-/u.test(nodeId);
+  return /--metrics--layout-(?:standard|portrait)$/u.test(nodeId) || /--metrics-row-\d+--layout-/u.test(nodeId);
 }
 
 export function isDurableMetricGridLayoutId(nodeId: string): boolean {
-  return /--metrics--layout-wide$/u.test(nodeId);
+  return nodeId.endsWith("--metrics--layout-wide");
 }
 
 export function survivesCompose(
@@ -300,13 +319,15 @@ export function frameOverflowsTarget(
   frame: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
   target: { readonly width: number; readonly height: number },
 ): boolean {
-  return frame.x < 0
-    || frame.y < 0
-    || frame.x + frame.width > target.width
-    || frame.y + frame.height > target.height;
+  return frame.x < 0 || frame.y < 0 || frame.x + frame.width > target.width || frame.y + frame.height > target.height;
 }
 
-export function overlayRectAsFrame(rect: OverlayRect): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
+export function overlayRectAsFrame(rect: OverlayRect): {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+} {
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
 }
 
@@ -365,9 +386,7 @@ export function slidePointFromClient(
 }
 
 export function resizeAnchorsForBox(box: FreeformBox): readonly ResizeHandleAnchor[] {
-  return box.width >= 24 && box.height >= 24
-    ? ["n", "ne", "e", "se", "s", "sw", "w", "nw"]
-    : ["ne", "se", "sw", "nw"];
+  return box.width >= 24 && box.height >= 24 ? ["n", "ne", "e", "se", "s", "sw", "w", "nw"] : ["ne", "se", "sw", "nw"];
 }
 
 export function resizeBoxByAnchor(
@@ -542,7 +561,10 @@ export function resizeAnchorLabel(anchor: ResizeHandleAnchor): string {
   return labels[anchor];
 }
 
-export function keyboardNudgeDelta(key: string, shiftKey: boolean): { readonly dx: number; readonly dy: number } | undefined {
+export function keyboardNudgeDelta(
+  key: string,
+  shiftKey: boolean,
+): { readonly dx: number; readonly dy: number } | undefined {
   const step = shiftKey ? NUDGE_DISTANCE_SHIFT : NUDGE_DISTANCE;
   if (key === "ArrowLeft") return { dx: -step, dy: 0 };
   if (key === "ArrowRight") return { dx: step, dy: 0 };
@@ -552,7 +574,7 @@ export function keyboardNudgeDelta(key: string, shiftKey: boolean): { readonly d
 }
 
 export function passedReorderThreshold(dx: number, dy: number): boolean {
-  return (dx * dx) + (dy * dy) >= REORDER_DRAG_THRESHOLD * REORDER_DRAG_THRESHOLD;
+  return dx * dx + dy * dy >= REORDER_DRAG_THRESHOLD * REORDER_DRAG_THRESHOLD;
 }
 
 export function overlayRectRight(rect: Pick<OverlayRect, "left" | "width">): number {
@@ -564,14 +586,18 @@ export function overlayRectBottom(rect: Pick<OverlayRect, "top" | "height">): nu
 }
 
 export function rectContains(outer: OverlayRect, inner: OverlayRect, slop = 1): boolean {
-  return inner.left >= outer.left - slop
-    && inner.top >= outer.top - slop
-    && overlayRectRight(inner) <= overlayRectRight(outer) + slop
-    && overlayRectBottom(inner) <= overlayRectBottom(outer) + slop;
+  return (
+    inner.left >= outer.left - slop &&
+    inner.top >= outer.top - slop &&
+    overlayRectRight(inner) <= overlayRectRight(outer) + slop &&
+    overlayRectBottom(inner) <= overlayRectBottom(outer) + slop
+  );
 }
 
 export function directContainedChildren(parent: OverlayRect, nodes: readonly OverlayRect[]): OverlayRect[] {
-  const inside = nodes.filter((node) => node.id !== parent.id && node.width > 0 && node.height > 0 && rectContains(parent, node));
+  const inside = nodes.filter(
+    (node) => node.id !== parent.id && node.width > 0 && node.height > 0 && rectContains(parent, node),
+  );
   return inside.filter((node) => !inside.some((other) => other.id !== node.id && rectContains(other, node)));
 }
 
@@ -594,7 +620,7 @@ export function inferLayoutAxis(rects: readonly OverlayRect[]): MeasureAxis | un
 }
 
 function sortAlongAxis(rects: readonly OverlayRect[], axis: MeasureAxis): OverlayRect[] {
-  return [...rects].sort((left, right) => axis === "x" ? left.left - right.left : left.top - right.top);
+  return [...rects].sort((left, right) => (axis === "x" ? left.left - right.left : left.top - right.top));
 }
 
 function startAlong(rect: OverlayRect, axis: MeasureAxis): number {
@@ -614,9 +640,11 @@ export function resolveOverlayPadding(value: unknown): { top: number; right: num
     return { top: value, right: value, bottom: value, left: value };
   }
   if (Array.isArray(value)) {
-    const numbers = value.map((item) => typeof item === "number" && Number.isFinite(item) ? item : 0);
-    if (numbers.length === 2) return { top: numbers[0] ?? 0, right: numbers[1] ?? 0, bottom: numbers[0] ?? 0, left: numbers[1] ?? 0 };
-    if (numbers.length >= 4) return { top: numbers[0] ?? 0, right: numbers[1] ?? 0, bottom: numbers[2] ?? 0, left: numbers[3] ?? 0 };
+    const numbers = value.map((item) => (typeof item === "number" && Number.isFinite(item) ? item : 0));
+    if (numbers.length === 2)
+      return { top: numbers[0] ?? 0, right: numbers[1] ?? 0, bottom: numbers[0] ?? 0, left: numbers[1] ?? 0 };
+    if (numbers.length >= 4)
+      return { top: numbers[0] ?? 0, right: numbers[1] ?? 0, bottom: numbers[2] ?? 0, left: numbers[3] ?? 0 };
   }
   return { top: 0, right: 0, bottom: 0, left: 0 };
 }
@@ -641,7 +669,11 @@ export function stylePatchForMeasure(
   };
 }
 
-export function siblingGapMeasures(parent: OverlayRect, children: readonly OverlayRect[], axis: MeasureAxis): MeasureSpec[] {
+export function siblingGapMeasures(
+  parent: OverlayRect,
+  children: readonly OverlayRect[],
+  axis: MeasureAxis,
+): MeasureSpec[] {
   const ordered = sortAlongAxis(children, axis);
   const measures: MeasureSpec[] = [];
   for (let index = 0; index < ordered.length - 1; index += 1) {
@@ -663,7 +695,11 @@ export function siblingGapMeasures(parent: OverlayRect, children: readonly Overl
   return measures;
 }
 
-export function paddingMeasures(parent: OverlayRect, children: readonly OverlayRect[], authored?: OverlayNodeStyle): MeasureSpec[] {
+export function paddingMeasures(
+  parent: OverlayRect,
+  children: readonly OverlayRect[],
+  authored?: OverlayNodeStyle,
+): MeasureSpec[] {
   if (children.length === 0) return [];
   const measured = {
     top: Math.min(...children.map((child) => child.top)) - parent.top,
@@ -676,14 +712,16 @@ export function paddingMeasures(parent: OverlayRect, children: readonly OverlayR
   return edges.flatMap((edge) => {
     const value = padding[edge];
     if (value < 1 && measured[edge] < 1) return [];
-    return [{
-      key: `padding:${parent.id}:${edge}`,
-      kind: "padding" as const,
-      axis: edge === "left" || edge === "right" ? "x" as const : "y" as const,
-      targetId: parent.id,
-      edge,
-      value: snapEvenSpacing(value > 0 ? value : measured[edge]),
-    }];
+    return [
+      {
+        key: `padding:${parent.id}:${edge}`,
+        kind: "padding" as const,
+        axis: edge === "left" || edge === "right" ? ("x" as const) : ("y" as const),
+        targetId: parent.id,
+        edge,
+        value: snapEvenSpacing(value > 0 ? value : measured[edge]),
+      },
+    ];
   });
 }
 
@@ -724,7 +762,11 @@ export function measuresForSelection(
   return [...unique.values()];
 }
 
-export function reorderDropTargetIndex(sourceIndex: number, centers: readonly number[], pointer: number): number | undefined {
+export function reorderDropTargetIndex(
+  sourceIndex: number,
+  centers: readonly number[],
+  pointer: number,
+): number | undefined {
   let best: number | undefined;
   let bestDist = Infinity;
   for (let index = 0; index < centers.length; index += 1) {
@@ -973,9 +1015,7 @@ function elementOverlayRect(element: HTMLElement, slide: HTMLElement): OverlayRe
 }
 
 export function collectOverlayRects(elements: readonly HTMLElement[], slide: HTMLElement): OverlayRect[] {
-  return elements
-    .map((element) => elementOverlayRect(element, slide))
-    .filter((rect) => rect.id.length > 0);
+  return elements.map((element) => elementOverlayRect(element, slide)).filter((rect) => rect.id.length > 0);
 }
 
 export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions): StudioPreviewOverlay {
@@ -1031,10 +1071,11 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
   }
 
   const semanticElements = () => Array.from(iframeDocument.querySelectorAll<HTMLElement>("[data-node-id]"));
-  const metricElements = () => semanticElements().filter((element) => {
-    const id = element.dataset.nodeId;
-    return Boolean(id && isMetricCardNodeId(id));
-  });
+  const metricElements = () =>
+    semanticElements().filter((element) => {
+      const id = element.dataset.nodeId;
+      return Boolean(id && isMetricCardNodeId(id));
+    });
 
   const clearStudioMarks = (names: readonly string[]) => {
     for (const name of names) {
@@ -1077,46 +1118,48 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
   const hitSemanticAtClient = (clientX: number, clientY: number): HTMLElement | undefined => {
     const hits = semanticElements()
       .map((element) => ({ element, bounds: element.getBoundingClientRect() }))
-      .filter(({ bounds }) => bounds.width > 0
-        && bounds.height > 0
-        && clientX >= bounds.left
-        && clientX <= bounds.right
-        && clientY >= bounds.top
-        && clientY <= bounds.bottom)
-      .sort((left, right) => (left.bounds.width * left.bounds.height) - (right.bounds.width * right.bounds.height));
+      .filter(
+        ({ bounds }) =>
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          clientX >= bounds.left &&
+          clientX <= bounds.right &&
+          clientY >= bounds.top &&
+          clientY <= bounds.bottom,
+      )
+      .sort((left, right) => left.bounds.width * left.bounds.height - right.bounds.width * right.bounds.height);
     return hits[0]?.element;
   };
 
-  const presentNodeIds = (): string[] => semanticElements().flatMap((element) => element.dataset.nodeId ? [element.dataset.nodeId] : []);
+  const presentNodeIds = (): string[] =>
+    semanticElements().flatMap((element) => (element.dataset.nodeId ? [element.dataset.nodeId] : []));
 
   const resolveMoveHostId = (hitId: string | undefined): string | undefined => {
     return resolvePlaceableHostId(hitId, presentNodeIds(), slideId);
   };
 
-  const autoLayoutMetricIds = (): string[] => metricElements().flatMap((item) => {
-    const id = item.dataset.nodeId;
-    if (!id || readStyle?.(id)?.position === "absolute") return [];
-    return [id];
-  });
+  const autoLayoutMetricIds = (): string[] =>
+    metricElements().flatMap((item) => {
+      const id = item.dataset.nodeId;
+      if (!id || readStyle?.(id)?.position === "absolute") return [];
+      return [id];
+    });
 
   const autoLayoutMetricElements = (): HTMLElement[] => {
     const ids = new Set(autoLayoutMetricIds());
     return metricElements().filter((item) => ids.has(item.dataset.nodeId ?? ""));
   };
 
-  const autoLayoutCardBounds = () => autoLayoutMetricElements().flatMap((item) => {
-    const id = item.dataset.nodeId;
-    if (!id) return [];
-    const bounds = item.getBoundingClientRect();
-    return [{ id, left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom }];
-  });
-
-  const commitParent = (nodeId: string, nodes?: readonly OverlayRect[]): Pick<FreeformBox, "left" | "top"> | undefined => {
+  const commitParent = (
+    nodeId: string,
+    nodes?: readonly OverlayRect[],
+  ): Pick<FreeformBox, "left" | "top"> | undefined => {
     const rects = nodes ?? (compiledSlide ? collectOverlayRects(semanticElements(), compiledSlide) : []);
     return documentParentOrigin(nodeId, slideId, readParentId, rects);
   };
 
-  const snapThreshold = (): number => compiledSlide ? snapThresholdInSlide(slideScale(compiledSlide).x) : FREEFORM_SNAP_THRESHOLD;
+  const snapThreshold = (): number =>
+    compiledSlide ? snapThresholdInSlide(slideScale(compiledSlide).x) : FREEFORM_SNAP_THRESHOLD;
 
   const applyGroupTranslate = (
     elements: readonly HTMLElement[],
@@ -1151,7 +1194,11 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
       const dx = next.left + (rect.left - origin.left) * sx - rect.left;
       const dy = next.top + (rect.top - origin.top) * sy - rect.top;
       element.style.setProperty("transform-origin", "0 0", "important");
-      element.style.setProperty("transform", `${previous} translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`.trim(), "important");
+      element.style.setProperty(
+        "transform",
+        `${previous} translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`.trim(),
+        "important",
+      );
     }
   };
 
@@ -1199,23 +1246,26 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const target = event.target as { closest?: (selector: string) => Element | null } | null;
     if (target?.closest?.("[data-pptx-ui-studio-editing='true']")) return;
     finishActiveEdit?.("commit");
-    const pointHits = (typeof iframeDocument.elementsFromPoint === "function" ? iframeDocument.elementsFromPoint(event.clientX, event.clientY) : [])
-      .flatMap((element) => {
-        const candidate = element.matches("[data-node-id]") ? element : element.closest("[data-node-id]");
-        return candidate ? [candidate as HTMLElement] : [];
-      });
-    const geometricHits = Array.from(new Set([
-      ...pointHits,
-      ...semanticElements(),
-    ]))
+    const pointHits = (
+      typeof iframeDocument.elementsFromPoint === "function"
+        ? iframeDocument.elementsFromPoint(event.clientX, event.clientY)
+        : []
+    ).flatMap((element) => {
+      const candidate = element.matches("[data-node-id]") ? element : element.closest("[data-node-id]");
+      return candidate ? [candidate as HTMLElement] : [];
+    });
+    const geometricHits = Array.from(new Set([...pointHits, ...semanticElements()]))
       .map((element) => ({ element, bounds: element.getBoundingClientRect() }))
-      .filter(({ bounds }) => bounds.width > 0
-        && bounds.height > 0
-        && event.clientX >= bounds.left
-        && event.clientX <= bounds.right
-        && event.clientY >= bounds.top
-        && event.clientY <= bounds.bottom)
-      .sort((left, right) => (left.bounds.width * left.bounds.height) - (right.bounds.width * right.bounds.height));
+      .filter(
+        ({ bounds }) =>
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          event.clientX >= bounds.left &&
+          event.clientX <= bounds.right &&
+          event.clientY >= bounds.top &&
+          event.clientY <= bounds.bottom,
+      )
+      .sort((left, right) => left.bounds.width * left.bounds.height - right.bounds.width * right.bounds.height);
     const selected = geometricHits[0]?.element ?? target?.closest?.("[data-node-id]");
     const nodeId = selected?.getAttribute("data-node-id");
     if (!nodeId) return;
@@ -1340,13 +1390,24 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const scale = slideScale(compiledSlide);
     const axis = inferLayoutAxis(cards.map((item) => elementOverlayRect(item, compiledSlide))) ?? "x";
     const centers = cards.map((item) => centerAlong(elementOverlayRect(item, compiledSlide), axis));
-    const sizes = cards.map((item) => axis === "x" ? elementOverlayRect(item, compiledSlide).width : elementOverlayRect(item, compiledSlide).height);
+    const sizes = cards.map((item) =>
+      axis === "x" ? elementOverlayRect(item, compiledSlide).width : elementOverlayRect(item, compiledSlide).height,
+    );
     const sourceIndex = cards.indexOf(card);
-    const parent = smallestContainingParent(elementOverlayRect(card, compiledSlide), collectOverlayRects(semanticElements(), compiledSlide));
+    const parent = smallestContainingParent(
+      elementOverlayRect(card, compiledSlide),
+      collectOverlayRects(semanticElements(), compiledSlide),
+    );
     const parentStyle = parent ? readStyle?.(parent.id) : undefined;
     const gap = (axis === "x" ? parentStyle?.columnGap : parentStyle?.rowGap) ?? parentStyle?.gap ?? sectionGap;
-    const startPointer = clientToSlide(axis === "x" ? originX : originY, axis === "x" ? scale.bounds.left : scale.bounds.top, axis === "x" ? scale.x : scale.y);
-    const members = new Map(cards.map((item) => [item, nodesInMetricCard(item.dataset.nodeId ?? "", semanticElements())] as const));
+    const startPointer = clientToSlide(
+      axis === "x" ? originX : originY,
+      axis === "x" ? scale.bounds.left : scale.bounds.top,
+      axis === "x" ? scale.x : scale.y,
+    );
+    const members = new Map(
+      cards.map((item) => [item, nodesInMetricCard(item.dataset.nodeId ?? "", semanticElements())] as const),
+    );
     const origins = new Map<HTMLElement, string>();
     for (const group of members.values()) {
       for (const element of group) origins.set(element, element.style.transform);
@@ -1407,11 +1468,15 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const originSlide = slidePointFromClient(originX, originY, scale);
     const members = nodesInSemanticGroup(hostId, semanticElements());
     const origins = new Map(members.map((element) => [element, element.style.transform] as const));
-    const startRects = new Map(members.map((element) => [element, elementOverlayRect(element, compiledSlide)] as const));
+    const startRects = new Map(
+      members.map((element) => [element, elementOverlayRect(element, compiledSlide)] as const),
+    );
     const hostRect = startRects.get(host) ?? elementOverlayRect(host, compiledSlide);
     const nodes = collectOverlayRects(semanticElements(), compiledSlide);
     const parent = commitParent(hostId, nodes);
-    const siblings = nodes.filter((node) => node.id !== hostId && !node.id.startsWith(`${hostId}--`) && node.width > 0 && node.height > 0);
+    const siblings = nodes.filter(
+      (node) => node.id !== hostId && !node.id.startsWith(`${hostId}--`) && node.width > 0 && node.height > 0,
+    );
     host.setAttribute("data-pptx-ui-studio-dragging", "true");
     for (const element of members) element.setAttribute("data-pptx-ui-studio-lift", "true");
     let live: FreeformBox = hostRect;
@@ -1425,7 +1490,12 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
         width: hostRect.width,
         height: hostRect.height,
       };
-      const snapped = snapFreeformBox(raw, siblings, { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight }, snapThreshold());
+      const snapped = snapFreeformBox(
+        raw,
+        siblings,
+        { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight },
+        snapThreshold(),
+      );
       live = snapped.box;
       applyGroupTranslate(members, live.left - hostRect.left, live.top - hostRect.top, origins);
       showGuides(snapped.guides);
@@ -1455,29 +1525,37 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const startClient = pointerClientInIframe(event, iframe);
     const startX = Number.isFinite(startClient.x) ? startClient.x : 0;
     const startY = Number.isFinite(startClient.y) ? startClient.y : 0;
-    const hit = hitSemanticAtClient(startX, startY)
-      ?? target?.closest?.("[data-node-id]") as HTMLElement | null;
+    const hit = hitSemanticAtClient(startX, startY) ?? (target?.closest?.("[data-node-id]") as HTMLElement | null);
     const cards = metricElements();
-    const cardIds = cards.flatMap((item) => item.dataset.nodeId ? [item.dataset.nodeId] : []);
+    const cardIds = cards.flatMap((item) => (item.dataset.nodeId ? [item.dataset.nodeId] : []));
     const fromId = metricCardIdFromHit(hit?.dataset.nodeId, cardIds);
     const fromPoint = metricCardIdAtClientPoint(
       startX,
       startY,
-      cards.map((item) => {
-        const bounds = item.getBoundingClientRect();
-        return { id: item.dataset.nodeId ?? "", left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom };
-      }).filter((item) => item.id.length > 0),
+      cards
+        .map((item) => {
+          const bounds = item.getBoundingClientRect();
+          return {
+            id: item.dataset.nodeId ?? "",
+            left: bounds.left,
+            top: bounds.top,
+            right: bounds.right,
+            bottom: bounds.bottom,
+          };
+        })
+        .filter((item) => item.id.length > 0),
     );
     const layoutCardIds = autoLayoutMetricIds();
-    const reorderId = (fromId ?? fromPoint);
-    const card = reorderId && layoutCardIds.includes(reorderId)
-      ? cards.find((item) => item.dataset.nodeId === reorderId)
-      : undefined;
+    const reorderId = fromId ?? fromPoint;
+    const card =
+      reorderId && layoutCardIds.includes(reorderId)
+        ? cards.find((item) => item.dataset.nodeId === reorderId)
+        : undefined;
     const hostId = card?.dataset.nodeId ?? resolveMoveHostId(hit?.dataset.nodeId);
     const host = card ?? (hostId ? semanticElements().find((element) => element.dataset.nodeId === hostId) : undefined);
     const canReorder = Boolean(card && layoutCardIds.length >= 2);
     const placed = Boolean(hostId && readStyle?.(hostId)?.position === "absolute" && canPersistFreeform(hostId));
-    if (!host || !hostId || hostId === slideId || !canReorder && !placed) return;
+    if (!host || !hostId || hostId === slideId || (!canReorder && !placed)) return;
     cancelActivePointer?.();
     const pointerId = event.pointerId;
     const captureHost = hit ?? host;
@@ -1590,9 +1668,18 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
       handle.addEventListener("pointercancel", pointerCancel);
     };
     const keyDown = (event: KeyboardEvent) => {
-      const along = spec.axis === "y"
-        ? (event.key === "ArrowUp" ? -SECTION_GAP_STEP : event.key === "ArrowDown" ? SECTION_GAP_STEP : 0)
-        : (event.key === "ArrowLeft" ? -SECTION_GAP_STEP : event.key === "ArrowRight" ? SECTION_GAP_STEP : 0);
+      const along =
+        spec.axis === "y"
+          ? event.key === "ArrowUp"
+            ? -SECTION_GAP_STEP
+            : event.key === "ArrowDown"
+              ? SECTION_GAP_STEP
+              : 0
+          : event.key === "ArrowLeft"
+            ? -SECTION_GAP_STEP
+            : event.key === "ArrowRight"
+              ? SECTION_GAP_STEP
+              : 0;
       const signed = spec.edge === "left" || spec.edge === "top" ? -along : along;
       if (signed === 0) return;
       event.preventDefault();
@@ -1639,13 +1726,20 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     };
   };
 
-  const createMeasureHandle = (spec: MeasureSpec, extra?: { readonly section?: boolean; readonly label?: string }): HTMLElement => {
+  const createMeasureHandle = (
+    spec: MeasureSpec,
+    extra?: { readonly section?: boolean; readonly label?: string },
+  ): HTMLElement => {
     const handle = iframeDocument.createElement("div");
     handle.className = "pptx-ui-gap-handle";
     handle.tabIndex = 0;
     handle.setAttribute("role", "separator");
     handle.setAttribute("aria-orientation", spec.axis === "x" ? "vertical" : "horizontal");
-    handle.setAttribute("aria-label", extra?.label ?? (spec.kind === "gap" ? "Drag to change spacing" : `Drag to change ${spec.edge ?? "padding"} padding`));
+    handle.setAttribute(
+      "aria-label",
+      extra?.label ??
+        (spec.kind === "gap" ? "Drag to change spacing" : `Drag to change ${spec.edge ?? "padding"} padding`),
+    );
     if (extra?.section) {
       handle.setAttribute("aria-valuemin", `${SECTION_GAP_MIN}`);
       handle.setAttribute("aria-valuemax", `${SECTION_GAP_MAX}`);
@@ -1671,7 +1765,13 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     return handle;
   };
 
-  const placeHandleFromRects = (handle: HTMLElement, spec: MeasureSpec, before?: OverlayRect, after?: OverlayRect, parent?: OverlayRect) => {
+  const placeHandleFromRects = (
+    handle: HTMLElement,
+    spec: MeasureSpec,
+    before?: OverlayRect,
+    after?: OverlayRect,
+    parent?: OverlayRect,
+  ) => {
     if (spec.kind === "gap" && before && after) {
       if (spec.axis === "y") {
         const extent = Math.max(4, startAlong(after, "y") - endAlong(before, "y"));
@@ -1703,7 +1803,12 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     handle.style.setProperty("--pptx-ui-gap-hit-height", `${size}px`);
   };
 
-  const translateElements = (elements: readonly HTMLElement[], axis: MeasureAxis, delta: number, origins: ReadonlyMap<HTMLElement, string>) => {
+  const translateElements = (
+    elements: readonly HTMLElement[],
+    axis: MeasureAxis,
+    delta: number,
+    origins: ReadonlyMap<HTMLElement, string>,
+  ) => {
     for (const element of elements) {
       const previous = origins.get(element) ?? "";
       if (delta === 0) {
@@ -1728,18 +1833,33 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
       const after = spec.afterId ? nodes.find((node) => node.id === spec.afterId) : undefined;
       compiledSlide.append(handle);
       placeHandleFromRects(handle, spec, before, after, parent);
-      const affected = spec.kind === "gap"
-        ? semanticElements().filter((element) => {
-          const id = element.dataset.nodeId;
-          if (!id || !after) return false;
-          return id === after.id || nodes.some((node) => node.id === id && after && startAlong(node, spec.axis) >= startAlong(after, spec.axis) && rectContains(parent ?? after, node, 8));
-        })
-        : spec.edge
+      const affected =
+        spec.kind === "gap"
           ? semanticElements().filter((element) => {
-            const id = element.dataset.nodeId;
-            return Boolean(id && parent && rectContains(parent, nodes.find((node) => node.id === id) ?? parent) && id !== parent.id);
-          })
-          : [];
+              const id = element.dataset.nodeId;
+              if (!id || !after) return false;
+              return (
+                id === after.id ||
+                nodes.some(
+                  (node) =>
+                    node.id === id &&
+                    after &&
+                    startAlong(node, spec.axis) >= startAlong(after, spec.axis) &&
+                    rectContains(parent ?? after, node, 8),
+                )
+              );
+            })
+          : spec.edge
+            ? semanticElements().filter((element) => {
+                const id = element.dataset.nodeId;
+                return Boolean(
+                  id &&
+                  parent &&
+                  rectContains(parent, nodes.find((node) => node.id === id) ?? parent) &&
+                  id !== parent.id,
+                );
+              })
+            : [];
       const origins = new Map(affected.map((element) => [element, element.style.transform] as const));
       const preview = (next: number) => {
         const delta = next - spec.value;
@@ -1755,7 +1875,11 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
       };
       const commit = (next: number) => {
         if (spec.targetId === slideId && spec.kind === "gap") onSectionGapChange(next);
-        else onSetStyle(spec.targetId, stylePatchForMeasure(spec.kind, next, spec.edge, readStyle?.(spec.targetId)?.padding));
+        else
+          onSetStyle(
+            spec.targetId,
+            stylePatchForMeasure(spec.kind, next, spec.edge, readStyle?.(spec.targetId)?.padding),
+          );
       };
       measureCleanups.push(bindMeasureHandle(handle, spec, preview, restore, commit), restore);
     }
@@ -1782,11 +1906,12 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const members = nodesInSemanticGroup(chromeId, semanticElements());
     const nodes = collectOverlayRects(semanticElements(), compiledSlide);
     const parent = commitParent(chromeId, nodes);
-    const siblings = nodes.filter((node) => node.id !== chromeId && !node.id.startsWith(`${chromeId}--`) && node.width > 0 && node.height > 0);
-    const handleInset = resizeHitInset(slideScale(compiledSlide).x);
-    const valueNow = (box: FreeformBox, anchor: ResizeHandleAnchor) => (
-      anchor.includes("e") || anchor.includes("w") ? Math.round(box.width) : Math.round(box.height)
+    const siblings = nodes.filter(
+      (node) => node.id !== chromeId && !node.id.startsWith(`${chromeId}--`) && node.width > 0 && node.height > 0,
     );
+    const handleInset = resizeHitInset(slideScale(compiledSlide).x);
+    const valueNow = (box: FreeformBox, anchor: ResizeHandleAnchor) =>
+      anchor.includes("e") || anchor.includes("w") ? Math.round(box.width) : Math.round(box.height);
     for (const anchor of resizeAnchorsForBox(origin)) {
       const handle = iframeDocument.createElement("div");
       handle.className = "pptx-ui-resize-handle";
@@ -1810,7 +1935,9 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
         const scale = slideScale(compiledSlide);
         const startClient = pointerClientInIframe(event, iframe);
         const startSlide = slidePointFromClient(startClient.x, startClient.y, scale);
-        const startRects = new Map(members.map((element) => [element, elementOverlayRect(element, compiledSlide)] as const));
+        const startRects = new Map(
+          members.map((element) => [element, elementOverlayRect(element, compiledSlide)] as const),
+        );
         const origins = new Map(members.map((element) => [element, element.style.transform] as const));
         for (const element of members) element.setAttribute("data-pptx-ui-studio-lift", "true");
         host.setAttribute("data-pptx-ui-studio-dragging", "true");
@@ -1821,7 +1948,13 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
           const client = pointerClientInIframe(moveEvent, iframe);
           const point = slidePointFromClient(client.x, client.y, scale);
           const resized = resizeBoxByAnchor(origin, anchor, point.x - startSlide.x, point.y - startSlide.y);
-          const snapped = snapResizeBox(resized, anchor, siblings, { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight }, snapThreshold());
+          const snapped = snapResizeBox(
+            resized,
+            anchor,
+            siblings,
+            { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight },
+            snapThreshold(),
+          );
           live = snapped.box;
           handle.setAttribute("aria-valuenow", `${valueNow(live, anchor)}`);
           handle.setAttribute("aria-valuetext", `${valueNow(live, anchor)} points`);
@@ -1843,7 +1976,11 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
           sessionLocked = false;
           restoreGroupTransforms(members, origins);
           clearGuides();
-          const changed = live.left !== origin.left || live.top !== origin.top || live.width !== origin.width || live.height !== origin.height;
+          const changed =
+            live.left !== origin.left ||
+            live.top !== origin.top ||
+            live.width !== origin.width ||
+            live.height !== origin.height;
           if (shouldCommit && changed) {
             suppressClick = true;
             commitFreeformBox(chromeId, live, parent);
@@ -1895,7 +2032,9 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
 
   if (semanticCanvas && compiledSlide) {
     const headerElement = semanticElements().find((element) => element.dataset.nodeId === `${slideId}--header`);
-    const metricLayout = semanticElements().find((element) => element.dataset.nodeId?.startsWith(`${slideId}--metrics--layout-`));
+    const metricLayout = semanticElements().find((element) =>
+      element.dataset.nodeId?.startsWith(`${slideId}--metrics--layout-`),
+    );
     if (headerElement && metricLayout) {
       const spec: MeasureSpec = {
         key: `section:${slideId}`,
@@ -1931,7 +2070,8 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
       const restoreGapPreview = () => {
         gapHandle.style.removeProperty("--pptx-ui-gap-center-drag");
         gapHandle.style.setProperty("--pptx-ui-gap-hit-height", `${renderedGap}px`);
-        if (previousMetricTranslate) metricLayout.style.setProperty("translate", previousMetricTranslate, previousMetricTranslatePriority);
+        if (previousMetricTranslate)
+          metricLayout.style.setProperty("translate", previousMetricTranslate, previousMetricTranslatePriority);
         else metricLayout.style.removeProperty("translate");
       };
       cleanups.push(
@@ -1945,7 +2085,8 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
   }
 
   const keyDown = (event: KeyboardEvent) => {
-    if (!semanticCanvas || sessionLocked || iframeDocument.querySelector("[data-pptx-ui-studio-editing='true']")) return;
+    if (!semanticCanvas || sessionLocked || iframeDocument.querySelector("[data-pptx-ui-studio-editing='true']"))
+      return;
     const target = event.target as HTMLElement | null;
     if (target?.closest?.(".pptx-ui-gap-handle, .pptx-ui-resize-handle") || target?.isContentEditable) return;
     const nudge = keyboardNudgeDelta(event.key, event.shiftKey);
@@ -1961,14 +2102,21 @@ export function installStudioPreviewOverlay(options: StudioPreviewOverlayOptions
     const origin = elementOverlayRect(host, compiledSlide);
     const nodes = collectOverlayRects(semanticElements(), compiledSlide);
     const parent = commitParent(hostId, nodes);
-    const siblings = nodes.filter((node) => node.id !== hostId && !node.id.startsWith(`${hostId}--`) && node.width > 0 && node.height > 0);
+    const siblings = nodes.filter(
+      (node) => node.id !== hostId && !node.id.startsWith(`${hostId}--`) && node.width > 0 && node.height > 0,
+    );
     const raw: FreeformBox = {
       left: origin.left + nudge.dx,
       top: origin.top + nudge.dy,
       width: origin.width,
       height: origin.height,
     };
-    const snapped = snapFreeformBox(raw, siblings, { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight }, 0);
+    const snapped = snapFreeformBox(
+      raw,
+      siblings,
+      { width: compiledSlide.offsetWidth, height: compiledSlide.offsetHeight },
+      0,
+    );
     commitFreeformBox(hostId, snapped.box, parent);
   };
   iframeDocument.addEventListener("keydown", keyDown);

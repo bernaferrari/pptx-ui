@@ -8,16 +8,20 @@ const run = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = resolve(root, "../pptx-ui-alpha-source.zip");
 await rm(output, { force: true });
-await run("zip", [
-  "-qr",
-  output,
-  ".",
-  "-x",
-  "node_modules/*",
-  "packages/*/dist/*",
-  "examples/*/dist/*",
-  "artifacts/*",
-  ".git/*",
-  "*.tsbuildinfo",
-], { cwd: root });
+await run(
+  "zip",
+  [
+    "-qr",
+    output,
+    ".",
+    "-x",
+    "node_modules/*",
+    "packages/*/dist/*",
+    "examples/*/dist/*",
+    "artifacts/*",
+    ".git/*",
+    "*.tsbuildinfo",
+  ],
+  { cwd: root },
+);
 console.log(output);

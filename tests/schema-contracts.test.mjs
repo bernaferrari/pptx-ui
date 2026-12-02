@@ -76,7 +76,10 @@ test("serialized table and chart nodes are accepted by the patch protocol", () =
   });
 
   const content = normalizeDeck(applied.root).slides[0].nodes[0];
-  assert.deepEqual(content.children.map((node) => node.type), ["table", "chart"]);
+  assert.deepEqual(
+    content.children.map((node) => node.type),
+    ["table", "chart"],
+  );
   assert.equal(content.children[0].table?.rows[0][1].text, "42%");
   assert.deepEqual(content.children[1].chart?.categories, ["Q1", "Q2"]);
 });

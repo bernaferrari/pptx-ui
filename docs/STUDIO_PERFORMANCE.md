@@ -15,17 +15,17 @@ exits nonzero when a budget regresses.
 
 ## Alpha budgets
 
-| Measure | Budget | Why |
-|---|---:|---|
-| Service ready | under 2,000 ms | Starting the local compiler should not feel like launching a separate application. |
-| First 3-slide compile p95 | under 3,000 ms | A first useful preview needs to arrive before attention drifts. |
-| Incremental text compile p95 | under 1,500 ms | Inspector edits should feel connected to the artifact. |
-| Overlay reconnect after iframe `load` | under 50 ms | Restore outline and I-beam eligibility by `data-node-id`. Duration only; no ids or text. |
-| Target switch p95 | under 2,000 ms | Responsive composition is a normal editing action, not a batch job. |
-| 20-slide compile p95 | under 8,000 ms | A realistic business deck should remain interactive on a development laptop. |
-| Retained completed run directories | at most 10 | Long sessions must have bounded disk growth. |
-| Initial JavaScript, uncompressed | under 350,000 bytes | The editor shell stays small enough to become interactive quickly. |
-| Initial CSS, uncompressed | under 100,000 bytes | Styling should not dominate first transfer or parse work. |
+| Measure                               |              Budget | Why                                                                                      |
+| ------------------------------------- | ------------------: | ---------------------------------------------------------------------------------------- |
+| Service ready                         |      under 2,000 ms | Starting the local compiler should not feel like launching a separate application.       |
+| First 3-slide compile p95             |      under 3,000 ms | A first useful preview needs to arrive before attention drifts.                          |
+| Incremental text compile p95          |      under 1,500 ms | Inspector edits should feel connected to the artifact.                                   |
+| Overlay reconnect after iframe `load` |         under 50 ms | Restore outline and I-beam eligibility by `data-node-id`. Duration only; no ids or text. |
+| Target switch p95                     |      under 2,000 ms | Responsive composition is a normal editing action, not a batch job.                      |
+| 20-slide compile p95                  |      under 8,000 ms | A realistic business deck should remain interactive on a development laptop.             |
+| Retained completed run directories    |          at most 10 | Long sessions must have bounded disk growth.                                             |
+| Initial JavaScript, uncompressed      | under 350,000 bytes | The editor shell stays small enough to become interactive quickly.                       |
+| Initial CSS, uncompressed             | under 100,000 bytes | Styling should not dominate first transfer or parse work.                                |
 
 These are deliberately generous release ceilings, not target medians. On the
 2026-08-21 development-machine calibration, all compiler measurements were well

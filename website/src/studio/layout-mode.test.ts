@@ -12,14 +12,21 @@ describe("inspector layout kicker", () => {
     expect(inspectorLayoutKicker(document, "slide-one", "slide-one--header--title")).toBe("In flow");
     expect(inspectorLayoutKicker(document, "slide-one", undefined)).toBe("Inspector");
 
-    const placed = applyDeckPatch(document, createSetPropsPatch(document, "slide-one--metric-revenue", {
-      style: { position: "absolute", left: 40, top: 80, width: 200, height: 120 },
-    })).document;
+    const placed = applyDeckPatch(
+      document,
+      createSetPropsPatch(document, "slide-one--metric-revenue", {
+        style: { position: "absolute", left: 40, top: 80, width: 200, height: 120 },
+      }),
+    ).document;
     expect(inspectorLayoutKicker(placed, "slide-one", "slide-one--metric-revenue")).toBe("Placed");
   });
 
   it("does not call the Metric Grid header a grid item", () => {
-    expect(inspectorLayoutKicker(studioStarterDeckSpec, "studio-metrics", "studio-metrics--header--title")).toBe("In flow");
-    expect(inspectorLayoutKicker(studioStarterDeckSpec, "studio-metrics", "studio-metrics--metric-revenue")).toBe("In flow · Metric Grid");
+    expect(inspectorLayoutKicker(studioStarterDeckSpec, "studio-metrics", "studio-metrics--header--title")).toBe(
+      "In flow",
+    );
+    expect(inspectorLayoutKicker(studioStarterDeckSpec, "studio-metrics", "studio-metrics--metric-revenue")).toBe(
+      "In flow · Metric Grid",
+    );
   });
 });

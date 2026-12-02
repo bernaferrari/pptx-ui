@@ -4,11 +4,7 @@
   "title": "PPTX UI deck patch",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "id",
-    "operations"
-  ],
+  "required": ["schemaVersion", "id", "operations"],
   "properties": {
     "schemaVersion": {
       "const": 1
@@ -42,11 +38,7 @@
     "rawNode": {
       "type": "object",
       "description": "Serialized semantic RawElement. Runtime values additionally carry the PPTX UI element symbol.",
-      "required": [
-        "type",
-        "props",
-        "children"
-      ],
+      "required": ["type", "props", "children"],
       "properties": {
         "type": {
           "enum": [
@@ -85,11 +77,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "targetId",
-            "text"
-          ],
+          "required": ["type", "targetId", "text"],
           "properties": {
             "type": {
               "const": "set-text"
@@ -105,10 +93,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "targetId"
-          ],
+          "required": ["type", "targetId"],
           "properties": {
             "type": {
               "const": "set-props"
@@ -132,11 +117,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "targetId",
-            "node"
-          ],
+          "required": ["type", "targetId", "node"],
           "properties": {
             "type": {
               "const": "replace-node"
@@ -152,10 +133,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "targetId"
-          ],
+          "required": ["type", "targetId"],
           "properties": {
             "type": {
               "const": "remove-node"
@@ -168,11 +146,7 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "type",
-            "parentId",
-            "node"
-          ],
+          "required": ["type", "parentId", "node"],
           "properties": {
             "type": {
               "const": "insert-child"

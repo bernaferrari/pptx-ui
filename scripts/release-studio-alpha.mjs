@@ -30,7 +30,12 @@ function runPnpm(args) {
     child.once("error", rejectRun);
     child.once("exit", (code, signal) => {
       if (code === 0) resolveRun();
-      else rejectRun(new Error(`pnpm ${args.join(" ")} failed${signal ? ` with signal ${signal}` : ` with exit code ${code ?? "unknown"}`}.`));
+      else
+        rejectRun(
+          new Error(
+            `pnpm ${args.join(" ")} failed${signal ? ` with signal ${signal}` : ` with exit code ${code ?? "unknown"}`}.`,
+          ),
+        );
     });
   });
 }

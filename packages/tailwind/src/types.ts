@@ -9,13 +9,15 @@ import type {
   ThemeOverride,
 } from "@pptx-ui/core";
 
-export type TailwindFontSizeValue = number | readonly [
-  number,
-  {
-    readonly lineHeight?: number;
-    readonly letterSpacing?: number;
-  },
-];
+export type TailwindFontSizeValue =
+  | number
+  | readonly [
+      number,
+      {
+        readonly lineHeight?: number;
+        readonly letterSpacing?: number;
+      },
+    ];
 
 export interface TailwindThemeConfig {
   readonly colors?: Readonly<Record<string, ColorValue>>;
@@ -61,12 +63,7 @@ export interface TailwindConfig {
 
 export interface TailwindDiagnostic {
   readonly severity: "error" | "warning";
-  readonly code:
-    | "unknown-utility"
-    | "unsupported-variant"
-    | "invalid-value"
-    | "invalid-target"
-    | "alias-cycle";
+  readonly code: "unknown-utility" | "unsupported-variant" | "invalid-value" | "invalid-target" | "alias-cycle";
   readonly className: string;
   readonly message: string;
   readonly nodeType?: PrimitiveType;

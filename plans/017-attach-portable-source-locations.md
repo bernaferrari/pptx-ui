@@ -44,11 +44,11 @@ transform and remain project-relative in portable outputs.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/source-locations.test.mjs tests/author-source-preview.test.mjs tests/tailwind.test.mjs` | all pass |
-| Typecheck | `pnpm exec tsc -b --pretty false --noEmit` | exit 0 |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                                                    | Expected on success |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------- |
+| Focused tests | `node --test tests/source-locations.test.mjs tests/author-source-preview.test.mjs tests/tailwind.test.mjs` | all pass            |
+| Typecheck     | `pnpm exec tsc -b --pretty false --noEmit`                                                                 | exit 0              |
+| Full gate     | `npm run bootstrap:local && npm run verify`                                                                | exit 0              |
 
 ## Scope
 
@@ -97,7 +97,7 @@ now have portable locations. Run focused tests, typecheck, and full verification
 ## Done criteria
 
 - [ ] A normal `pptx-ui preview/build` single-file TSX diagnostic includes ID and
-  exact `file:line`.
+      exact `file:line`.
 - [ ] Tailwind-wrapped nodes retain source/invocation metadata.
 - [ ] No portable artifact contains an absolute source path.
 - [ ] Source metadata remains excluded from semantic revision hashing.

@@ -7,12 +7,21 @@ import { createDeckSpec } from "@pptx-ui/core";
 
 function resultsDeck(total) {
   return createDeckSpec({
-    type: "deck", props: { id: "week" }, children: [{
-      type: "slide", props: { id: "results" }, children: [{
-        type: "text", props: { id: "visitors", role: "title" },
-        children: [`${total} visitors this week`],
-      }],
-    }],
+    type: "deck",
+    props: { id: "week" },
+    children: [
+      {
+        type: "slide",
+        props: { id: "results" },
+        children: [
+          {
+            type: "text",
+            props: { id: "visitors", role: "title" },
+            children: [`${total} visitors this week`],
+          },
+        ],
+      },
+    ],
   });
 }
 

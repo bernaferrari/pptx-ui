@@ -43,11 +43,7 @@ const report = await buildViewerMatrixReport([
 ]);
 
 for (const entry of report.targets.filter((item) => item.target === "keynote-macos" && item.status === "verified")) {
-  await writeFile(
-    join(viewersDirectory, "keynote-macos.json"),
-    `${JSON.stringify(entry, null, 2)}\n`,
-    "utf8",
-  );
+  await writeFile(join(viewersDirectory, "keynote-macos.json"), `${JSON.stringify(entry, null, 2)}\n`, "utf8");
 }
 await writeFile(join(viewersDirectory, "report.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 

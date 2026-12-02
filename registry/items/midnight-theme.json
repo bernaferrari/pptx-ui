@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "midnight-theme",
+  "title": "Midnight theme",
+  "description": "Dark navy slides with light ink and a mint primary. Copied into themes/ as source you own.",
+  "type": "registry:theme",
+  "dependencies": ["@pptx-ui/components"],
+  "files": [
+    {
+      "path": "../../examples/themes/midnight.ts",
+      "target": "themes/midnight.ts",
+      "type": "registry:theme"
+    }
+  ],
+  "metadata": {
+    "tokenModel": "semantic-pairs",
+    "fonts": ["Liberation Sans"],
+    "safeForPortableProfile": true
+  }
+}

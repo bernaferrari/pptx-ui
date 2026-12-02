@@ -47,11 +47,13 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 vite.once("error", (error) => {
   console.error(`Could not start Vite: ${error.message}`);
-  void close().then(() => { process.exitCode = 1; });
+  void close().then(() => {
+    process.exitCode = 1;
+  });
 });
 
 vite.once("exit", (code, signal) => {
   void close().then(() => {
-    process.exitCode = signal ? 1 : code ?? 1;
+    process.exitCode = signal ? 1 : (code ?? 1);
   });
 });

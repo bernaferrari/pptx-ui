@@ -56,9 +56,15 @@ export function isStudioMetricEvent(value: unknown): value is StudioMetricEvent 
   if (typeof value.productVersion !== "string" || !safeLabel.test(value.productVersion)) return false;
   if (typeof value.stage !== "string" || !stages.has(value.stage as StudioMetricStage)) return false;
   if (typeof value.outcome !== "string" || !outcomes.has(value.outcome as StudioMetricOutcome)) return false;
-  if (value.target !== undefined && (typeof value.target !== "string" || !targets.has(value.target as StudioTarget))) return false;
-  if (value.patternId !== undefined && (typeof value.patternId !== "string" || !safeLabel.test(value.patternId))) return false;
-  if (value.durationMs !== undefined && (typeof value.durationMs !== "number" || !Number.isFinite(value.durationMs) || value.durationMs < 0)) return false;
+  if (value.target !== undefined && (typeof value.target !== "string" || !targets.has(value.target as StudioTarget)))
+    return false;
+  if (value.patternId !== undefined && (typeof value.patternId !== "string" || !safeLabel.test(value.patternId)))
+    return false;
+  if (
+    value.durationMs !== undefined &&
+    (typeof value.durationMs !== "number" || !Number.isFinite(value.durationMs) || value.durationMs < 0)
+  )
+    return false;
   if (value.diagnosticCodeCounts !== undefined) {
     if (!isRecord(value.diagnosticCodeCounts)) return false;
     for (const [code, count] of Object.entries(value.diagnosticCodeCounts)) {
@@ -73,14 +79,21 @@ export const disabledStudioMetricsSink: StudioMetricsSink = Object.freeze({
   write() {},
 });
 
-export function createStudioMetricsRecorder(sink: StudioMetricsSink = disabledStudioMetricsSink): (event: StudioMetricEvent) => Promise<void> {
+export function createStudioMetricsRecorder(
+  sink: StudioMetricsSink = disabledStudioMetricsSink,
+): (event: StudioMetricEvent) => Promise<void> {
   return async (event) => {
-    if (!isStudioMetricEvent(event)) throw new Error("Studio metric event contains a non-allowlisted or invalid field.");
+    if (!isStudioMetricEvent(event))
+      throw new Error("Studio metric event contains a non-allowlisted or invalid field.");
     if (!sink.enabled) return;
-    await sink.write(Object.freeze({
-      ...event,
-      ...(event.diagnosticCodeCounts === undefined ? {} : { diagnosticCodeCounts: Object.freeze({ ...event.diagnosticCodeCounts }) }),
-    }));
+    await sink.write(
+      Object.freeze({
+        ...event,
+        ...(event.diagnosticCodeCounts === undefined
+          ? {}
+          : { diagnosticCodeCounts: Object.freeze({ ...event.diagnosticCodeCounts }) }),
+      }),
+    );
   };
 }
 

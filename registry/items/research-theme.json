@@ -3,19 +3,19 @@
   "schemaVersion": 1,
   "name": "research-theme",
   "title": "Research theme",
-  "description": "Copies the semantic brand-theme factory plus the Research Teal, Midnight and neutral Zinc (shadcn/ui-style) themes.",
+  "description": "Light gray paper, navy ink and a teal primary, for talks and briefings. Copied into themes/ as source you own.",
   "type": "registry:theme",
-  "dependencies": ["@pptx-ui/core"],
+  "dependencies": ["@pptx-ui/components"],
   "files": [
     {
-      "path": "../../packages/components/src/themes.ts",
-      "target": "components/presentation/themes.ts",
+      "path": "../../examples/themes/research.ts",
+      "target": "themes/research.ts",
       "type": "registry:theme"
     }
   ],
   "metadata": {
     "tokenModel": "semantic-pairs",
-    "fonts": ["Arial", "Courier New"],
+    "fonts": ["Liberation Sans"],
     "safeForPortableProfile": true
   }
 }

@@ -25,7 +25,10 @@ test("renderPresentation writes native PPTX and a real HTML preview for the Stud
   assert.ok(result.previewPath);
   const html = await readFile(result.previewPath, "utf8");
   const start = html.trimStart().toLowerCase();
-  assert.ok(start.startsWith("<!doctype html") || start.startsWith("<html"), `HTML preview must be a document, got: ${html.slice(0, 80)}`);
+  assert.ok(
+    start.startsWith("<!doctype html") || start.startsWith("<html"),
+    `HTML preview must be a document, got: ${html.slice(0, 80)}`,
+  );
   assert.match(html, /data-node-id="studio-metrics--header--title"/u);
   assert.match(html, /A responsive source with native PowerPoint output/u);
 });

@@ -13,7 +13,6 @@ directly into PPTX UI's semantic style model.
 /** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Row, Slide, Text } from "@pptx-ui/jsx";
 import { Tailwind } from "@pptx-ui/tailwind";
-import { researchTheme } from "@pptx-ui/components";
 
 export const deck = (
   <Tailwind
@@ -27,15 +26,13 @@ export const deck = (
       },
     }}
   >
-    <Deck theme={researchTheme} layout="wide">
+    <Deck layout="wide">
       <Slide className="p-10 gap-5 bg-background">
         <Text className="h-[48pt] text-4xl font-bold text-brand max-lines-1 pptx-overflow-shrink">
           Native, editable output
         </Text>
 
-        <Row className="flex-1 min-h-0 gap-4">
-          {/* source-owned components and primitives */}
-        </Row>
+        <Row className="flex-1 min-h-0 gap-4">{/* source-owned components and primitives */}</Row>
       </Slide>
     </Deck>
   </Tailwind>
@@ -49,7 +46,7 @@ without introducing a browser renderer or CSS cascade.
 
 ## Bring a shadcn theme
 
-Use `importShadcnTheme(css)` from `@pptx-ui/tailwind/shadcn` to reuse an existing palette. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/node/docs/theming.md) or run `pptx-ui guide theming`.
+To expose a theme's colors and radii as utilities, wrap the deck with `themeUtilities(theme)`. To reuse an app's shadcn/ui palette, read it with `@pptx-ui/shadcn` first. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/node/docs/theming.md) or run `pptx-ui guide theming`.
 
 ## The contract
 
@@ -72,12 +69,12 @@ unit rather than browser `rem` or CSS pixels.
 The default `pointBasedPreset` uses a 4pt spacing rhythm:
 
 | Utility | Result |
-|---|---:|
-| `p-1` | 4pt |
-| `p-2` | 8pt |
-| `p-3` | 12pt |
-| `p-4` | 16pt |
-| `gap-6` | 24pt |
+| ------- | -----: |
+| `p-1`   |    4pt |
+| `p-2`   |    8pt |
+| `p-3`   |   12pt |
+| `p-4`   |   16pt |
+| `gap-6` |   24pt |
 
 Arbitrary values support explicit units:
 
@@ -178,32 +175,26 @@ second runtime styling language.
 ```tsx
 import { cn } from "@pptx-ui/tailwind";
 
-<Box
-  className={cn(
-    "surface-card p-5",
-    selected && "border-primary",
-    compact ? "gap-2" : "gap-4",
-  )}
-/>
+<Box className={cn("surface-card p-5", selected && "border-primary", compact ? "gap-2" : "gap-4")} />;
 ```
 
 ## Supported utility families
 
 The alpha supports the highest-value static families:
 
-| Family | Examples |
-|---|---|
-| Flex layout | `flex-row`, `flex-col`, `flex-1`, `grow`, `shrink-0` |
-| Alignment | `items-center`, `justify-between`, `self-end` |
-| Positioning | `relative`, `absolute`, `inset-0`, `top-[24pt]`, `-left-1/2` |
-| Spacing | `p-4`, `px-6`, `mt-2`, `gap-4`, `gap-x-3` |
-| Sizing | `w-full`, `w-1/2`, `h-[180pt]`, `min-h-0`, `basis-1/3` |
-| Surfaces | `bg-card`, `border`, `border-border`, `rounded-xl`, `shadow-sm` |
-| Typography | `text-4xl`, `font-bold`, `font-display`, `leading-tight`, `tracking-wide`, `text-balance`, `text-wrap` |
-| Text policy | `max-lines-2`, `line-clamp-3`, `pptx-overflow-shrink` |
-| Presentation policy | `allow-overlap`, `allow-outside`, `z-20`, `rotate-3` |
-| Images | `object-contain`, `object-cover`, `object-fill` |
-| Native paint | `fill-primary`, `stroke-border`, `stroke-2` |
+| Family              | Examples                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------ |
+| Flex layout         | `flex-row`, `flex-col`, `flex-1`, `grow`, `shrink-0`                                                   |
+| Alignment           | `items-center`, `justify-between`, `self-end`                                                          |
+| Positioning         | `relative`, `absolute`, `inset-0`, `top-[24pt]`, `-left-1/2`                                           |
+| Spacing             | `p-4`, `px-6`, `mt-2`, `gap-4`, `gap-x-3`                                                              |
+| Sizing              | `w-full`, `w-1/2`, `h-[180pt]`, `min-h-0`, `basis-1/3`                                                 |
+| Surfaces            | `bg-card`, `border`, `border-border`, `rounded-xl`, `shadow-sm`                                        |
+| Typography          | `text-4xl`, `font-bold`, `font-display`, `leading-tight`, `tracking-wide`, `text-balance`, `text-wrap` |
+| Text policy         | `max-lines-2`, `line-clamp-3`, `pptx-overflow-shrink`                                                  |
+| Presentation policy | `allow-overlap`, `allow-outside`, `z-20`, `rotate-3`                                                   |
+| Images              | `object-contain`, `object-cover`, `object-fill`                                                        |
+| Native paint        | `fill-primary`, `stroke-border`, `stroke-2`                                                            |
 
 Arbitrary color and font values are supported where the semantic PPTX model has a
 direct representation:
@@ -293,11 +284,7 @@ import { inspectClassName, tailwindCapabilities } from "@pptx-ui/tailwind";
 
 console.log(tailwindCapabilities.canonicalUnit); // "pt"
 
-const probe = inspectClassName(
-  "p-4 hover:bg-primary unknown-filter",
-  {},
-  { nodeType: "box", path: "candidate-card" },
-);
+const probe = inspectClassName("p-4 hover:bg-primary unknown-filter", {}, { nodeType: "box", path: "candidate-card" });
 
 // probe.style contains the valid p-4 result.
 // probe.diagnostics describes the invalid classes without throwing.

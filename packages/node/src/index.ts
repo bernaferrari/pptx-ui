@@ -15,9 +15,32 @@ export {
 } from "@pptx-ui/core";
 export { CHART_KINDS, PRIMITIVE_TYPES, SHAPE_KINDS } from "@pptx-ui/core";
 export type {
-  BaseStyle, ChartKind, ChartProps, CompileInput, ConnectorArrow, ConnectorArrowSize, ConnectorEndpoint, ConnectorPoint, ConnectorProps, ConnectorRouting,
-  DeckOperation, DeckPatch, DeckSpec, LineProps,
-  SerializedRawElement, ShapeKind, ShapeProps, TableBorders, TableProps, TextProps, TextRole, TextRoleName, TextStyle, TextWrap, ThemeOverride, TypographyToken,
+  BaseStyle,
+  ChartKind,
+  ChartProps,
+  CompileInput,
+  ConnectorArrow,
+  ConnectorArrowSize,
+  ConnectorEndpoint,
+  ConnectorPoint,
+  ConnectorProps,
+  ConnectorRouting,
+  DeckOperation,
+  DeckPatch,
+  DeckSpec,
+  LineProps,
+  SerializedRawElement,
+  ShapeKind,
+  ShapeProps,
+  TableBorders,
+  TableProps,
+  TextProps,
+  TextRole,
+  TextRoleName,
+  TextStyle,
+  TextWrap,
+  ThemeOverride,
+  TypographyToken,
 } from "@pptx-ui/core";
 export { readGuide, type GuideTopic } from "./guide.js";
 
@@ -68,7 +91,7 @@ export {
   Surface,
   TextBlock,
 } from "@pptx-ui/components/react";
-export { createBrandTheme, midnightTheme, researchTheme, zincTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
+export { createBrandTheme, extendTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
 export type {
   BadgeProps,
   CardPartProps,
@@ -96,7 +119,13 @@ export type {
 } from "@pptx-ui/components/react";
 import { compilePresentation, type LayoutSelection, type PresentationInput, type TextSelection } from "@pptx-ui/export";
 export { compilePresentation, renderToPptx } from "@pptx-ui/export";
-export type { LayoutSelection, PresentationInput, TextSelection, PptxExportOptions, PptxExportResult } from "@pptx-ui/export";
+export type {
+  LayoutSelection,
+  PresentationInput,
+  TextSelection,
+  PptxExportOptions,
+  PptxExportResult,
+} from "@pptx-ui/export";
 import { renderHtml } from "@pptx-ui/render-html";
 import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "@pptx-ui/render-pptx";
 import { createLayoutSnapshot } from "@pptx-ui/testing";
@@ -173,11 +202,19 @@ export async function renderPresentation(
   if (options.diagnosticsPath !== false) {
     diagnosticsPath = resolve(options.diagnosticsPath ?? defaultSidecar(outputPath, ".diagnostics.json"));
     await mkdir(dirname(diagnosticsPath), { recursive: true });
-    await writeFile(diagnosticsPath, `${JSON.stringify({
-      stats: reproducibleStats(compiled.stats),
-      diagnostics: compiled.diagnostics,
-      convertedAssets: pptx.convertedAssets,
-    }, null, 2)}\n`, "utf8");
+    await writeFile(
+      diagnosticsPath,
+      `${JSON.stringify(
+        {
+          stats: reproducibleStats(compiled.stats),
+          diagnostics: compiled.diagnostics,
+          convertedAssets: pptx.convertedAssets,
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
   }
 
   let layoutSnapshotPath: string | undefined;

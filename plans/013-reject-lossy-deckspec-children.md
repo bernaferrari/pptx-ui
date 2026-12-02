@@ -41,11 +41,11 @@ must fail or diagnose, never vanish.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/deckspec.test.mjs tests/react-authoring.test.mjs tests/registry-and-react.test.mjs` | all pass |
-| Typecheck | `pnpm exec tsc -b --pretty false --noEmit` | exit 0 |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                                                | Expected on success |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------- |
+| Focused tests | `node --test tests/deckspec.test.mjs tests/react-authoring.test.mjs tests/registry-and-react.test.mjs` | all pass            |
+| Typecheck     | `pnpm exec tsc -b --pretty false --noEmit`                                                             | exit 0              |
+| Full gate     | `npm run bootstrap:local && npm run verify`                                                            | exit 0              |
 
 ## Scope
 

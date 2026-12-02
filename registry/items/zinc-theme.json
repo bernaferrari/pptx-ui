@@ -1,0 +1,21 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "zinc-theme",
+  "title": "Zinc theme",
+  "description": "A neutral theme after shadcn/ui's zinc palette: white surfaces, hairline borders, small radii. Copied into themes/ as source you own.",
+  "type": "registry:theme",
+  "dependencies": ["@pptx-ui/components"],
+  "files": [
+    {
+      "path": "../../examples/themes/zinc.ts",
+      "target": "themes/zinc.ts",
+      "type": "registry:theme"
+    }
+  ],
+  "metadata": {
+    "tokenModel": "semantic-pairs",
+    "fonts": ["Liberation Sans"],
+    "safeForPortableProfile": true
+  }
+}

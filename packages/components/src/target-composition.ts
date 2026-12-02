@@ -1,4 +1,19 @@
-import { DECK_PATCH_SCHEMA_VERSION, PPTX_UI_ELEMENT, applyDeckPatch, fromDeckSpec, serializeRawElement, type BaseStyle, type DeckOperation, type DeckPatch, type DeckSpec, type DeckSpecNode, type Diagnostic, type RawChild, type RawElement, type TextStyle } from "@pptx-ui/core";
+import {
+  DECK_PATCH_SCHEMA_VERSION,
+  PPTX_UI_ELEMENT,
+  applyDeckPatch,
+  fromDeckSpec,
+  serializeRawElement,
+  type BaseStyle,
+  type DeckOperation,
+  type DeckPatch,
+  type DeckSpec,
+  type DeckSpecNode,
+  type Diagnostic,
+  type RawChild,
+  type RawElement,
+  type TextStyle,
+} from "@pptx-ui/core";
 import { type StudioTarget } from "@pptx-ui/core/studio";
 import { Column, Row } from "@pptx-ui/jsx";
 
@@ -45,10 +60,12 @@ export function isTargetLayoutId(id: string): boolean {
 }
 
 function isRawElement(value: RawChild): value is RawElement {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as RawElement).$$typeof === PPTX_UI_ELEMENT
+  );
 }
 
 function explicitId(element: RawElement): string | undefined {
@@ -110,7 +127,7 @@ function mergeStyle(element: RawElement, style: BaseStyle): RawElement {
   return cloneElement(element, {
     props: {
       ...current,
-      style: { ...(current.style ?? {}), ...style, ...authoredAbsoluteGeometry(current.style) },
+      style: { ...current.style, ...style, ...authoredAbsoluteGeometry(current.style) },
     },
   });
 }
@@ -135,7 +152,7 @@ function styleMetricCard(card: RawElement, styles: MetricStyles): RawElement {
 
   function visit(element: RawElement): RawElement {
     const id = explicitId(element);
-    const children = element.children.map((child) => isRawElement(child) ? visit(child) : child);
+    const children = element.children.map((child) => (isRawElement(child) ? visit(child) : child));
     const withChildren = cloneElement(element, { children });
     const style = id === undefined ? undefined : leafStyles.get(id);
     return style === undefined ? withChildren : mergeStyle(withChildren, style);
@@ -176,14 +193,21 @@ function metricCards(wrapper: RawElement, styles: MetricStyles): RawElement[] {
   return cards;
 }
 
-function rowsOfCards(slideId: string, target: StudioTarget, cards: readonly RawElement[], columns: number): RawElement[] {
+function rowsOfCards(
+  slideId: string,
+  target: StudioTarget,
+  cards: readonly RawElement[],
+  columns: number,
+): RawElement[] {
   const rows: RawElement[] = [];
   for (let index = 0; index < cards.length; index += columns) {
-    rows.push(Row({
-      id: `${slideId}--metrics-row-${Math.floor(index / columns) + 1}--layout-${target}`,
-      style: { flexGrow: 1, flexBasis: 0, minHeight: 0, columnGap: target === "standard" ? 12 : 14 },
-      children: cards.slice(index, index + columns),
-    }));
+    rows.push(
+      Row({
+        id: `${slideId}--metrics-row-${Math.floor(index / columns) + 1}--layout-${target}`,
+        style: { flexGrow: 1, flexBasis: 0, minHeight: 0, columnGap: target === "standard" ? 12 : 14 },
+        children: cards.slice(index, index + columns),
+      }),
+    );
   }
   return rows;
 }
@@ -233,9 +257,10 @@ const slideStyles: Readonly<Record<StudioTarget, BaseStyle>> = Object.freeze({
 });
 
 function slideStyleForTarget(slide: DeckSpecNode, target: StudioTarget): BaseStyle {
-  const authoredStyle = typeof slide.props.style === "object" && slide.props.style !== null
-    ? slide.props.style as Readonly<Record<string, unknown>>
-    : {};
+  const authoredStyle =
+    typeof slide.props.style === "object" && slide.props.style !== null
+      ? (slide.props.style as Readonly<Record<string, unknown>>)
+      : {};
   const authoredGap = typeof authoredStyle.gap === "number" ? authoredStyle.gap : 22;
   const targetDefault = slideStyles[target];
   const targetGap = typeof targetDefault.gap === "number" ? targetDefault.gap : 22;
@@ -271,9 +296,8 @@ const footerRightWidths: Readonly<Record<StudioTarget, number>> = Object.freeze(
 
 function styleProps(node: DeckSpecNode, style: BaseStyle): Readonly<Record<string, unknown>> {
   const current = node.props.style;
-  const currentStyle = typeof current === "object" && current !== null && !Array.isArray(current)
-    ? current as BaseStyle
-    : {};
+  const currentStyle =
+    typeof current === "object" && current !== null && !Array.isArray(current) ? (current as BaseStyle) : {};
   return { style: { ...currentStyle, ...style, ...authoredAbsoluteGeometry(currentStyle) } };
 }
 
@@ -285,7 +309,11 @@ function parentIndex(source: DeckSpec): ReadonlyMap<string, { readonly parentId:
   return result;
 }
 
-function enclosingSlide(source: DeckSpec, parents: ReadonlyMap<string, { readonly parentId: string }>, nodeId: string): DeckSpecNode | undefined {
+function enclosingSlide(
+  source: DeckSpec,
+  parents: ReadonlyMap<string, { readonly parentId: string }>,
+  nodeId: string,
+): DeckSpecNode | undefined {
   let currentId: string | undefined = nodeId;
   while (currentId !== undefined) {
     const current = source.structure.nodes[currentId];
@@ -336,7 +364,8 @@ export function composeDocumentForTarget(source: DeckSpec, target: StudioTarget)
 
   for (const node of patternNodes) {
     const marker = markerOf(node);
-    if (marker !== patternRole(metricGridPattern)) diagnostics.push(unsupportedPatternDiagnostic(node, marker ?? "unknown pattern"));
+    if (marker !== patternRole(metricGridPattern))
+      diagnostics.push(unsupportedPatternDiagnostic(node, marker ?? "unknown pattern"));
   }
 
   const operations: DeckOperation[] = [];
@@ -353,7 +382,11 @@ export function composeDocumentForTarget(source: DeckSpec, target: StudioTarget)
       } else if (node.type === "text" && node.id.endsWith("--header--title")) {
         operations.push({ type: "set-props", targetId: node.id, props: styleProps(node, headerTitleStyles[target]) });
       } else if (node.type === "text" && node.id.endsWith("--header--description")) {
-        operations.push({ type: "set-props", targetId: node.id, props: styleProps(node, headerDescriptionStyles[target]) });
+        operations.push({
+          type: "set-props",
+          targetId: node.id,
+          props: styleProps(node, headerDescriptionStyles[target]),
+        });
       } else if (node.type === "text" && node.id.endsWith("--footer--right")) {
         operations.push({
           type: "set-props",
@@ -368,11 +401,17 @@ export function composeDocumentForTarget(source: DeckSpec, target: StudioTarget)
       const placement = parents.get(patternNode.id);
       const sourceWrapper = findElement(root, patternNode.id);
       if (!slide || !placement || !sourceWrapper || placement.parentId !== slide.id) {
-        diagnostics.push(unsupportedPatternDiagnostic(patternNode, markerOf(patternNode) ?? "invalid pattern placement"));
+        diagnostics.push(
+          unsupportedPatternDiagnostic(patternNode, markerOf(patternNode) ?? "invalid pattern placement"),
+        );
         continue;
       }
 
-      operations.push({ type: "set-props", targetId: slide.id, props: styleProps(slide, slideStyleForTarget(slide, target)) });
+      operations.push({
+        type: "set-props",
+        targetId: slide.id,
+        props: styleProps(slide, slideStyleForTarget(slide, target)),
+      });
       operations.push({ type: "remove-node", targetId: patternNode.id });
       operations.push({
         type: "insert-child",

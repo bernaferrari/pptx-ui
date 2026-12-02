@@ -11,7 +11,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const fixtureDirectory = resolve(root, "tests/fixtures/multi-file-deck");
 const entry = resolve(fixtureDirectory, "deck.tsx");
 
-const themeSource = "export const accentColor = \"2563EB\";\nexport const themeLabel = \"theme\";\n";
+const themeSource = 'export const accentColor = "2563EB";\nexport const themeLabel = "theme";\n';
 
 test("loadDeckModule bundles a multi-file deck graph with nested relative imports", async () => {
   const element = await loadDeckModule(entry);
@@ -113,12 +113,16 @@ test("deck content, sibling source extensions, and imports outside the entry rem
     await mkdir(resolve(directory, subdirectory));
   }
   for (const [path, value] of [
-    ["slides/data.ts", "Planned"], ["slides/data.js", "Actual"],
-    ["first/labels.ts", "Q1"], ["second/labels.ts", "Q2"],
+    ["slides/data.ts", "Planned"],
+    ["slides/data.js", "Actual"],
+    ["first/labels.ts", "Q1"],
+    ["second/labels.ts", "Q2"],
   ]) {
     await writeFile(resolve(directory, path), `export const label = ${JSON.stringify(value)};`);
   }
-  await writeFile(resolve(directory, "slides/deck.tsx"), `/** @jsxImportSource @pptx-ui/jsx */
+  await writeFile(
+    resolve(directory, "slides/deck.tsx"),
+    `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import { label as planned } from "./data.ts";
 import { label as actual } from "./data.js";
@@ -127,9 +131,12 @@ import { label as q2 } from "../second/labels.ts";
 // Read from "./not-a-module.ts"
 const caption = 'Import data from "./budget.csv"';
 export const deck = <Deck id="deck"><Slide id="slide"><Text id="text">{[planned, actual, q1, q2, caption].join(" | ")}</Text></Slide></Deck>;
-`);
+`,
+  );
   const deck = await loadDeckModule(resolve(directory, "slides/deck.tsx"));
-  assert.deepEqual(deck.children[0].children[0].children, ['Planned | Actual | Q1 | Q2 | Import data from "./budget.csv"']);
+  assert.deepEqual(deck.children[0].children[0].children, [
+    'Planned | Actual | Q1 | Q2 | Import data from "./budget.csv"',
+  ]);
 });
 
 test("bare imports use the deck project's ESM export conditions", async (t) => {
@@ -137,16 +144,24 @@ test("bare imports use the deck project's ESM export conditions", async (t) => {
   t.after(() => rm(directory, { recursive: true, force: true }));
   const pkg = resolve(directory, "node_modules/deck-content");
   await mkdir(pkg, { recursive: true });
-  await writeFile(resolve(pkg, "package.json"), JSON.stringify({
-    name: "deck-content", type: "module", exports: { import: "./esm.js", require: "./other.cjs" },
-  }));
+  await writeFile(
+    resolve(pkg, "package.json"),
+    JSON.stringify({
+      name: "deck-content",
+      type: "module",
+      exports: { import: "./esm.js", require: "./other.cjs" },
+    }),
+  );
   await writeFile(resolve(pkg, "esm.js"), 'export default "from this deck";');
   await writeFile(resolve(pkg, "other.cjs"), 'module.exports = "wrong condition";');
   const entry = resolve(directory, "deck.tsx");
-  await writeFile(entry, `/** @jsxImportSource @pptx-ui/jsx */
+  await writeFile(
+    entry,
+    `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import label from "deck-content";
-export default <Deck id="deck"><Slide id="slide"><Text id="text">{label}</Text></Slide></Deck>;`);
+export default <Deck id="deck"><Slide id="slide"><Text id="text">{label}</Text></Slide></Deck>;`,
+  );
   const deck = await loadDeckModule(entry);
   assert.deepEqual(deck.children[0].children[0].children, ["from this deck"]);
 });

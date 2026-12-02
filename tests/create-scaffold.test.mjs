@@ -67,10 +67,7 @@ test("scaffoldDeckProject refuses to overwrite existing files without force", as
   try {
     const directory = resolve(parent, "existing");
     await scaffoldDeckProject({ name: "existing", directory });
-    await assert.rejects(
-      () => scaffoldDeckProject({ name: "existing", directory }),
-      /Refusing to overwrite/u,
-    );
+    await assert.rejects(() => scaffoldDeckProject({ name: "existing", directory }), /Refusing to overwrite/u);
     const instructions = "Use the existing quarterly review workflow.";
     await writeFile(resolve(directory, "AGENTS.md"), instructions);
     const forced = await scaffoldDeckProject({ name: "existing", directory, force: true });
@@ -118,11 +115,10 @@ test("generated deck compiles through the single-file source loader", async () =
 });
 
 test("create-pptx-ui bin scaffolds a directory end to end", async () => {
-  const parent = (await mkdtemp(resolve(tmpdir(), "pptx-ui-create-")));
+  const parent = await mkdtemp(resolve(tmpdir(), "pptx-ui-create-"));
   try {
     const bin = resolve(root, "packages/create/bin.mjs");
     execFileSync(process.execPath, [bin, "binned-deck"], { cwd: parent, encoding: "utf8" });
-    const packageJson = JSON.parse(await readFile(resolve(parent, "binned-deck", "package.json"), "utf8"));
     const refused = spawnSync(process.execPath, [bin, "binned-deck"], { cwd: parent, encoding: "utf8" });
     assert.notEqual(refused.status, 0);
     assert.match(refused.stderr, /Refusing to overwrite/u);
@@ -134,8 +130,14 @@ test("create-pptx-ui bin scaffolds a directory end to end", async () => {
 test("init chooses package versions from the destination and uses its directory name", async (t) => {
   const parent = await mkdtemp(resolve(tmpdir(), "pptx-ui-init-"));
   t.after(() => rm(parent, { recursive: true, force: true }));
-  await writeFile(resolve(parent, "package.json"), JSON.stringify({ name: "pptx-ui-monorepo", workspaces: ["examples/*"] }));
-  for (const [location, version] of [["examples", "workspace:*"], ["standalone", "^0.0.0-alpha.3"]]) {
+  await writeFile(
+    resolve(parent, "package.json"),
+    JSON.stringify({ name: "pptx-ui-monorepo", workspaces: ["examples/*"] }),
+  );
+  for (const [location, version] of [
+    ["examples", "workspace:*"],
+    ["standalone", "^0.0.0-alpha.3"],
+  ]) {
     const dest = resolve(parent, location, "spring-review");
     execFileSync(process.execPath, [resolve(root, "packages/cli/bin.mjs"), "init", dest], { cwd: root });
     const manifest = JSON.parse(await readFile(resolve(dest, "package.json"), "utf8"));

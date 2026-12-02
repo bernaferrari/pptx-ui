@@ -7,7 +7,7 @@
 
 ## Why this matters
 
-The React Email hook is not the renderer; it is *save file → see email* in under
+The React Email hook is not the renderer; it is _save file → see email_ in under
 a second. This repo already has that skeleton and it is good: `pptx-ui preview`
 (packages/cli/src/index.ts, `startDevServer`, line ~386) watches the deck module
 with `node:fs.watch` (line 1 imports it), transpiles TSX in-process via the

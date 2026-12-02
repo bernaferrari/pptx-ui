@@ -12,7 +12,13 @@ import type {
   SerializedRawElement,
 } from "@pptx-ui/core";
 
-type Metric = { id: string; value: string; label: string; detail?: string; tone?: "primary" | "accent" | "info" | "warning" };
+type Metric = {
+  id: string;
+  value: string;
+  label: string;
+  detail?: string;
+  tone?: "primary" | "accent" | "info" | "warning";
+};
 
 function textOf(document: DeckSpec, id: string): string | undefined {
   const value = document.data[id];
@@ -20,8 +26,10 @@ function textOf(document: DeckSpec, id: string): string | undefined {
 }
 
 function childElements(node: PatchNode): readonly (RawElement | SerializedRawElement)[] {
-  return node.children.filter((child): child is RawElement | SerializedRawElement =>
-    typeof child === "object" && child !== null && !Array.isArray(child) && "type" in child);
+  return node.children.filter(
+    (child): child is RawElement | SerializedRawElement =>
+      typeof child === "object" && child !== null && !Array.isArray(child) && "type" in child,
+  );
 }
 
 function nodeId(node: PatchNode): string | undefined {
@@ -30,7 +38,9 @@ function nodeId(node: PatchNode): string | undefined {
 }
 
 function literalText(node: RawElement | SerializedRawElement): string | undefined {
-  const child = node.children.find((item: RawChild | SerializedRawChild) => typeof item === "string" || typeof item === "number");
+  const child = node.children.find(
+    (item: RawChild | SerializedRawChild) => typeof item === "string" || typeof item === "number",
+  );
   return typeof child === "string" || typeof child === "number" ? String(child) : undefined;
 }
 
@@ -93,8 +103,10 @@ function invocationIdFromTarget(target: string): string | undefined {
 function invocationIdFor(operation: DeckOperation): string | undefined {
   if (operation.type === "insert-child") {
     const inserted = nodeId(operation.node);
-    return (inserted === undefined ? undefined : invocationIdFromTarget(inserted))
-      ?? invocationIdFromTarget(operation.parentId);
+    return (
+      (inserted === undefined ? undefined : invocationIdFromTarget(inserted)) ??
+      invocationIdFromTarget(operation.parentId)
+    );
   }
   return invocationIdFromTarget(operation.targetId);
 }
@@ -109,7 +121,11 @@ function isMetricGridInsertParent(parentId: string, invocationId: string): boole
   ).test(parentId);
 }
 
-function semanticMetric(document: DeckSpec, invocationId: string, metricId: string): Record<string, PatternLiteralValue> | undefined {
+function semanticMetric(
+  document: DeckSpec,
+  invocationId: string,
+  metricId: string,
+): Record<string, PatternLiteralValue> | undefined {
   const prefix = `${invocationId}--metric-${metricId}`;
   const value = textOf(document, `${prefix}--value`);
   const label = textOf(document, `${prefix}--label`);
@@ -121,7 +137,10 @@ function semanticMetric(document: DeckSpec, invocationId: string, metricId: stri
 
 function editFor(document: DeckSpec, invocationId: string, operation: DeckOperation): PatternSourceEdit | undefined {
   if (operation.type === "set-text") {
-    const header = new RegExp(`^${invocationId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}--header--(eyebrow|title|description|page)$`, "u").exec(operation.targetId);
+    const header = new RegExp(
+      `^${invocationId.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}--header--(eyebrow|title|description|page)$`,
+      "u",
+    ).exec(operation.targetId);
     if (header) {
       const current = textOf(document, operation.targetId);
       return current === undefined ? undefined : { kind: "prop", prop: header[1]!, current, next: operation.text };
@@ -139,11 +158,12 @@ function editFor(document: DeckSpec, invocationId: string, operation: DeckOperat
       };
     }
   }
-  if (operation.type === "set-props" && /--accent$/u.test(operation.targetId)) {
+  if (operation.type === "set-props" && operation.targetId.endsWith("--accent")) {
     const match = /--metric-([A-Za-z0-9][A-Za-z0-9_-]*)--accent$/u.exec(operation.targetId);
     const next = toneOf(operation.props?.fill);
     const current = toneOf(document.structure.nodes[operation.targetId]?.props.fill);
-    if (match && next && current) return { kind: "array-item-field", prop: "metrics", itemId: match[1]!, field: "tone", current, next };
+    if (match && next && current)
+      return { kind: "array-item-field", prop: "metrics", itemId: match[1]!, field: "tone", current, next };
   }
   if (operation.type === "remove-node") {
     const match = /--metric-([A-Za-z0-9][A-Za-z0-9_-]*)$/u.exec(operation.targetId);
@@ -152,7 +172,13 @@ function editFor(document: DeckSpec, invocationId: string, operation: DeckOperat
   }
   if (operation.type === "insert-child" && isMetricGridInsertParent(operation.parentId, invocationId)) {
     const item = metricFromPatchNode(operation.node);
-    if (item) return { kind: "array-item-insert", prop: "metrics", item, ...(operation.index === undefined ? {} : { index: operation.index }) };
+    if (item)
+      return {
+        kind: "array-item-insert",
+        prop: "metrics",
+        item,
+        ...(operation.index === undefined ? {} : { index: operation.index }),
+      };
   }
   return undefined;
 }

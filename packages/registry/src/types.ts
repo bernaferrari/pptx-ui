@@ -68,7 +68,6 @@ export interface InstallRegistryResult {
   readonly devDependencies: readonly string[];
 }
 
-
 export interface RegistryValidationResult {
   readonly name: string;
   readonly itemCount: number;

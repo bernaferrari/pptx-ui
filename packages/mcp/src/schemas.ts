@@ -41,7 +41,8 @@ export const operationSchema = {
     {
       type: "object",
       title: "set-props",
-      description: "Merge props into a node and optionally remove props by name. Nested objects such as style are replaced as a whole.",
+      description:
+        "Merge props into a node and optionally remove props by name. Nested objects such as style are replaced as a whole.",
       required: ["type", "targetId"],
       additionalProperties: false,
       properties: {
@@ -86,13 +87,15 @@ export const operationSchema = {
 export const deckHandle = {
   type: "string",
   minLength: 1,
-  description: "Handle returned by open_deck: the workspace-relative path for files, or deck:<id> for decks created from a tree.",
+  description:
+    "Handle returned by open_deck: the workspace-relative path for files, or deck:<id> for decks created from a tree.",
 } as const;
 
 export const textEngine = {
   type: "string",
   enum: ["skia", "heuristic"],
-  description: "Text measurement. skia (default) matches `pptx-ui build`; heuristic needs no native fonts but is less exact.",
+  description:
+    "Text measurement. skia (default) matches `pptx-ui build`; heuristic needs no native fonts but is less exact.",
 } as const;
 
 export const layoutEngine = {

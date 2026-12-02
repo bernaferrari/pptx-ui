@@ -38,11 +38,11 @@ below `minFontSize`.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/text-and-layout.test.mjs tests/text-honesty.test.mjs` | all pass |
-| Typecheck | `pnpm exec tsc -b --pretty false --noEmit` | exit 0 |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                  | Expected on success |
+| ------------- | ------------------------------------------------------------------------ | ------------------- |
+| Focused tests | `node --test tests/text-and-layout.test.mjs tests/text-honesty.test.mjs` | all pass            |
+| Typecheck     | `pnpm exec tsc -b --pretty false --noEmit`                               | exit 0              |
+| Full gate     | `npm run bootstrap:local && npm run verify`                              | exit 0              |
 
 ## Scope
 
@@ -103,7 +103,7 @@ truncate into an error.
 ## Done criteria
 
 - [ ] Emitted text never reports a height larger than its box while also
-  reporting `overflowed: false`.
+      reporting `overflowed: false`.
 - [ ] Height and `maxLines` combine deterministically.
 - [ ] Impossible one-line geometry produces a diagnostic.
 - [ ] Minimum font-size behavior is unchanged.

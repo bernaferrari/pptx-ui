@@ -1,22 +1,17 @@
 import type { DeckPatch, DeckSpec } from "@pptx-ui/core";
-import {
-  survivesCompose as overlaySurvivesCompose,
-  type FreeformBox,
-  type PersistContext,
-} from "./canvas-overlay";
-import {
-  createPlacePatch,
-  createReorderPatch,
-  createSetPropsPatch,
-  createSetTextPatch,
-} from "./patches";
+import { survivesCompose as overlaySurvivesCompose, type FreeformBox, type PersistContext } from "./canvas-overlay";
+import { createPlacePatch, createReorderPatch, createSetPropsPatch, createSetTextPatch } from "./patches";
 
 export type CanvasVerb =
   | { readonly type: "select"; readonly nodeId: string }
   | { readonly type: "set-text"; readonly nodeId: string; readonly text: string }
   | { readonly type: "reorder"; readonly sourceId: string; readonly targetId: string }
   | { readonly type: "set-gap"; readonly nodeId: string; readonly gap: number }
-  | { readonly type: "set-padding"; readonly nodeId: string; readonly padding: readonly [number, number, number, number] }
+  | {
+      readonly type: "set-padding";
+      readonly nodeId: string;
+      readonly padding: readonly [number, number, number, number];
+    }
   | { readonly type: "place"; readonly nodeId: string; readonly box: FreeformBox }
   | { readonly type: "return-to-flow"; readonly nodeId: string };
 
@@ -34,8 +29,10 @@ export function writebackClass(_document: DeckSpec, verb: CanvasVerb): Writeback
   if (verb.type === "select") return "none";
   if (verb.type === "reorder") return "pattern-adapter";
   if (verb.type === "set-text") {
-    if (/--header--(?:eyebrow|title|description|page)$/u.test(verb.nodeId)
-      || /--metric-[A-Za-z0-9][A-Za-z0-9_-]*--(?:value|label|detail)$/u.test(verb.nodeId)) {
+    if (
+      /--header--(?:eyebrow|title|description|page)$/u.test(verb.nodeId) ||
+      /--metric-[A-Za-z0-9][A-Za-z0-9_-]*--(?:value|label|detail)$/u.test(verb.nodeId)
+    ) {
       return "pattern-adapter";
     }
     return "literal";
@@ -55,23 +52,39 @@ export function verbToPatch(document: DeckSpec, verb: Exclude<CanvasVerb, { type
   if (verb.type === "reorder") return createReorderPatch(document, verb.sourceId, verb.targetId);
   if (verb.type === "set-gap") {
     const node = document.structure.nodes[verb.nodeId];
-    const currentStyle = typeof node?.props.style === "object" && node.props.style !== null
-      ? node.props.style as Readonly<Record<string, unknown>>
-      : {};
-    return createSetPropsPatch(document, verb.nodeId, { style: { ...currentStyle, gap: verb.gap } }, [], `Set ${verb.nodeId} gap`);
+    const currentStyle =
+      typeof node?.props.style === "object" && node.props.style !== null
+        ? (node.props.style as Readonly<Record<string, unknown>>)
+        : {};
+    return createSetPropsPatch(
+      document,
+      verb.nodeId,
+      { style: { ...currentStyle, gap: verb.gap } },
+      [],
+      `Set ${verb.nodeId} gap`,
+    );
   }
   if (verb.type === "set-padding") {
     const node = document.structure.nodes[verb.nodeId];
-    const currentStyle = typeof node?.props.style === "object" && node.props.style !== null
-      ? node.props.style as Readonly<Record<string, unknown>>
-      : {};
-    return createSetPropsPatch(document, verb.nodeId, { style: { ...currentStyle, padding: verb.padding } }, [], `Set ${verb.nodeId} padding`);
+    const currentStyle =
+      typeof node?.props.style === "object" && node.props.style !== null
+        ? (node.props.style as Readonly<Record<string, unknown>>)
+        : {};
+    return createSetPropsPatch(
+      document,
+      verb.nodeId,
+      { style: { ...currentStyle, padding: verb.padding } },
+      [],
+      `Set ${verb.nodeId} padding`,
+    );
   }
   if (verb.type === "place") return createPlacePatch(document, verb.nodeId, verb.box);
   throw new Error("Return to flow requires PlacementMemory; use createReturnToFlowPatch.");
 }
 
-export function generatedTsxReasonForPatch(patch: DeckPatch): "ABSOLUTE_GEOMETRY" | "STYLE_OBJECT" | "RETURN_TO_FLOW" | undefined {
+export function generatedTsxReasonForPatch(
+  patch: DeckPatch,
+): "ABSOLUTE_GEOMETRY" | "STYLE_OBJECT" | "RETURN_TO_FLOW" | undefined {
   if (/^Return .+ to flow$/u.test(patch.reason ?? "")) return "RETURN_TO_FLOW";
   for (const operation of patch.operations) {
     if (operation.type !== "set-props") continue;

@@ -2,7 +2,12 @@ import type { DeckSpec, DeckSpecNode, SerializedRawChild, SerializedRawElement }
 import { childrenOf, nodeById } from "./selectors";
 
 function safeIdSegment(value: string): string {
-  return value.replaceAll(/[^A-Za-z0-9_-]/gu, "-").replaceAll(/-+/gu, "-").replaceAll(/^-|-$/gu, "") || "node";
+  return (
+    value
+      .replaceAll(/[^A-Za-z0-9_-]/gu, "-")
+      .replaceAll(/-+/gu, "-")
+      .replaceAll(/^-|-$/gu, "") || "node"
+  );
 }
 
 function subtreeIds(document: DeckSpec, rootId: string): readonly string[] {
@@ -20,25 +25,35 @@ function subtreeIds(document: DeckSpec, rootId: string): readonly string[] {
 }
 
 function remapEndpoint(endpoint: unknown, mapped: ReadonlyMap<string, string>): unknown {
-  if (typeof endpoint !== "object" || endpoint === null || !("node" in endpoint) || typeof endpoint.node !== "string") return endpoint;
+  if (typeof endpoint !== "object" || endpoint === null || !("node" in endpoint) || typeof endpoint.node !== "string")
+    return endpoint;
   return { ...endpoint, node: mapped.get(endpoint.node) ?? endpoint.node };
 }
 
-function serializedProps(document: DeckSpec, node: DeckSpecNode, id: string, mapped: ReadonlyMap<string, string>): Readonly<Record<string, unknown>> {
+function serializedProps(
+  document: DeckSpec,
+  node: DeckSpecNode,
+  id: string,
+  mapped: ReadonlyMap<string, string>,
+): Readonly<Record<string, unknown>> {
   const asset = document.assets[node.id];
   return Object.freeze({
     ...node.props,
     id,
-    ...(node.type === "connector" ? {
-      from: remapEndpoint(node.props.from, mapped),
-      to: remapEndpoint(node.props.to, mapped),
-    } : {}),
-    ...(asset === undefined ? {} : {
-      src: asset.src,
-      ...(asset.alt === undefined ? {} : { alt: asset.alt }),
-      ...(asset.fit === undefined ? {} : { fit: asset.fit }),
-      ...(asset.exportAs === undefined ? {} : { exportAs: asset.exportAs }),
-    }),
+    ...(node.type === "connector"
+      ? {
+          from: remapEndpoint(node.props.from, mapped),
+          to: remapEndpoint(node.props.to, mapped),
+        }
+      : {}),
+    ...(asset === undefined
+      ? {}
+      : {
+          src: asset.src,
+          ...(asset.alt === undefined ? {} : { alt: asset.alt }),
+          ...(asset.fit === undefined ? {} : { fit: asset.fit }),
+          ...(asset.exportAs === undefined ? {} : { exportAs: asset.exportAs }),
+        }),
   });
 }
 
@@ -57,12 +72,14 @@ export function serializeDeckSpecSubtree(
   if (!sourceRoot) throw new Error(`DeckSpec subtree root not found: ${sourceRootId}`);
   const targetRootId = options.rootId ?? sourceRootId;
   const ids = subtreeIds(document, sourceRootId);
-  const mapped = new Map(ids.map((id) => {
-    if (targetRootId === sourceRootId) return [id, id] as const;
-    if (id === sourceRootId) return [id, targetRootId] as const;
-    if (id.startsWith(`${sourceRootId}--`)) return [id, `${targetRootId}${id.slice(sourceRootId.length)}`] as const;
-    return [id, `${targetRootId}--${safeIdSegment(id)}`] as const;
-  }));
+  const mapped = new Map(
+    ids.map((id) => {
+      if (targetRootId === sourceRootId) return [id, id] as const;
+      if (id === sourceRootId) return [id, targetRootId] as const;
+      if (id.startsWith(`${sourceRootId}--`)) return [id, `${targetRootId}${id.slice(sourceRootId.length)}`] as const;
+      return [id, `${targetRootId}--${safeIdSegment(id)}`] as const;
+    }),
+  );
 
   function serialize(node: DeckSpecNode): SerializedRawElement {
     const id = mapped.get(node.id);

@@ -1,20 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { toDeckSpec } from "@pptx-ui/core";
-import { isStudioArtifactDescriptor, isStudioArtifactUrl, isStudioCompileRequest, isStudioCompileResponse, parseStudioCompileRequest, StudioProtocolValidationError } from "@pptx-ui/core/studio";
+import {
+  isStudioArtifactDescriptor,
+  isStudioArtifactUrl,
+  isStudioCompileRequest,
+  isStudioCompileResponse,
+  parseStudioCompileRequest,
+  StudioProtocolValidationError,
+} from "@pptx-ui/core/studio";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 
 function document() {
-  return toDeckSpec(Deck({
-    id: "protocol-deck",
-    layout: { width: 320, height: 180 },
-    theme: { slide: { padding: 0 } },
-    children: Slide({
-      id: "protocol-slide",
-      style: { padding: 0 },
-      children: Text({ id: "protocol-title", children: "Protocol-safe deck" }),
+  return toDeckSpec(
+    Deck({
+      id: "protocol-deck",
+      layout: { width: 320, height: 180 },
+      theme: { slide: { padding: 0 } },
+      children: Slide({
+        id: "protocol-slide",
+        style: { padding: 0 },
+        children: Text({ id: "protocol-title", children: "Protocol-safe deck" }),
+      }),
     }),
-  }));
+  );
 }
 
 function request(target = "wide") {
@@ -109,12 +118,14 @@ test("Studio success and failure payloads survive JSON transport", () => {
     sourceRevision,
     compiledRevision: sourceRevision,
     target: "wide",
-    artifacts: [{
-      kind: "html",
-      url: "/api/studio/runs/run-1/artifacts/html",
-      mediaType: "text/html",
-      bytes: 42,
-    }],
+    artifacts: [
+      {
+        kind: "html",
+        url: "/api/studio/runs/run-1/artifacts/html",
+        mediaType: "text/html",
+        bytes: 42,
+      },
+    ],
     diagnostics: [],
     stats: { slideCount: 1, nodeCount: 3, textNodeCount: 1, overflowCount: 0 },
   };

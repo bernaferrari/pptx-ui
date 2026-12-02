@@ -1,10 +1,10 @@
 # Semantic direct manipulation
 
-| Field | Value |
-| --- | --- |
-| Status | Implemented experimental contract |
+| Field    | Value                                                      |
+| -------- | ---------------------------------------------------------- |
+| Status   | Implemented experimental contract                          |
 | Decision | [ADR 0009](decisions/0009-semantic-direct-manipulation.md) |
-| Owner | Studio maintainers (`website` + `@pptx-ui/components`) |
+| Owner    | Studio maintainers (`website` + `@pptx-ui/components`)     |
 
 PPTX UI composes a semantic deck and lets an author manipulate it like a slide.
 The semantic `DeckSpec` remains the document; compiled HTML and PPTX remain
@@ -26,14 +26,14 @@ spacing while preserving the React Email-like compiler boundary.
 
 ## Closed verb set
 
-| Verb | Current meaning | Commit path |
-| --- | --- | --- |
-| `select` | Select a semantic host by `data-node-id` | No patch |
-| `set-text` | Commit text from inline editing or the inspector | `set-text` |
-| `reorder` | Move an in-flow Metric Grid item among canonical siblings | `remove-node` + `insert-child` |
-| `set-gap` | Change a compose-surviving gap | `set-props` |
-| `set-padding` | Change compose-surviving padding | `set-props` |
-| `place` | Move or resize a host already authored as `position: "absolute"` | `set-props` |
+| Verb             | Current meaning                                                                | Commit path                        |
+| ---------------- | ------------------------------------------------------------------------------ | ---------------------------------- |
+| `select`         | Select a semantic host by `data-node-id`                                       | No patch                           |
+| `set-text`       | Commit text from inline editing or the inspector                               | `set-text`                         |
+| `reorder`        | Move an in-flow Metric Grid item among canonical siblings                      | `remove-node` + `insert-child`     |
+| `set-gap`        | Change a compose-surviving gap                                                 | `set-props`                        |
+| `set-padding`    | Change compose-surviving padding                                               | `set-props`                        |
+| `place`          | Move or resize a host already authored as `position: "absolute"`               | `set-props`                        |
 | `return-to-flow` | Restore the exact style captured before the first place in this Studio session | `set-props` from `PlacementMemory` |
 
 The canvas does not turn an in-flow card, header, or text leaf into an absolute

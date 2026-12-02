@@ -20,7 +20,11 @@ const suffixes: Readonly<Record<StudioArtifactKind, string>> = Object.freeze({
 });
 
 export function safeArtifactBaseName(value: string): string {
-  const normalized = value.normalize("NFKD").replace(/[^A-Za-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "").slice(0, 80);
+  const normalized = value
+    .normalize("NFKD")
+    .replace(/[^A-Za-z0-9_-]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .slice(0, 80);
   return normalized || "presentation";
 }
 
@@ -41,7 +45,9 @@ function readBlob(blob: Blob, mode: "array-buffer" | "text"): Promise<ArrayBuffe
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(reader.result as ArrayBuffer | string), { once: true });
-    reader.addEventListener("error", () => reject(reader.error ?? new Error("Artifact could not be read.")), { once: true });
+    reader.addEventListener("error", () => reject(reader.error ?? new Error("Artifact could not be read.")), {
+      once: true,
+    });
     if (mode === "text") reader.readAsText(blob);
     else reader.readAsArrayBuffer(blob);
   });
@@ -50,14 +56,16 @@ function readBlob(blob: Blob, mode: "array-buffer" | "text"): Promise<ArrayBuffe
 export async function validateArtifactBlob(kind: StudioArtifactKind, blob: Blob): Promise<void> {
   if (blob.size === 0) throw new Error(`${artifactLabels[kind]} is empty.`);
   if (kind === "pptx") {
-    const signature = new Uint8Array(await readBlob(blob.slice(0, 2), "array-buffer") as ArrayBuffer);
-    if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error("PowerPoint artifact is not a valid ZIP package.");
+    const signature = new Uint8Array((await readBlob(blob.slice(0, 2), "array-buffer")) as ArrayBuffer);
+    if (signature[0] !== 0x50 || signature[1] !== 0x4b)
+      throw new Error("PowerPoint artifact is not a valid ZIP package.");
     return;
   }
-  const text = await readBlob(blob, "text") as string;
+  const text = (await readBlob(blob, "text")) as string;
   if (kind === "html") {
     const normalized = text.trimStart().toLowerCase();
-    if (!normalized.startsWith("<!doctype html") && !normalized.startsWith("<html")) throw new Error("HTML preview artifact is invalid.");
+    if (!normalized.startsWith("<!doctype html") && !normalized.startsWith("<html"))
+      throw new Error("HTML preview artifact is invalid.");
     return;
   }
   try {

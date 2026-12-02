@@ -1,11 +1,4 @@
-import type {
-  DeepPartial,
-  SemanticColors,
-  Shadow,
-  SlideSize,
-  Theme,
-  ThemeOverride,
-} from "./types.js";
+import type { DeepPartial, SemanticColors, Shadow, SlideSize, Theme, ThemeOverride } from "./types.js";
 import { SLIDE_SIZES } from "./types.js";
 import { token } from "./tokens.js";
 
@@ -165,6 +158,7 @@ export const defaultTheme: Theme = {
   slide: {
     size: "wide",
     padding: 42,
+    gap: 24,
     background: token("colors.background"),
   },
   textMetrics: {
@@ -189,9 +183,7 @@ function mergeValue<T>(base: T, override: DeepPartial<T> | undefined): T {
     const output: Record<string, unknown> = { ...base };
     for (const [key, value] of Object.entries(override)) {
       const existing = output[key];
-      output[key] = isPlainObject(existing) && isPlainObject(value)
-        ? mergeValue(existing, value)
-        : value;
+      output[key] = isPlainObject(existing) && isPlainObject(value) ? mergeValue(existing, value) : value;
     }
     return output as T;
   }

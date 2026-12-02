@@ -62,13 +62,11 @@ test("authored source survives normalize, layout and overflow diagnostics", () =
 });
 
 test("jsxDEV attaches Babel source metadata to primitive elements", () => {
-  const element = jsxDEV(
-    "text",
-    { id: "dev-title", children: "Hello" },
-    undefined,
-    false,
-    { fileName: "slides/hero.tsx", lineNumber: 18, columnNumber: 5 },
-  );
+  const element = jsxDEV("text", { id: "dev-title", children: "Hello" }, undefined, false, {
+    fileName: "slides/hero.tsx",
+    lineNumber: 18,
+    columnNumber: 5,
+  });
   assert.deepEqual(element.source, { file: "slides/hero.tsx", line: 18, column: 5 });
   assert.equal("source" in element.props, false);
   assert.equal("__source" in element.props, false);

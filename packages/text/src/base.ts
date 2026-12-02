@@ -1,8 +1,4 @@
-import type {
-  TextMeasureRequest,
-  TextMeasureResult,
-  TextMeasurer,
-} from "@pptx-ui/core";
+import type { TextMeasureRequest, TextMeasureResult, TextMeasurer } from "@pptx-ui/core";
 import { DEFAULT_FONT_ALIASES, resolveFontFamily } from "./fonts.js";
 import { ellipsize, wrapText, type FontMeasureStyle, type WidthMeasure } from "./wrap.js";
 
@@ -39,17 +35,15 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
       const lines = wrapText(request.text, width, style, this.measureWidth, request.textWrap);
       const lineHeight = fontSize * request.style.lineHeight;
       const naturalHeight = lines.length * lineHeight * request.style.verticalSafety;
-      const naturalWidth = lines.reduce(
-        (maximum, line) => Math.max(maximum, this.measureWidth(line, style)),
-        0,
-      );
+      const naturalWidth = lines.reduce((maximum, line) => Math.max(maximum, this.measureWidth(line, style)), 0);
       const maxLines = request.maxLines ?? Number.POSITIVE_INFINITY;
       const lineFits = lines.length <= maxLines;
       const emptyWidth = request.width !== undefined && request.width <= 0 && request.text.length > 0;
       const heightFits = request.height === undefined || naturalHeight <= request.height + GEOMETRY_EPSILON;
-      const widthFits = request.width === undefined || request.width <= 0
-        ? !emptyWidth
-        : naturalWidth <= request.width + GEOMETRY_EPSILON;
+      const widthFits =
+        request.width === undefined || request.width <= 0
+          ? !emptyWidth
+          : naturalWidth <= request.width + GEOMETRY_EPSILON;
       const fits = lineFits && heightFits && widthFits;
       return { style, lines, naturalHeight, naturalWidth, maxLines, fits };
     };
@@ -82,11 +76,12 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
     let overflowHandled = false;
     const lineHeight = chosenSize * request.style.lineHeight;
     const lineBoxHeight = lineHeight * request.style.verticalSafety;
-    const heightLimit = request.height === undefined || request.height === Number.POSITIVE_INFINITY
-      ? Number.POSITIVE_INFINITY
-      : Number.isFinite(request.height) && Number.isFinite(lineBoxHeight) && lineBoxHeight > 0
-        ? Math.max(0, Math.floor((request.height + GEOMETRY_EPSILON) / lineBoxHeight))
-        : 0;
+    const heightLimit =
+      request.height === undefined || request.height === Number.POSITIVE_INFINITY
+        ? Number.POSITIVE_INFINITY
+        : Number.isFinite(request.height) && Number.isFinite(lineBoxHeight) && lineBoxHeight > 0
+          ? Math.max(0, Math.floor((request.height + GEOMETRY_EPSILON) / lineBoxHeight))
+          : 0;
     const authoredLimit = Number.isFinite(measured.maxLines)
       ? Math.max(0, Math.floor(measured.maxLines))
       : Number.POSITIVE_INFINITY;
@@ -115,14 +110,12 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
       0,
     );
     if (overflowHandled) {
-      const emittedHeightFits = request.height === undefined
-        || height <= request.height + GEOMETRY_EPSILON;
-      const emptyWidth = request.width !== undefined
-        && request.width <= 0
-        && request.text.length > 0;
-      const emittedWidthFits = request.width === undefined || request.width <= 0
-        ? !emptyWidth
-        : measuredWidth <= request.width + GEOMETRY_EPSILON;
+      const emittedHeightFits = request.height === undefined || height <= request.height + GEOMETRY_EPSILON;
+      const emptyWidth = request.width !== undefined && request.width <= 0 && request.text.length > 0;
+      const emittedWidthFits =
+        request.width === undefined || request.width <= 0
+          ? !emptyWidth
+          : measuredWidth <= request.width + GEOMETRY_EPSILON;
       const emittedLineCountFits = lines.length <= authoredLimit;
       overflowed = !(emittedHeightFits && emittedWidthFits && emittedLineCountFits);
     }

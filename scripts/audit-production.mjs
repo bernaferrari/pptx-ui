@@ -7,14 +7,16 @@ const accepted = Object.freeze({
     module: "image-size",
     version: "1.2.1",
     severity: "high",
-    boundary: "Only allowlisted image types reach PptxGenJS; ICNS, HEIF, AVIF-container, and JPEG XL signatures are refused in @pptx-ui/render-pptx before image-size.",
+    boundary:
+      "Only allowlisted image types reach PptxGenJS; ICNS, HEIF, AVIF-container, and JPEG XL signatures are refused in @pptx-ui/render-pptx before image-size.",
     verification: "tests/renderers-and-cli.test.mjs — image preparation refuses vulnerable containers before PptxGenJS",
   },
   "GHSA-5p2g-fcmc-qvqq": {
     module: "image-size",
     version: "1.2.1",
     severity: "high",
-    boundary: "Only allowlisted image types reach PptxGenJS; ICNS, HEIF, AVIF-container, and JPEG XL signatures are refused in @pptx-ui/render-pptx before image-size.",
+    boundary:
+      "Only allowlisted image types reach PptxGenJS; ICNS, HEIF, AVIF-container, and JPEG XL signatures are refused in @pptx-ui/render-pptx before image-size.",
     verification: "tests/renderers-and-cli.test.mjs — image preparation refuses vulnerable containers before PptxGenJS",
   },
 });
@@ -39,11 +41,13 @@ for (const advisory of advisories) {
   const id = advisory.github_advisory_id;
   const exception = accepted[id];
   const versions = new Set((advisory.findings ?? []).map((finding) => finding.version));
-  if (!exception
-    || advisory.module_name !== exception.module
-    || advisory.severity !== exception.severity
-    || versions.size !== 1
-    || !versions.has(exception.version)) {
+  if (
+    !exception ||
+    advisory.module_name !== exception.module ||
+    advisory.severity !== exception.severity ||
+    versions.size !== 1 ||
+    !versions.has(exception.version)
+  ) {
     unexpected.push({ id, module: advisory.module_name, severity: advisory.severity, versions: [...versions] });
   } else {
     observedAccepted.push({ id, ...exception });
@@ -65,7 +69,11 @@ const output = resolve("artifacts/security-audit.json");
 await writeFile(output, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
 
 if (unexpected.length > 0) {
-  throw new Error(`Production dependency audit found unaccepted advisories: ${unexpected.map((item) => `${item.id}:${item.module}@${item.versions.join("|")}`).join(", ")}.`);
+  throw new Error(
+    `Production dependency audit found unaccepted advisories: ${unexpected.map((item) => `${item.id}:${item.module}@${item.versions.join("|")}`).join(", ")}.`,
+  );
 }
-console.log(`Production dependency audit passed with ${observedAccepted.length} narrowly mitigated transitive advisories and ${missing.length} resolved exceptions.`);
+console.log(
+  `Production dependency audit passed with ${observedAccepted.length} narrowly mitigated transitive advisories and ${missing.length} resolved exceptions.`,
+);
 console.log(`Evidence: ${output}`);

@@ -6,7 +6,6 @@ import {
   arrowHeadSteps,
   resolveStringToken,
   tableColumnWidths,
-  type ColorValue,
   type ConnectorArrow,
   type ConnectorArrowSize,
   type DeckSpec,
@@ -127,18 +126,24 @@ function renderBackground(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance
   const style = node.style;
   if (!style.backgroundColor && !style.borderColor && !style.shadow) return;
   const position = basePosition(node);
-  slide.addShape(style.borderRadius && style.borderRadius > 0 ? (pptx.ShapeType.roundRect ?? "roundRect") : (pptx.ShapeType.rect ?? "rect"), {
-    ...position,
-    objectName: `${node.id}__surface`,
-    fill: style.backgroundColor
-      ? { color: style.backgroundColor, transparency: transparency(style.opacity) }
-      : { color: "FFFFFF", transparency: 100 },
-    line: style.borderColor && (style.borderWidth ?? 0) > 0
-      ? { color: style.borderColor, width: style.borderWidth }
-      : { color: "FFFFFF", transparency: 100 },
-    ...(pptxShadow(style.shadow) === undefined ? {} : { shadow: pptxShadow(style.shadow) }),
-    ...(style.rotate === undefined ? {} : { rotate: style.rotate }),
-  });
+  slide.addShape(
+    style.borderRadius && style.borderRadius > 0
+      ? (pptx.ShapeType.roundRect ?? "roundRect")
+      : (pptx.ShapeType.rect ?? "rect"),
+    {
+      ...position,
+      objectName: `${node.id}__surface`,
+      fill: style.backgroundColor
+        ? { color: style.backgroundColor, transparency: transparency(style.opacity) }
+        : { color: "FFFFFF", transparency: 100 },
+      line:
+        style.borderColor && (style.borderWidth ?? 0) > 0
+          ? { color: style.borderColor, width: style.borderWidth }
+          : { color: "FFFFFF", transparency: 100 },
+      ...(pptxShadow(style.shadow) === undefined ? {} : { shadow: pptxShadow(style.shadow) }),
+      ...(style.rotate === undefined ? {} : { rotate: style.rotate }),
+    },
+  );
 }
 
 function renderText(slide: PptxSlide, node: LayoutNode, language: string): void {
@@ -146,9 +151,10 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
   const text = node.text;
   // A single line sized to its content has no spare width for viewer font
   // differences. Prevent a second line break in that native text box.
-  const intrinsicLine = (node.style.width === undefined || node.style.width === "auto")
-    && text.lines.length === 1
-    && Math.fround(node.frame.width) === Math.fround(text.naturalWidth);
+  const intrinsicLine =
+    (node.style.width === undefined || node.style.width === "auto") &&
+    text.lines.length === 1 &&
+    Math.fround(node.frame.width) === Math.fround(text.naturalWidth);
   const singleLine = text.lines.length === 1 && !text.overflowed && text.maxLines === 1;
   slide.addText(text.lines.join("\n"), {
     ...basePosition(node),
@@ -181,9 +187,10 @@ function renderShape(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): vo
     fill: node.shape.fill
       ? { color: node.shape.fill, transparency: transparency(node.style.opacity) }
       : { color: "FFFFFF", transparency: 100 },
-    line: node.shape.stroke && node.shape.strokeWidth > 0
-      ? { color: node.shape.stroke, width: node.shape.strokeWidth }
-      : { color: "FFFFFF", transparency: 100 },
+    line:
+      node.shape.stroke && node.shape.strokeWidth > 0
+        ? { color: node.shape.stroke, width: node.shape.strokeWidth }
+        : { color: "FFFFFF", transparency: 100 },
     ...(pptxShadow(node.style.shadow) === undefined ? {} : { shadow: pptxShadow(node.style.shadow) }),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
   });
@@ -217,7 +224,11 @@ const ARROW_SIZE = { sm: "sm", md: "med", lg: "lg" } as const;
  * draws at medium. It interpolates the type verbatim, so the size attributes
  * ride along inside the value. Kinds and sizes are closed enums, never user text.
  */
-function lineEnds(begin: ConnectorArrow, end: ConnectorArrow, size: ConnectorArrowSize): { beginArrowType?: never; endArrowType?: never } {
+function lineEnds(
+  begin: ConnectorArrow,
+  end: ConnectorArrow,
+  size: ConnectorArrowSize,
+): { beginArrowType?: never; endArrowType?: never } {
   const value = (kind: ConnectorArrow) => {
     if (kind === "none") return undefined;
     const steps = arrowHeadSteps(kind, size);
@@ -240,7 +251,14 @@ function lineEnds(begin: ConnectorArrow, end: ConnectorArrow, size: ConnectorArr
  */
 function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, pptx: PptxInstance): void {
   const connector = node.connector;
-  if (!connector || connector.x1 === undefined || connector.y1 === undefined || connector.x2 === undefined || connector.y2 === undefined) return;
+  if (
+    !connector ||
+    connector.x1 === undefined ||
+    connector.y1 === undefined ||
+    connector.x2 === undefined ||
+    connector.y2 === undefined
+  )
+    return;
   const dashMap = { solid: "solid", dash: "dash", dot: "sysDot" } as const;
   const color = resolveStringToken(deck.theme, connector.color, deck.theme.colors.mutedForeground)
     .replace(/^#/, "")
@@ -251,7 +269,10 @@ function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, p
     dashType: dashMap[connector.dash ?? "solid"],
     ...lineEnds(connector.beginArrow, connector.endArrow, connector.arrowSize),
   };
-  const path = connector.path ?? [{ op: "move" as const, x: connector.x1, y: connector.y1 }, { op: "line" as const, x: connector.x2, y: connector.y2 }];
+  const path = connector.path ?? [
+    { op: "move" as const, x: connector.x1, y: connector.y1 },
+    { op: "line" as const, x: connector.x2, y: connector.y2 },
+  ];
   const start = { x: connector.x1, y: connector.y1 };
   const end = { x: connector.x2, y: connector.y2 };
   if (path.length === 2 && path[1]?.op === "line") {
@@ -271,8 +292,14 @@ function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, p
     for (const command of path) {
       xs.push(command.x);
       ys.push(command.y);
-      if (command.op === "quad") { xs.push(command.cx); ys.push(command.cy); }
-      if (command.op === "cubic") { xs.push(command.c1x, command.c2x); ys.push(command.c1y, command.c2y); }
+      if (command.op === "quad") {
+        xs.push(command.cx);
+        ys.push(command.cy);
+      }
+      if (command.op === "cubic") {
+        xs.push(command.c1x, command.c2x);
+        ys.push(command.c1y, command.c2y);
+      }
     }
     const left = Math.min(...xs);
     const top = Math.min(...ys);
@@ -282,16 +309,24 @@ function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, p
     const local = (x: number, y: number) => ({ x: toInches(x - left), y: toInches(y - top) });
     const points = path.map((command) => {
       switch (command.op) {
-        case "move": return { ...local(command.x, command.y), moveTo: true };
-        case "line": return local(command.x, command.y);
+        case "move":
+          return { ...local(command.x, command.y), moveTo: true };
+        case "line":
+          return local(command.x, command.y);
         case "quad": {
           const control = local(command.cx, command.cy);
-          return { ...local(command.x, command.y), curve: { type: "quadratic" as const, x1: control.x, y1: control.y } };
+          return {
+            ...local(command.x, command.y),
+            curve: { type: "quadratic" as const, x1: control.x, y1: control.y },
+          };
         }
         case "cubic": {
           const c1 = local(command.c1x, command.c1y);
           const c2 = local(command.c2x, command.c2y);
-          return { ...local(command.x, command.y), curve: { type: "cubic" as const, x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y } };
+          return {
+            ...local(command.x, command.y),
+            curve: { type: "cubic" as const, x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y },
+          };
         }
       }
     });
@@ -363,9 +398,10 @@ async function renderImage(
     position.h = height;
   }
   // PptxGenJS takes the source aspect from w/h, and the crop box from sizing.
-  const cover = node.image.fit === "cover" && position.w > 0 && position.h > 0
-    ? { w: Math.min(1, aspect), h: Math.min(1, 1 / aspect), sizing: { type: "cover", w: position.w, h: position.h } }
-    : {};
+  const cover =
+    node.image.fit === "cover" && position.w > 0 && position.h > 0
+      ? { w: Math.min(1, aspect), h: Math.min(1, 1 / aspect), sizing: { type: "cover", w: position.w, h: position.h } }
+      : {};
   slide.addImage({
     ...position,
     ...(prepared.path ? { path: prepared.path } : { data: prepared.data ?? "" }),
@@ -414,41 +450,50 @@ function renderTable(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck): void
   const none = { type: "none" as const };
   const line = (pt: number) => ({ type: "solid" as const, pt, color: borderColor });
   // pptxgenjs cell borders are [top, right, bottom, left].
-  const cellBorder = (bottomPt: number | undefined) => borders === "grid"
-    ? [line(borderWidth), line(borderWidth), line(borderWidth), line(borderWidth)]
-    : borders === "rows" && bottomPt !== undefined ? [none, none, line(bottomPt), none] : [none, none, none, none];
-  const headerRow = table.header && table.columns.some((column) => column.header)
-    ? [table.columns.map((column) => ({
-      text: column.header ?? "",
-      options: {
-        bold: true,
-        ...(filledHeader ? { fill: { color: String(table.headerFill).replace(/^#/, "") } } : {}),
-        color: String(headerColor).replace(/^#/, ""),
-        align: column.align ?? "left",
-        border: cellBorder(filledHeader ? borderWidth : Math.max(1.25, borderWidth * 2)),
-      },
-    }))]
-    : [];
+  const cellBorder = (bottomPt: number | undefined) =>
+    borders === "grid"
+      ? [line(borderWidth), line(borderWidth), line(borderWidth), line(borderWidth)]
+      : borders === "rows" && bottomPt !== undefined
+        ? [none, none, line(bottomPt), none]
+        : [none, none, none, none];
+  const headerRow =
+    table.header && table.columns.some((column) => column.header)
+      ? [
+          table.columns.map((column) => ({
+            text: column.header ?? "",
+            options: {
+              bold: true,
+              ...(filledHeader ? { fill: { color: String(table.headerFill).replace(/^#/, "") } } : {}),
+              color: String(headerColor).replace(/^#/, ""),
+              align: column.align ?? "left",
+              border: cellBorder(filledHeader ? borderWidth : Math.max(1.25, borderWidth * 2)),
+            },
+          })),
+        ]
+      : [];
   const stripe = String(deck.theme.colors.muted).replace(/^#/, "");
-  const body = table.rows.map((row, rowIndex) => row.map((cell) => {
-    const fill = cell.fill ?? (table.striped && rowIndex % 2 === 1 ? stripe : undefined);
-    return {
-      text: cellText(cell),
-      options: {
-        ...(cell.bold === undefined ? {} : { bold: cell.bold }),
-        ...(cell.align === undefined ? {} : { align: cell.align }),
-        ...(fill === undefined ? {} : { fill: { color: String(fill).replace(/^#/, "") } }),
-        ...(cell.color === undefined ? {} : { color: String(cell.color).replace(/^#/, "") }),
-        border: cellBorder(rowIndex === table.rows.length - 1 ? undefined : borderWidth),
-      },
-    };
-  }));
+  const body = table.rows.map((row, rowIndex) =>
+    row.map((cell) => {
+      const fill = cell.fill ?? (table.striped && rowIndex % 2 === 1 ? stripe : undefined);
+      return {
+        text: cellText(cell),
+        options: {
+          ...(cell.bold === undefined ? {} : { bold: cell.bold }),
+          ...(cell.align === undefined ? {} : { align: cell.align }),
+          ...(fill === undefined ? {} : { fill: { color: String(fill).replace(/^#/, "") } }),
+          ...(cell.color === undefined ? {} : { color: String(cell.color).replace(/^#/, "") }),
+          border: cellBorder(rowIndex === table.rows.length - 1 ? undefined : borderWidth),
+        },
+      };
+    }),
+  );
   // Shared with the previews: declared widths are points, undeclared columns
   // share the rest, and the grid is scaled to fill the laid-out frame.
   const columnCount = Math.max(table.columns.length, ...table.rows.map((row) => row.length));
-  const colW = columnCount > 0
-    ? tableColumnWidths(table.columns, columnCount, node.frame.width).map((value) => toInches(value))
-    : undefined;
+  const colW =
+    columnCount > 0
+      ? tableColumnWidths(table.columns, columnCount, node.frame.width).map((value) => toInches(value))
+      : undefined;
   const rowCount = headerRow.length + body.length;
   slide.addTable([...headerRow, ...body], {
     ...basePosition(node),
@@ -474,12 +519,27 @@ function chartType(pptx: PptxInstance, kind: NonNullable<LayoutNode["chart"]>["k
 function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, deck: LayoutDeck): void {
   const chart = node.chart;
   if (!chart) return;
-  const chartColors = chart.series.map((series, index) => (
-    series.color
-    ?? [deck.theme.colors.chart1, deck.theme.colors.chart2, deck.theme.colors.chart3, deck.theme.colors.chart4, deck.theme.colors.chart5][index]
-    ?? deck.theme.colors.primary
-  )).map((value) => value.replace(/^#/, "").toUpperCase());
-  const themePalette = [deck.theme.colors.chart1, deck.theme.colors.chart2, deck.theme.colors.chart3, deck.theme.colors.chart4, deck.theme.colors.chart5]
+  const chartColors = chart.series
+    .map(
+      (series, index) =>
+        series.color ??
+        [
+          deck.theme.colors.chart1,
+          deck.theme.colors.chart2,
+          deck.theme.colors.chart3,
+          deck.theme.colors.chart4,
+          deck.theme.colors.chart5,
+        ][index] ??
+        deck.theme.colors.primary,
+    )
+    .map((value) => value.replace(/^#/, "").toUpperCase());
+  const themePalette = [
+    deck.theme.colors.chart1,
+    deck.theme.colors.chart2,
+    deck.theme.colors.chart3,
+    deck.theme.colors.chart4,
+    deck.theme.colors.chart5,
+  ]
     .filter((value): value is string => typeof value === "string" && value.length > 0)
     .map((value) => value.replace(/^#/, "").toUpperCase());
   if (themePalette.length === 0) themePalette.push(...chartColors);
@@ -488,21 +548,25 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
   // (xs when provided, zero-based indices otherwise) and entries 1..n as Y series.
   if (chart.kind === "scatter") {
     const xValues = chart.xs ?? chart.series[0]?.values.map((_, index) => index) ?? [];
-    slide.addChart(chartType(pptx, "scatter"), [
-      { name: "X-Axis", values: xValues },
-      ...chart.series.map((series) => ({ name: series.name, values: series.values })),
-    ], {
-      ...basePosition(node),
-      objectName: node.id,
-      showTitle: Boolean(chart.title),
-      ...(chart.title === undefined ? {} : { title: chart.title }),
-      showLegend: chart.showLegend ?? true,
-      legendPos: chart.legendPos ?? "b",
-      // Markers-only styling: no connecting line between points.
-      lineSize: 0,
-      lineDataSymbol: "circle",
-      chartColors,
-    });
+    slide.addChart(
+      chartType(pptx, "scatter"),
+      [
+        { name: "X-Axis", values: xValues },
+        ...chart.series.map((series) => ({ name: series.name, values: series.values })),
+      ],
+      {
+        ...basePosition(node),
+        objectName: node.id,
+        showTitle: Boolean(chart.title),
+        ...(chart.title === undefined ? {} : { title: chart.title }),
+        showLegend: chart.showLegend ?? true,
+        legendPos: chart.legendPos ?? "b",
+        // Markers-only styling: no connecting line between points.
+        lineSize: 0,
+        lineDataSymbol: "circle",
+        chartColors,
+      },
+    );
     return;
   }
 
@@ -523,9 +587,10 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
     ...((chart.kind === "bar" || chart.kind === "area") && chart.stacked ? { barGrouping: "stacked" } : {}),
     // PptxGenJS picks a random existing color when it runs out of slice colors.
     // Slices are categories, so they take the theme chart palette in order (the HTML preview matches).
-    chartColors: chart.kind === "pie" || chart.kind === "doughnut"
-      ? chart.categories.map((_, index) => themePalette[index % themePalette.length]!)
-      : chartColors,
+    chartColors:
+      chart.kind === "pie" || chart.kind === "doughnut"
+        ? chart.categories.map((_, index) => themePalette[index % themePalette.length]!)
+        : chartColors,
   });
 }
 
@@ -587,11 +652,15 @@ export async function renderPptxBytes(deck: LayoutDeck, options: PptxBytesOption
     mediaType: PPTX_MEDIA_TYPE,
     bytes: await serializeGeneratedPackage(bytes, options.compression ?? true, strokedLineIds(deck)),
     convertedAssets,
-    ...(embeddedEnvelope === undefined ? {} : { embeddedSource: Object.freeze({
-      schemaVersion: embeddedEnvelope.schemaVersion,
-      revision: embeddedEnvelope.revision,
-      payloadSha256: embeddedEnvelope.payloadSha256,
-    }) }),
+    ...(embeddedEnvelope === undefined
+      ? {}
+      : {
+          embeddedSource: Object.freeze({
+            schemaVersion: embeddedEnvelope.schemaVersion,
+            revision: embeddedEnvelope.revision,
+            payloadSha256: embeddedEnvelope.payloadSha256,
+          }),
+        }),
   };
 }
 
@@ -609,12 +678,14 @@ export async function renderPptx(deck: LayoutDeck, options: RenderPptxOptions): 
       format: "pptx-ui-manifest/v0.1",
       deckId: deck.id,
       sourceRevision: deck.sourceRevision,
-      ...(embeddedSource === undefined ? {} : {
-        embeddedSource: true,
-        embeddedSourceSchemaVersion: embeddedSource.schemaVersion,
-        embeddedSourceRevision: embeddedSource.revision,
-        embeddedSourcePayloadSha256: embeddedSource.payloadSha256,
-      }),
+      ...(embeddedSource === undefined
+        ? {}
+        : {
+            embeddedSource: true,
+            embeddedSourceSchemaVersion: embeddedSource.schemaVersion,
+            embeddedSourceRevision: embeddedSource.revision,
+            embeddedSourcePayloadSha256: embeddedSource.payloadSha256,
+          }),
       compatibility: deck.compatibility,
       size: deck.size,
       convertedAssets,

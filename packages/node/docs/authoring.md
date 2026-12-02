@@ -65,7 +65,9 @@ This slide can go inside the example deck. Add `Chart`, `Slide` and `Text` to th
 
 ```tsx
 <Slide id="requests" title="Service requests" style={{ padding: 42, gap: 14 }}>
-  <Text id="requests-title" role="title">Requests rose each week.</Text>
+  <Text id="requests-title" role="title">
+    Requests rose each week.
+  </Text>
   <Chart
     id="requests-chart"
     kind="bar"
@@ -74,7 +76,9 @@ This slide can go inside the example deck. Add `Chart`, `Slide` and `Text` to th
     showLegend={false}
     style={{ height: 275 }}
   />
-  <Text id="requests-note" role="body">Volume doubled from 24 to 48 requests.</Text>
+  <Text id="requests-note" role="body">
+    Volume doubled from 24 to 48 requests.
+  </Text>
 </Slide>
 ```
 

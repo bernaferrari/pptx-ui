@@ -39,11 +39,11 @@ guards known transitive image-parser advisories.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/renderers-and-cli.test.mjs` | all pass |
-| Security audit | `pnpm audit --prod --json` | only documented/mitigated advisories or none |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose        | Command                                        | Expected on success                          |
+| -------------- | ---------------------------------------------- | -------------------------------------------- |
+| Focused tests  | `node --test tests/renderers-and-cli.test.mjs` | all pass                                     |
+| Security audit | `pnpm audit --prod --json`                     | only documented/mitigated advisories or none |
+| Full gate      | `npm run bootstrap:local && npm run verify`    | exit 0                                       |
 
 ## Scope
 

@@ -139,13 +139,13 @@ partial output, and release the queue. Studio explicitly selects the static
 layout engine and heuristic measurer inside that worker; this is a deliberate
 service choice, not Yoga-unavailability fallback.
 
-| Owner | Responsibility |
-| --- | --- |
-| `@pptx-ui/core` | Documents, patches, request validation, and the Studio protocol. |
-| `@pptx-ui/components` | Addressable patterns, content budgets, and target composers. |
-| `@pptx-ui/node` | Render-to-run-directory facade over compilation and artifacts. |
-| `@pptx-ui/cli` | HTTP, authorization, scheduling, temporary-run lifecycle, and fixed artifact routes. |
-| `website` | Interaction state, patch authoring, and display of compiler artifacts. |
+| Owner                 | Responsibility                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `@pptx-ui/core`       | Documents, patches, request validation, and the Studio protocol.                     |
+| `@pptx-ui/components` | Addressable patterns, content budgets, and target composers.                         |
+| `@pptx-ui/node`       | Render-to-run-directory facade over compilation and artifacts.                       |
+| `@pptx-ui/cli`        | HTTP, authorization, scheduling, temporary-run lifecycle, and fixed artifact routes. |
+| `website`             | Interaction state, patch authoring, and display of compiler artifacts.               |
 
 `@pptx-ui/cli` may depend on `@pptx-ui/node`. The website may depend only on
 `@pptx-ui/core` and browser UI libraries: it must not import `@pptx-ui/node`,

@@ -9,13 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..");
 const galleryRoot = join(repoRoot, "examples", "gallery");
 
-const GALLERY_DECKS = [
-  "title-deck",
-  "metrics-deck",
-  "timeline-deck",
-  "quote-deck",
-  "data-deck",
-];
+const GALLERY_DECKS = ["title-deck", "metrics-deck", "timeline-deck", "quote-deck", "data-deck"];
 
 async function readJson(path) {
   return JSON.parse(await readFile(path, "utf8"));
@@ -31,7 +25,7 @@ async function ensureGalleryBuilt() {
   execFileSync(process.execPath, [join(galleryRoot, "build.mjs")], { cwd: repoRoot, stdio: "pipe" });
   built = true;
 }
-test("gallery build script compiles every deck with zero diagnostics and complete artifacts", async (t) => {
+test("gallery build script compiles every deck with zero diagnostics and complete artifacts", async () => {
   await ensureGalleryBuilt();
   const dist = join(galleryRoot, "dist");
   for (const deckName of GALLERY_DECKS) {
@@ -58,10 +52,8 @@ test("gallery build script compiles every deck with zero diagnostics and complet
   }
 });
 
-test("gallery decks exercise the headline primitives", async (t) => {
-  const sources = await Promise.all(
-    GALLERY_DECKS.map((name) => readFile(join(galleryRoot, name, "deck.tsx"), "utf8")),
-  );
+test("gallery decks exercise the headline primitives", async () => {
+  const sources = await Promise.all(GALLERY_DECKS.map((name) => readFile(join(galleryRoot, name, "deck.tsx"), "utf8")));
   const all = sources.join("\n");
 
   assert.match(all, /<Connector\b/u, "timeline deck must use Connector primitives");
@@ -76,11 +68,12 @@ test("gallery decks exercise the headline primitives", async (t) => {
   }
 });
 
-test("every gallery deck source assigns explicit stable ids", async (t) => {
+test("every gallery deck source assigns explicit stable ids", async () => {
   for (const deckName of GALLERY_DECKS) {
     const raw = await readFile(join(galleryRoot, deckName, "deck.tsx"), "utf8");
     const source = raw.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/^\s*\/\/.*$/gmu, "");
-    const elementCount = (source.match(/<(Deck|Slide|Text|Box|Shape|Line|Image|Table|Chart|Group|Connector)\b/gu) ?? []).length;
+    const elementCount = (source.match(/<(Deck|Slide|Text|Box|Shape|Line|Image|Table|Chart|Group|Connector)\b/gu) ?? [])
+      .length;
     const idCount = (source.match(/\bid=(?:"|\{)/gu) ?? []).length;
     assert.ok(idCount >= elementCount, `${deckName}: every primitive needs an id (${idCount}/${elementCount})`);
   }

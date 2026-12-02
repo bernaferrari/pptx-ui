@@ -30,9 +30,14 @@ function sofficePath() {
 function powerpointProbe() {
   const identity = spawnSync("osascript", ["-e", 'id of application "Microsoft PowerPoint"'], { encoding: "utf8" });
   if (identity.status !== 0 || !identity.stdout.trim()) {
-    return { available: false, detail: identity.stderr || identity.stdout || "Microsoft PowerPoint is not installed or not automatable." };
+    return {
+      available: false,
+      detail: identity.stderr || identity.stdout || "Microsoft PowerPoint is not installed or not automatable.",
+    };
   }
-  const version = spawnSync("osascript", ["-e", 'tell application "Microsoft PowerPoint" to get version'], { encoding: "utf8" });
+  const version = spawnSync("osascript", ["-e", 'tell application "Microsoft PowerPoint" to get version'], {
+    encoding: "utf8",
+  });
   return {
     available: true,
     id: identity.stdout.trim(),
@@ -84,7 +89,10 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
             { header: "Target", width: 180 },
             { header: "Status", width: 140 },
           ],
-          rows: [["LibreOffice", "probed"], ["PowerPoint", "probed"]],
+          rows: [
+            ["LibreOffice", "probed"],
+            ["PowerPoint", "probed"],
+          ],
           style: { width: 360, height: 120 },
         }),
         Chart({
@@ -127,17 +135,21 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
 
   const soffice = sofficePath();
   if (soffice) {
-    const converted = spawnSync(soffice.path, [
-      "--headless",
-      "--norestore",
-      "--nologo",
-      "--nolockcheck",
-      "--convert-to",
-      "pdf:impress_pdf_Export",
-      "--outdir",
-      dir,
-      first.outputPath,
-    ], { encoding: "utf8", timeout: 90_000 });
+    const converted = spawnSync(
+      soffice.path,
+      [
+        "--headless",
+        "--norestore",
+        "--nologo",
+        "--nolockcheck",
+        "--convert-to",
+        "pdf:impress_pdf_Export",
+        "--outdir",
+        dir,
+        first.outputPath,
+      ],
+      { encoding: "utf8", timeout: 90_000 },
+    );
     await writeFile(
       `${SCRATCH}/libreoffice-golden.log`,
       `${soffice.version}\n${converted.stdout}\n${converted.stderr}\nstatus=${converted.status}\n`,
@@ -166,10 +178,13 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
 });
 
 test("viewer matrix: Keynote leg validates report structure or skips honestly", async (t) => {
-  const { buildViewerMatrixReport, keynoteAvailability, keynoteProbe, renderViewerFixture } = await import("./helpers/viewer-probes.mjs");
+  const { buildViewerMatrixReport, keynoteAvailability, keynoteProbe, renderViewerFixture } =
+    await import("./helpers/viewer-probes.mjs");
   const availability = keynoteAvailability();
   if (!availability.installed) {
-    t.skip(`Keynote is not installed on this host (${availability.detail}); proprietary-viewer evidence is unavailable.`);
+    t.skip(
+      `Keynote is not installed on this host (${availability.detail}); proprietary-viewer evidence is unavailable.`,
+    );
     return;
   }
 

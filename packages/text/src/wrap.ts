@@ -13,12 +13,7 @@ export type WidthMeasure = (text: string, style: FontMeasureStyle) => number;
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-function breakLongToken(
-  token: string,
-  maxWidth: number,
-  style: FontMeasureStyle,
-  measure: WidthMeasure,
-): string[] {
+function breakLongToken(token: string, maxWidth: number, style: FontMeasureStyle, measure: WidthMeasure): string[] {
   const pieces: string[] = [];
   let current = "";
   for (const segment of graphemeSegmenter.segment(token)) {
@@ -34,17 +29,12 @@ function breakLongToken(
   return pieces;
 }
 
-function wrapParagraph(
-  paragraph: string,
-  maxWidth: number,
-  style: FontMeasureStyle,
-  measure: WidthMeasure,
-): string[] {
+function wrapParagraph(paragraph: string, maxWidth: number, style: FontMeasureStyle, measure: WidthMeasure): string[] {
   if (paragraph.length === 0) return [""];
   if (!Number.isFinite(maxWidth)) return [paragraph];
   if (maxWidth <= 0) return [paragraph];
 
-  // NBSP and narrow NBSP join words into one token, as in "10 am" or "25 kg".
+  // NBSP and narrow NBSP join words into one token, as in "10\u00a0am" or "25\u202fkg".
   const tokens = paragraph.match(/[^\S\u00a0\u202f]+|[\S\u00a0\u202f]+/gu) ?? [];
   const lines: string[] = [];
   let line = "";
@@ -128,12 +118,7 @@ export function wrapText(
   return lines;
 }
 
-export function ellipsize(
-  line: string,
-  maxWidth: number,
-  style: FontMeasureStyle,
-  measure: WidthMeasure,
-): string {
+export function ellipsize(line: string, maxWidth: number, style: FontMeasureStyle, measure: WidthMeasure): string {
   const ellipsis = "…";
   if (measure(line + ellipsis, style) <= maxWidth) return line + ellipsis;
   const segments = [...graphemeSegmenter.segment(line)].map((segment) => segment.segment);

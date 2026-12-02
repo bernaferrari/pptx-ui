@@ -70,7 +70,10 @@ test("every editable text leaf in the Studio starter has an explicit semantic id
     .filter((node) => node.type === "text")
     .map((node) => node.id);
   assert.ok(textIds.length > 0);
-  assert.ok(textIds.every((id) => !/^text-\d+$/u.test(id)), `anonymous text ids: ${textIds.filter((id) => /^text-\d+$/u.test(id)).join(", ")}`);
+  assert.ok(
+    textIds.every((id) => !/^text-\d+$/u.test(id)),
+    `anonymous text ids: ${textIds.filter((id) => /^text-\d+$/u.test(id)).join(", ")}`,
+  );
 });
 
 test("portrait metric copy keeps an intentional 16 point rhythm between label and detail", () => {
@@ -104,21 +107,35 @@ test("metric content ids survive reorder while content budget violations fail co
     { id: "beta", value: "2", label: "beta", detail: "Second" },
     { id: "gamma", value: "3", label: "gamma", detail: "Third" },
   ];
-  const makeDocument = (items) => toDeckSpec(Deck({
-    id: "reorder-deck",
-    layout: "wide",
-    children: MetricGridSlide({
-      id: "reorder",
-      eyebrow: "TEST",
-      title: "Reordering does not rename content.",
-      metrics: items,
-    }),
-  }));
+  const makeDocument = (items) =>
+    toDeckSpec(
+      Deck({
+        id: "reorder-deck",
+        layout: "wide",
+        children: MetricGridSlide({
+          id: "reorder",
+          eyebrow: "TEST",
+          title: "Reordering does not rename content.",
+          metrics: items,
+        }),
+      }),
+    );
   const before = makeDocument(metrics);
   const after = makeDocument([...metrics].reverse());
-  const metricIds = (document) => Object.keys(document.structure.nodes).filter((id) => id.startsWith("reorder--metric-")).sort();
+  const metricIds = (document) =>
+    Object.keys(document.structure.nodes)
+      .filter((id) => id.startsWith("reorder--metric-"))
+      .sort();
   assert.deepEqual(metricIds(before), metricIds(after));
-  assert.throws(() => makeDocument([...metrics, { id: "delta", value: "4", label: "delta" }, { id: "epsilon", value: "5", label: "epsilon" }]), /Expected at most 4 items/u);
+  assert.throws(
+    () =>
+      makeDocument([
+        ...metrics,
+        { id: "delta", value: "4", label: "delta" },
+        { id: "epsilon", value: "5", label: "epsilon" },
+      ]),
+    /Expected at most 4 items/u,
+  );
 });
 
 test("authored absolute geometry on a metric card survives target composition", () => {
@@ -127,24 +144,26 @@ test("authored absolute geometry on a metric card survives target composition", 
     schemaVersion: DECK_PATCH_SCHEMA_VERSION,
     id: "place-metric-card",
     baseRevision: studioStarterDeckSpec.provenance.revision,
-    operations: [{
-      type: "set-props",
-      targetId: card.id,
-      props: {
-        style: {
-          ...card.props.style,
-          position: "absolute",
-          left: 72,
-          top: 160,
-          width: 210,
-          height: 180,
-          flexGrow: 0,
-          flexShrink: 0,
-          allowOverlap: true,
-          allowOutside: true,
+    operations: [
+      {
+        type: "set-props",
+        targetId: card.id,
+        props: {
+          style: {
+            ...card.props.style,
+            position: "absolute",
+            left: 72,
+            top: 160,
+            width: 210,
+            height: 180,
+            flexGrow: 0,
+            flexShrink: 0,
+            allowOverlap: true,
+            allowOutside: true,
+          },
         },
       },
-    }],
+    ],
   }).document;
   for (const target of targets) {
     const compiled = composeDocumentForTarget(source, target).compiledDocument;
@@ -157,21 +176,27 @@ test("authored absolute geometry on a metric card survives target composition", 
 });
 
 test("an unregistered versioned pattern returns an explicit diagnostic and no derived mutation", () => {
-  const source = toDeckSpec(Deck({
-    id: "unknown-deck",
-    layout: "wide",
-    children: Slide({
-      id: "unknown-slide",
-      children: Box({
-        id: "unknown-layout--layout-wide",
-        role: "pptx-ui.pattern/unknown@1",
-        children: Text({ id: "unknown-text", children: "Keep me" }),
+  const source = toDeckSpec(
+    Deck({
+      id: "unknown-deck",
+      layout: "wide",
+      children: Slide({
+        id: "unknown-slide",
+        children: Box({
+          id: "unknown-layout--layout-wide",
+          role: "pptx-ui.pattern/unknown@1",
+          children: Text({ id: "unknown-text", children: "Keep me" }),
+        }),
       }),
     }),
-  }), { source: "unknown-pattern-test" });
+    { source: "unknown-pattern-test" },
+  );
   const result = composeDocumentForTarget(source, "portrait");
   assert.equal(result.compiledDocument, source);
   assert.equal(result.targetPatch.baseRevision, source.provenance.revision);
   assert.equal(result.targetPatch.operations.length, 0);
-  assert.deepEqual(result.diagnostics.map((diagnostic) => diagnostic.code), ["UNSUPPORTED_TARGET_PATTERN"]);
+  assert.deepEqual(
+    result.diagnostics.map((diagnostic) => diagnostic.code),
+    ["UNSUPPORTED_TARGET_PATTERN"],
+  );
 });

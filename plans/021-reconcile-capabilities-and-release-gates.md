@@ -49,12 +49,12 @@ before the alpha can make a credible React Email-style promise.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Docs | `npm run docs:check` | exit 0; no broken/prohibited claims |
-| Source/tests | `pnpm exec tsc -b --pretty false --noEmit && env -u PPTX_UI_SCRATCH npm test` | all pass |
-| Studio | `pnpm --dir website typecheck && pnpm --dir website test && pnpm --dir website test:e2e` | all pass |
-| Release evidence | `npm run release:check` | exit 0; fresh evidence JSON written |
+| Purpose          | Command                                                                                  | Expected on success                 |
+| ---------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- |
+| Docs             | `npm run docs:check`                                                                     | exit 0; no broken/prohibited claims |
+| Source/tests     | `pnpm exec tsc -b --pretty false --noEmit && env -u PPTX_UI_SCRATCH npm test`            | all pass                            |
+| Studio           | `pnpm --dir website typecheck && pnpm --dir website test && pnpm --dir website test:e2e` | all pass                            |
+| Release evidence | `npm run release:check`                                                                  | exit 0; fresh evidence JSON written |
 
 ## Scope
 

@@ -6,30 +6,39 @@ import ts from "@typescript/typescript6";
 import { componentExamples } from "./component-examples.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const slug = (value) => value.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+const slug = (value) =>
+  value
+    .replace(/([a-z])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/g, "");
 const guides = {
   "Getting started": ["docs/GETTING_STARTED.md", "/docs/"],
-  "Authoring": ["packages/node/docs/authoring.md"],
-  "Typography": ["packages/node/docs/typography.md"],
+  Authoring: ["packages/node/docs/authoring.md"],
+  Typography: ["packages/node/docs/typography.md"],
   "Themes and shadcn": ["packages/node/docs/theming.md"],
   "Tailwind utilities": ["docs/TAILWIND.md"],
   "Edit one slide": ["packages/node/docs/editing.md"],
   "Agent guide": ["packages/node/docs/llms.txt"],
-  "Studio": ["docs/STUDIO_QUICKSTART.md"],
-  "Compatibility": ["docs/COMPATIBILITY.md"],
+  Studio: ["docs/STUDIO_QUICKSTART.md"],
+  Compatibility: ["docs/COMPATIBILITY.md"],
 };
 
 function componentPages() {
   const file = join(root, "packages/node/dist/index.d.ts");
   const exampleFile = join(root, "website", "docs-examples.tsx");
-  const examples = `import { ${Object.keys(componentExamples).join(", ")} } from "@pptx-ui/node";\n`
-    + Object.values(componentExamples).map(([, fragment]) => `void (${fragment});`).join("\n");
+  const examples =
+    `import { ${Object.keys(componentExamples).join(", ")} } from "@pptx-ui/node";\n` +
+    Object.values(componentExamples)
+      .map(([, fragment]) => `void (${fragment});`)
+      .join("\n");
   const options = { module: ts.ModuleKind.NodeNext, strict: true, skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX };
   const host = ts.createCompilerHost(options);
   const getSourceFile = host.getSourceFile.bind(host);
-  host.getSourceFile = (path, ...args) => path === exampleFile
-    ? ts.createSourceFile(path, examples, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-    : getSourceFile(path, ...args);
+  host.getSourceFile = (path, ...args) =>
+    path === exampleFile
+      ? ts.createSourceFile(path, examples, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+      : getSourceFile(path, ...args);
   const program = ts.createProgram([file, exampleFile], options, host);
   const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(exampleFile));
   if (diagnostics.length) throw new Error(ts.formatDiagnosticsWithColorAndContext(diagnostics, host));
@@ -45,26 +54,47 @@ function componentPages() {
     const example = componentExamples[name];
     if (!example) throw new Error(`Document the new component ${name} in component-examples.mjs.`);
     const parameter = signature.getParameters()[0];
-    const props = Object.fromEntries(checker.getPropertiesOfType(checker.getTypeOfSymbolAtLocation(parameter, source)).map((prop) => {
-      const type = checker.getTypeOfSymbolAtLocation(prop, source);
-      const display = checker.typeToString(type, source, ts.TypeFormatFlags.NoTruncation).replace(/import\("[^"]+"\)\./g, "").replace(/ \| undefined$/, "");
-      return [prop.name, {
-        type: display,
-        typeDescription: type.isUnion() && type.types.some((part) => part.isStringLiteral())
-          ? type.types.filter((part) => !(part.flags & ts.TypeFlags.Undefined)).map((part) => checker.typeToString(part)).join(" | ")
-          : display,
-        required: !(prop.flags & ts.SymbolFlags.Optional),
-        description: ts.displayPartsToString(prop.getDocumentationComment(checker)),
-      }];
-    }));
+    const props = Object.fromEntries(
+      checker.getPropertiesOfType(checker.getTypeOfSymbolAtLocation(parameter, source)).map((prop) => {
+        const type = checker.getTypeOfSymbolAtLocation(prop, source);
+        const display = checker
+          .typeToString(type, source, ts.TypeFormatFlags.NoTruncation)
+          .replace(/import\("[^"]+"\)\./g, "")
+          .replace(/ \| undefined$/, "");
+        return [
+          prop.name,
+          {
+            type: display,
+            typeDescription:
+              type.isUnion() && type.types.some((part) => part.isStringLiteral())
+                ? type.types
+                    .filter((part) => !(part.flags & ts.TypeFlags.Undefined))
+                    .map((part) => checker.typeToString(part))
+                    .join(" | ")
+                : display,
+            required: !(prop.flags & ts.SymbolFlags.Optional),
+            description: ts.displayPartsToString(prop.getDocumentationComment(checker)),
+          },
+        ];
+      }),
+    );
     if (!Object.keys(props).length) throw new Error(`Cannot resolve props for ${name}.`);
     const imports = [...new Set([...example[1].matchAll(/<([A-Z]\w*)/g)].map((match) => match[1]))];
-    pages.push({ title: name, group: "Components", url: `/docs/components/${slug(name)}/`,
-      description: example[0], example: `import { ${imports.join(", ")} } from "@pptx-ui/node";\n\n${example[1]}`, props,
-      toc: [{ title: "Example", url: "#example", depth: 2 }, { title: "Props", url: "#props", depth: 2 }],
+    pages.push({
+      title: name,
+      group: "Components",
+      url: `/docs/components/${slug(name)}/`,
+      description: example[0],
+      example: `import { ${imports.join(", ")} } from "@pptx-ui/node";\n\n${example[1]}`,
+      props,
+      toc: [
+        { title: "Example", url: "#example", depth: 2 },
+        { title: "Props", url: "#props", depth: 2 },
+      ],
     });
   }
-  if (pages.length !== Object.keys(componentExamples).length) throw new Error("Component examples disagree with the public exports.");
+  if (pages.length !== Object.keys(componentExamples).length)
+    throw new Error("Component examples disagree with the public exports.");
   return pages.sort((a, b) => a.title.localeCompare(b.title));
 }
 
@@ -77,8 +107,12 @@ export function docsCatalog() {
     entries.set(key, entry);
     return entry;
   }
-  for (const [title, [file, url]] of Object.entries(guides)) register(file, title, "Guides", url ?? `/docs/guides/${slug(title)}/`);
-  for (const name of readdirSync(join(root, "packages"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
+  for (const [title, [file, url]] of Object.entries(guides))
+    register(file, title, "Guides", url ?? `/docs/guides/${slug(title)}/`);
+  for (const name of readdirSync(join(root, "packages"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()) {
     const pkg = JSON.parse(readFileSync(join(root, "packages", name, "package.json"), "utf8"));
     if (!pkg.private) register(`packages/${name}/README.md`, pkg.name, "Packages", `/docs/packages/${name}/`);
   }
@@ -108,8 +142,14 @@ export function docsCatalog() {
         if (!href || /^[a-z]+:|^[/#]/i.test(href)) continue;
         const [path, hash] = href.split("#");
         const target = resolve(dirname(file), decodeURIComponent(path));
-        const doc = entries.get(target) ?? register(target, basename(target, extname(target)).replaceAll("_", " "), "Further reading",
-          `/docs/reference/${slug(target.slice(root.length))}/`);
+        const doc =
+          entries.get(target) ??
+          register(
+            target,
+            basename(target, extname(target)).replaceAll("_", " "),
+            "Further reading",
+            `/docs/reference/${slug(target.slice(root.length))}/`,
+          );
         child.attrSet("href", doc.url + (hash ? "#" + hash : ""));
       }
     }
@@ -125,6 +165,7 @@ export function docsCatalog() {
     return { title: group, group, url: `/docs/${group.toLowerCase()}/`, toc: [], html: `<ul>${links.join("")}</ul>` };
   });
   const home = pages.find((page) => page.url === "/docs/");
-  home.html += '<p>Browse the <a href="/docs/components/">component reference</a> for TSX examples and typed props, or find a library in the <a href="/docs/packages/">package reference</a>.</p>';
+  home.html +=
+    '<p>Browse the <a href="/docs/components/">component reference</a> for TSX examples and typed props, or find a library in the <a href="/docs/packages/">package reference</a>.</p>';
   return [...pages, ...components, ...indexes];
 }

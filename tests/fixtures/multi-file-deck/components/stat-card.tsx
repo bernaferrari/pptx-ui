@@ -10,7 +10,7 @@ export interface StatCardProps {
   readonly accent?: string;
 }
 
-export function StatCard({ id, label, value, accent = "111111" }: StatCardProps): RawElement {
+export function StatCard({ id, label, value }: StatCardProps): RawElement {
   return (
     <Column id={id} style={{ gap: 4 }}>
       <Text id={`${id}--value`} role="title">

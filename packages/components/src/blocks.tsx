@@ -18,7 +18,14 @@ export interface PatternFooter {
 
 function patternFooter(id: string, footer: PatternFooter | undefined, invert = false): RawElement | null {
   if (!footer?.left && !footer?.right) return null;
-  return <SlideFooter id={`${id}--footer`} invert={invert} {...(footer.left ? { left: footer.left } : {})} {...(footer.right ? { right: footer.right } : {})} /> as RawElement;
+  return (
+    <SlideFooter
+      id={`${id}--footer`}
+      invert={invert}
+      {...(footer.left ? { left: footer.left } : {})}
+      {...(footer.right ? { right: footer.right } : {})}
+    />
+  ) as RawElement;
 }
 
 export interface HeroSlideProps {
@@ -38,8 +45,22 @@ export interface HeroSlideProps {
 }
 
 /** A dark opening slide. Brand, badge, tags and code are all optional. */
-export function HeroSlide({ id, eyebrow, title, description, brand, badge, tags = [], code, footer }: HeroSlideProps): RawElement {
-  assertContentBudget("HeroSlide", { title, ...(description === undefined ? {} : { description }), itemCount: tags.length }, heroBudget);
+export function HeroSlide({
+  id,
+  eyebrow,
+  title,
+  description,
+  brand,
+  badge,
+  tags = [],
+  code,
+  footer,
+}: HeroSlideProps): RawElement {
+  assertContentBudget(
+    "HeroSlide",
+    { title, ...(description === undefined ? {} : { description }), itemCount: tags.length },
+    heroBudget,
+  );
   const darkOverride: ThemeOverride = {
     colors: {
       background: "081423",
@@ -55,32 +76,114 @@ export function HeroSlide({ id, eyebrow, title, description, brand, badge, tags 
   return (
     <Slide id={id} title={title} background="081423" style={{ padding: 48, gap: 24 }}>
       <ThemeProvider value={darkOverride}>
-        <Shape kind="ellipse" fill="123553" style={{ position: "absolute", right: -88, top: -118, width: 330, height: 330, opacity: 0.58, allowOutside: true }} />
-        <Shape kind="ellipse" fill="194C54" style={{ position: "absolute", right: 70, bottom: -150, width: 310, height: 310, opacity: 0.34, allowOutside: true }} />
+        <Shape
+          kind="ellipse"
+          fill="123553"
+          style={{
+            position: "absolute",
+            right: -88,
+            top: -118,
+            width: 330,
+            height: 330,
+            opacity: 0.58,
+            allowOutside: true,
+          }}
+        />
+        <Shape
+          kind="ellipse"
+          fill="194C54"
+          style={{
+            position: "absolute",
+            right: 70,
+            bottom: -150,
+            width: 310,
+            height: 310,
+            opacity: 0.34,
+            allowOutside: true,
+          }}
+        />
         {brand || badge ? (
           <Row style={{ alignItems: "center", justifyContent: "space-between", zIndex: 2 }}>
             {brand ? (
               <Row style={{ alignItems: "center", gap: 12 }}>
                 <Mark id={`${id}--brand-mark`} size={30} tone="primary" />
-                <Text id={`${id}--brand`} role="heading" style={{ color: "FFFFFF", fontSize: 16, maxLines: 1 }}>{brand}</Text>
+                <Text id={`${id}--brand`} role="heading" style={{ color: "FFFFFF", fontSize: 16, maxLines: 1 }}>
+                  {brand}
+                </Text>
               </Row>
-            ) : <Box />}
-            {badge ? <Pill id={`${id}--badge`} tone="primary" style={{ width: Math.max(80, badge.length * 7 + 26) }}>{badge}</Pill> : null}
+            ) : (
+              <Box />
+            )}
+            {badge ? (
+              <Pill id={`${id}--badge`} tone="primary" style={{ width: Math.max(80, badge.length * 7 + 26) }}>
+                {badge}
+              </Pill>
+            ) : null}
           </Row>
         ) : null}
 
         <Row style={{ flexGrow: 1, gap: 40, alignItems: code ? "center" : "end", zIndex: 2 }}>
           <Column style={{ flexGrow: 1.08, flexBasis: 0, gap: 16 }}>
-            {eyebrow ? <Text id={`${id}--eyebrow`} role="label" style={{ flexShrink: 0, color: "69E5CF", letterSpacing: 1.4 }}>{eyebrow}</Text> : null}
-            <Text id={`${id}--title`} role="display" style={{ flexShrink: 0, color: "FFFFFF", fontSize: code ? 44 : 54, minFontSize: 32, maxLines: 3, overflow: "shrink", textWrap: "balance" }}>{title}</Text>
-            {description ? <Text id={`${id}--description`} role="body" style={{ flexShrink: 0, maxWidth: 640, color: "B9CAD8", fontSize: 17, minFontSize: 14, lineHeight: 1.45, maxLines: 4, overflow: "shrink" }}>{description}</Text> : null}
+            {eyebrow ? (
+              <Text id={`${id}--eyebrow`} role="label" style={{ flexShrink: 0, color: "69E5CF", letterSpacing: 1.4 }}>
+                {eyebrow}
+              </Text>
+            ) : null}
+            <Text
+              id={`${id}--title`}
+              role="display"
+              style={{
+                flexShrink: 0,
+                color: "FFFFFF",
+                fontSize: code ? 44 : 54,
+                minFontSize: 32,
+                maxLines: 3,
+                overflow: "shrink",
+                textWrap: "balance",
+              }}
+            >
+              {title}
+            </Text>
+            {description ? (
+              <Text
+                id={`${id}--description`}
+                role="body"
+                style={{
+                  flexShrink: 0,
+                  maxWidth: 640,
+                  color: "B9CAD8",
+                  fontSize: 17,
+                  minFontSize: 14,
+                  lineHeight: 1.45,
+                  maxLines: 4,
+                  overflow: "shrink",
+                }}
+              >
+                {description}
+              </Text>
+            ) : null}
             {tags.length > 0 ? (
               <Row style={{ gap: 8, margin: [6, 0, 0, 0] }}>
-                {tags.map((tag, index) => <Pill id={`${id}--tag-${index + 1}`} tone={tagTones[index % tagTones.length]!} style={{ width: Math.max(64, tag.length * 6.6 + 26) }}>{tag}</Pill>)}
+                {tags.map((tag, index) => (
+                  <Pill
+                    id={`${id}--tag-${index + 1}`}
+                    tone={tagTones[index % tagTones.length]!}
+                    style={{ width: Math.max(64, tag.length * 6.6 + 26) }}
+                  >
+                    {tag}
+                  </Pill>
+                ))}
               </Row>
             ) : null}
           </Column>
-          {code ? <CodeBlock id={`${id}--code`} style={{ flexGrow: 0.92, flexBasis: 0, height: 300, shadow: token("shadows.lg") }}>{code}</CodeBlock> : null}
+          {code ? (
+            <CodeBlock
+              id={`${id}--code`}
+              style={{ flexGrow: 0.92, flexBasis: 0, height: 300, shadow: token("shadows.lg") }}
+            >
+              {code}
+            </CodeBlock>
+          ) : null}
         </Row>
         {patternFooter(id, footer === undefined ? undefined : { left: footer }, true)}
       </ThemeProvider>
@@ -93,32 +196,64 @@ export interface MetricGridSlideProps {
   eyebrow: string;
   title: string;
   description?: string;
-  metrics: Array<{ id: string; value: string; label: string; detail?: string; tone?: "primary" | "accent" | "info" | "warning" }>;
+  metrics: Array<{
+    id: string;
+    value: string;
+    label: string;
+    detail?: string;
+    tone?: "primary" | "accent" | "info" | "warning";
+  }>;
   page?: string;
   /** Optional footer text. No footer is drawn when omitted. */
   footer?: PatternFooter;
 }
 
-export function MetricGridSlide({ id, eyebrow, title, description, metrics, page, footer }: MetricGridSlideProps): RawElement {
+export function MetricGridSlide({
+  id,
+  eyebrow,
+  title,
+  description,
+  metrics,
+  page,
+  footer,
+}: MetricGridSlideProps): RawElement {
   const metricIds = new Set<string>();
   for (const metric of metrics) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(metric.id)) {
-      throw new Error(`MetricGridSlide metric id must be a non-empty stable segment using letters, numbers, "_", or "-"; received ${JSON.stringify(metric.id)}.`);
+      throw new Error(
+        `MetricGridSlide metric id must be a non-empty stable segment using letters, numbers, "_", or "-"; received ${JSON.stringify(metric.id)}.`,
+      );
     }
     if (metricIds.has(metric.id)) {
-      throw new Error(`MetricGridSlide metric ids must be unique within slide ${id}; duplicate ${JSON.stringify(metric.id)}.`);
+      throw new Error(
+        `MetricGridSlide metric ids must be unique within slide ${id}; duplicate ${JSON.stringify(metric.id)}.`,
+      );
     }
     metricIds.add(metric.id);
   }
-  assertContentBudget("MetricGridSlide", { title, ...(description === undefined ? {} : { description }), itemCount: metrics.length }, {
-    title: { maxCharacters: 82, maxWords: 13 },
-    description: { maxCharacters: 180, maxWords: 28 },
-    items: { min: 2, max: 4 },
-  });
+  assertContentBudget(
+    "MetricGridSlide",
+    { title, ...(description === undefined ? {} : { description }), itemCount: metrics.length },
+    {
+      title: { maxCharacters: 82, maxWords: 13 },
+      description: { maxCharacters: 180, maxWords: 28 },
+      items: { min: 2, max: 4 },
+    },
+  );
   return (
     <Slide id={id} title={title} style={{ padding: 44, gap: 28 }}>
-      <SlideHeader id={`${id}--header`} eyebrow={eyebrow} title={title} {...(description === undefined ? {} : { description })} {...(page === undefined ? {} : { page })} />
-      <Row id={`${id}--metrics--layout-wide`} role={patternRole(metricGridPattern)} style={{ flexGrow: 1, gap: 16, minHeight: 0 }}>
+      <SlideHeader
+        id={`${id}--header`}
+        eyebrow={eyebrow}
+        title={title}
+        {...(description === undefined ? {} : { description })}
+        {...(page === undefined ? {} : { page })}
+      />
+      <Row
+        id={`${id}--metrics--layout-wide`}
+        role={patternRole(metricGridPattern)}
+        style={{ flexGrow: 1, gap: 16, minHeight: 0 }}
+      >
         {metrics.map((metric) => (
           <MetricCard
             id={`${id}--metric-${metric.id}`}
@@ -139,21 +274,45 @@ export interface PipelineSlideProps {
   eyebrow: string;
   title: string;
   description?: string;
-  steps: Array<{ number: number; title: string; description: string; output?: string; tone?: "primary" | "accent" | "info" | "warning" | "danger" }>;
+  steps: Array<{
+    number: number;
+    title: string;
+    description: string;
+    output?: string;
+    tone?: "primary" | "accent" | "info" | "warning" | "danger";
+  }>;
   page?: string;
   /** Optional footer text. No footer is drawn when omitted. */
   footer?: PatternFooter;
 }
 
-export function PipelineSlide({ id, eyebrow, title, description, steps, page, footer }: PipelineSlideProps): RawElement {
-  assertContentBudget("PipelineSlide", { title, ...(description === undefined ? {} : { description }), itemCount: steps.length }, {
-    title: { maxCharacters: 80, maxWords: 13 },
-    description: { maxCharacters: 180, maxWords: 28 },
-    items: { min: 3, max: 4 },
-  });
+export function PipelineSlide({
+  id,
+  eyebrow,
+  title,
+  description,
+  steps,
+  page,
+  footer,
+}: PipelineSlideProps): RawElement {
+  assertContentBudget(
+    "PipelineSlide",
+    { title, ...(description === undefined ? {} : { description }), itemCount: steps.length },
+    {
+      title: { maxCharacters: 80, maxWords: 13 },
+      description: { maxCharacters: 180, maxWords: 28 },
+      items: { min: 3, max: 4 },
+    },
+  );
   return (
     <Slide id={id} title={title} style={{ padding: 44, gap: 26 }}>
-      <SlideHeader id={`${id}--header`} eyebrow={eyebrow} title={title} {...(description === undefined ? {} : { description })} {...(page === undefined ? {} : { page })} />
+      <SlideHeader
+        id={`${id}--header`}
+        eyebrow={eyebrow}
+        title={title}
+        {...(description === undefined ? {} : { description })}
+        {...(page === undefined ? {} : { page })}
+      />
       <Row id={`${id}--steps`} style={{ flexGrow: 1, gap: 36, minHeight: 0 }}>
         {steps.map((step, index) => (
           <StepCard
@@ -203,10 +362,14 @@ export function EvidenceGapContributionSlide({
   footerRight,
   page,
 }: EvidenceGapContributionSlideProps): RawElement {
-  assertContentBudget("EvidenceGapContributionSlide", { title, itemCount: evidence.length }, {
-    title: { maxCharacters: 70, maxWords: 11 },
-    items: { min: 2, max: 4 },
-  });
+  assertContentBudget(
+    "EvidenceGapContributionSlide",
+    { title, itemCount: evidence.length },
+    {
+      title: { maxCharacters: 70, maxWords: 11 },
+      items: { min: 2, max: 4 },
+    },
+  );
   const darkOverride: ThemeOverride = {
     colors: {
       background: "081423",
@@ -220,46 +383,146 @@ export function EvidenceGapContributionSlide({
   return (
     <Slide id={id} title={title} background="081423" style={{ padding: 40, gap: 18 }}>
       <ThemeProvider value={darkOverride}>
-        <SlideHeader id={`${id}--header`} eyebrow={eyebrow} title={title} {...(page === undefined ? {} : { page })} invert compact />
+        <SlideHeader
+          id={`${id}--header`}
+          eyebrow={eyebrow}
+          title={title}
+          {...(page === undefined ? {} : { page })}
+          invert
+          compact
+        />
         <Row style={{ flexGrow: 1, gap: 22 }}>
           <Column style={{ flexGrow: 1.22, flexBasis: 0, height: "100%", gap: 11, justifyContent: "center" }}>
             {evidence.map((item, index) => {
-              const badgeBackground: ColorValue = item.tone === "accent"
-                ? token("colors.accent")
-                : item.tone === "warning"
-                  ? token("colors.warning")
-                  : item.tone === "danger"
-                    ? token("colors.destructive")
-                    : token("colors.primary");
-              const badgeForeground: ColorValue = item.tone === "accent"
-                ? token("colors.accentForeground")
-                : item.tone === "warning"
-                  ? token("colors.warningForeground")
-                  : item.tone === "danger"
-                    ? token("colors.destructiveForeground")
-                    : token("colors.primaryForeground");
+              const badgeBackground: ColorValue =
+                item.tone === "accent"
+                  ? token("colors.accent")
+                  : item.tone === "warning"
+                    ? token("colors.warning")
+                    : item.tone === "danger"
+                      ? token("colors.destructive")
+                      : token("colors.primary");
+              const badgeForeground: ColorValue =
+                item.tone === "accent"
+                  ? token("colors.accentForeground")
+                  : item.tone === "warning"
+                    ? token("colors.warningForeground")
+                    : item.tone === "danger"
+                      ? token("colors.destructiveForeground")
+                      : token("colors.primaryForeground");
               return (
-                <Box id={`${id}-evidence-${index + 1}`} style={{ minHeight: 62, flexGrow: 1, maxHeight: 78, backgroundColor: "102033", borderColor: "385066", borderWidth: 1, borderRadius: token("radii.md"), padding: [12, 14] }}>
+                <Box
+                  id={`${id}-evidence-${index + 1}`}
+                  style={{
+                    minHeight: 62,
+                    flexGrow: 1,
+                    maxHeight: 78,
+                    backgroundColor: "102033",
+                    borderColor: "385066",
+                    borderWidth: 1,
+                    borderRadius: token("radii.md"),
+                    padding: [12, 14],
+                  }}
+                >
                   <Row style={{ width: "100%", height: "100%", gap: 13, alignItems: "center" }}>
-                    <Box style={{ width: 64, height: 30, backgroundColor: badgeBackground, borderRadius: token("radii.md"), alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                      <Text role="label" style={{ width: 54, height: 18, color: badgeForeground, textAlign: "center", verticalAlign: "middle", maxLines: 1, overflow: "shrink" }}>{item.badge}</Text>
+                    <Box
+                      style={{
+                        width: 64,
+                        height: 30,
+                        backgroundColor: badgeBackground,
+                        borderRadius: token("radii.md"),
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Text
+                        role="label"
+                        style={{
+                          width: 54,
+                          height: 18,
+                          color: badgeForeground,
+                          textAlign: "center",
+                          verticalAlign: "middle",
+                          maxLines: 1,
+                          overflow: "shrink",
+                        }}
+                      >
+                        {item.badge}
+                      </Text>
                     </Box>
-                    <Text role="body" style={{ flexGrow: 1, height: 42, color: "EFF5FA", fontSize: 13, minFontSize: 12, fontWeight: 600, maxLines: 3, overflow: "shrink" }}>{item.text}</Text>
+                    <Text
+                      role="body"
+                      style={{
+                        flexGrow: 1,
+                        height: 42,
+                        color: "EFF5FA",
+                        fontSize: 13,
+                        minFontSize: 12,
+                        fontWeight: 600,
+                        maxLines: 3,
+                        overflow: "shrink",
+                      }}
+                    >
+                      {item.text}
+                    </Text>
                   </Row>
                 </Box>
               );
             })}
           </Column>
           <Box style={{ width: 1, height: "100%", backgroundColor: "385066" }} />
-          <Surface tone="dark" style={{ flexGrow: 0.78, flexBasis: 0, height: "100%", padding: 22, gap: 14, borderColor: "6F8DA8", shadow: token("shadows.lg") }}>
-            <Pill tone="primary" style={{ width: 148 }}>Proposed contribution</Pill>
+          <Surface
+            tone="dark"
+            style={{
+              flexGrow: 0.78,
+              flexBasis: 0,
+              height: "100%",
+              padding: 22,
+              gap: 14,
+              borderColor: "6F8DA8",
+              shadow: token("shadows.lg"),
+            }}
+          >
+            <Pill tone="primary" style={{ width: 148 }}>
+              Proposed contribution
+            </Pill>
             <Mark size={56} tone="primary" />
-            <Text role="heading" style={{ height: 58, color: "FFFFFF", fontSize: 19, minFontSize: 17, maxLines: 3, overflow: "shrink" }}>{contributionTitle}</Text>
-            <Text role="body" style={{ flexGrow: 1, color: "C5D4E0", fontSize: 14, minFontSize: 12, lineHeight: 1.35, maxLines: 6, overflow: "shrink" }}>{contribution}</Text>
-            {validation ? <Text role="caption" style={{ height: 34, color: "8FA7BA", fontSize: 10, maxLines: 3, overflow: "shrink" }}>{validation}</Text> : null}
+            <Text
+              role="heading"
+              style={{ height: 58, color: "FFFFFF", fontSize: 19, minFontSize: 17, maxLines: 3, overflow: "shrink" }}
+            >
+              {contributionTitle}
+            </Text>
+            <Text
+              role="body"
+              style={{
+                flexGrow: 1,
+                color: "C5D4E0",
+                fontSize: 14,
+                minFontSize: 12,
+                lineHeight: 1.35,
+                maxLines: 6,
+                overflow: "shrink",
+              }}
+            >
+              {contribution}
+            </Text>
+            {validation ? (
+              <Text
+                role="caption"
+                style={{ height: 34, color: "8FA7BA", fontSize: 10, maxLines: 3, overflow: "shrink" }}
+              >
+                {validation}
+              </Text>
+            ) : null}
           </Surface>
         </Row>
-        {patternFooter(id, { ...(footerLeft ? { left: footerLeft } : {}), ...(footerRight ? { right: footerRight } : {}) }, true)}
+        {patternFooter(
+          id,
+          { ...(footerLeft ? { left: footerLeft } : {}), ...(footerRight ? { right: footerRight } : {}) },
+          true,
+        )}
       </ThemeProvider>
     </Slide>
   ) as RawElement;

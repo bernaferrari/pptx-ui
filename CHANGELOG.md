@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Themes are source you own, like shadcn/ui. `zincTheme`, `researchTheme` and `midnightTheme` are no longer exported. Run `pptx-ui add zinc-theme` (or `research-theme`, `midnight-theme`) to copy one into `themes/`. `pptx-ui add` now finds its registry without a flag. See ADR 0013.
+- The shadcn stylesheet importer moved from `@pptx-ui/tailwind/shadcn` to its own package, `@pptx-ui/shadcn`, and returns a theme for `<Deck theme>`. Tailwind decks expose any theme's colors and radii with `themeUtilities(theme)`.
+- Better defaults: slides space their children 24 pt apart (`theme.slide.gap`), tables default to 16 pt, numeric columns right-align unless `align` is set, and `Badge`, `CardTitle` and `CardDescription` no longer require an `id`.
+- Requires Node.js 24.15 or newer and pnpm 12.
+
 ### Added
 
 - Connectors are easier to read and more flexible. Arrowheads default to PowerPoint's large size, lines stop 4 pt short of each node (`gap`, or `from.gap` / `to.gap`), and a `center` endpoint attaches on the side facing the other node. New options: `routing="curved"`, rounded elbow bends (`radius`), `arrowSize` (`sm`, `md`, `lg`) and the `stealth`, `arrow` and `diamond` heads. Each routed connector exports as one native shape rather than one line per segment, and the HTML and PNG previews draw the same path and heads from shared geometry. Strokes follow Figma's line ends: round caps and joins, an open chevron by default (`endArrow="arrow"`), heads that scale with `width` (default 2 pt), dashes and round dots tuned for round caps, and filled heads with softened corners in the previews. Pass `endArrow="none"` for a plain line. Connectors that share a side of a node get their own ports instead of overlapping, and `Flowchart` fans a branching decision out from its top and bottom vertices.

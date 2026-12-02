@@ -62,7 +62,8 @@ export function resolveComputedStyle(style: BaseStyle | TextStyle, theme: Theme)
   }
   if (style.shadow !== undefined) {
     const resolved = resolveToken(theme, style.shadow);
-    if (typeof resolved === "object" && resolved !== null) output.shadow = resolved as NonNullable<ComputedStyle["shadow"]>;
+    if (typeof resolved === "object" && resolved !== null)
+      output.shadow = resolved as NonNullable<ComputedStyle["shadow"]>;
   }
   return output;
 }
@@ -110,19 +111,27 @@ export function resolveTable(node: NormalizedNode): NonNullable<LayoutNode["tabl
     columns: node.table.columns,
     header: node.table.header,
     ...(node.table.fontSize === undefined ? {} : { fontSize: node.table.fontSize }),
-    ...(node.table.headerFill === undefined ? {} : { headerFill: resolveColorToken(theme, node.table.headerFill, theme.colors.muted) }),
-    ...(node.table.headerColor === undefined ? {} : { headerColor: resolveColorToken(theme, node.table.headerColor, theme.colors.mutedForeground) }),
-    ...(node.table.borderColor === undefined ? {} : { borderColor: resolveColorToken(theme, node.table.borderColor, theme.colors.border) }),
+    ...(node.table.headerFill === undefined
+      ? {}
+      : { headerFill: resolveColorToken(theme, node.table.headerFill, theme.colors.muted) }),
+    ...(node.table.headerColor === undefined
+      ? {}
+      : { headerColor: resolveColorToken(theme, node.table.headerColor, theme.colors.mutedForeground) }),
+    ...(node.table.borderColor === undefined
+      ? {}
+      : { borderColor: resolveColorToken(theme, node.table.borderColor, theme.colors.border) }),
     ...(node.table.borderWidth === undefined ? {} : { borderWidth: node.table.borderWidth }),
     ...(node.table.borders === undefined ? {} : { borders: node.table.borders }),
     ...(node.table.striped === undefined ? {} : { striped: node.table.striped }),
-    rows: node.table.rows.map((row) => row.map((cell) => ({
-      text: cell.text,
-      ...(cell.align === undefined ? {} : { align: cell.align }),
-      ...(cell.bold === undefined ? {} : { bold: cell.bold }),
-      ...(cell.fill === undefined ? {} : { fill: resolveColorToken(theme, cell.fill, theme.colors.card) }),
-      ...(cell.color === undefined ? {} : { color: resolveColorToken(theme, cell.color, theme.colors.foreground) }),
-    }))),
+    rows: node.table.rows.map((row) =>
+      row.map((cell) => ({
+        text: cell.text,
+        ...(cell.align === undefined ? {} : { align: cell.align }),
+        ...(cell.bold === undefined ? {} : { bold: cell.bold }),
+        ...(cell.fill === undefined ? {} : { fill: resolveColorToken(theme, cell.fill, theme.colors.card) }),
+        ...(cell.color === undefined ? {} : { color: resolveColorToken(theme, cell.color, theme.colors.foreground) }),
+      })),
+    ),
   };
 }
 
@@ -157,7 +166,10 @@ export function transformText(text: string, transform: "none" | "uppercase" | "l
   return text;
 }
 
-export function contentBox(frame: { x: number; y: number; width: number; height: number }, style: BaseStyle): {
+export function contentBox(
+  frame: { x: number; y: number; width: number; height: number },
+  style: BaseStyle,
+): {
   x: number;
   y: number;
   width: number;

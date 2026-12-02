@@ -4,15 +4,12 @@
   "private": true,
   "description": "Architecture alpha for a React Email-style presentation compiler with optional Tailwind utilities, semantic themes, deterministic layout, native editable PPTX output, and presentation linting.",
   "license": "MIT",
-  "type": "module",
   "workspaces": [
     "packages/*",
     "examples/*",
     "website"
   ],
-  "engines": {
-    "node": "^24.15.0 || >=26"
-  },
+  "type": "module",
   "scripts": {
     "bootstrap:local": "node scripts/link-local-deps.mjs",
     "clean": "node scripts/clean.mjs",
@@ -35,7 +32,10 @@
     "studio:smoke": "npm run build && node scripts/studio-smoke.mjs",
     "pack:source": "node scripts/pack-source.mjs",
     "visual:example": "node scripts/render-example.mjs",
-    "verify:full": "npm run verify && npm run visual:example"
+    "verify:full": "npm run verify && npm run visual:example",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
     "@pptx-ui/cli": "workspace:*",
@@ -52,17 +52,23 @@
     "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/render-image": "workspace:*",
     "@pptx-ui/render-pptx": "workspace:*",
+    "@pptx-ui/shadcn": "workspace:*",
     "@pptx-ui/tailwind": "workspace:*",
     "@pptx-ui/testing": "workspace:*",
     "@pptx-ui/text": "workspace:*",
     "@types/node": "^26.6.11",
     "@typescript/typescript6": "^6.0.2",
     "jszip": "3.10.2",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
     "pptxgenjs": "4.0.1",
     "react": "^19.3.1",
     "sharp": "0.35.6",
     "typescript": "^7.0.2",
     "yoga-layout": "^3.2.1"
+  },
+  "engines": {
+    "node": "^24.15.0 || >=26"
   },
   "packageManager": "pnpm@12.25.1"
 }

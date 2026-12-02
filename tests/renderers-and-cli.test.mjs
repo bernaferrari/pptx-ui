@@ -27,13 +27,11 @@ test("CLI exposes stable help/version output and validates enum flags", () => {
   const version = execFileSync(process.execPath, [bin, "--version"], { encoding: "utf8" }).trim();
   assert.equal(version, "0.0.0-alpha.3");
 
-  const invalid = spawnSync(process.execPath, [
-    bin,
-    "lint",
-    resolve(root, "examples/research-deck/dist/deck.js"),
-    "--layout",
-    "browser",
-  ], { encoding: "utf8" });
+  const invalid = spawnSync(
+    process.execPath,
+    [bin, "lint", resolve(root, "examples/research-deck/dist/deck.js"), "--layout", "browser"],
+    { encoding: "utf8" },
+  );
   assert.notEqual(invalid.status, 0);
   assert.match(invalid.stderr, /--layout must be one of: static, yoga/u);
 });
@@ -41,13 +39,14 @@ test("CLI exposes stable help/version output and validates enum flags", () => {
 test("CLI build rejects output names that escape the requested directory", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cli-name-"));
   await assert.rejects(
-    () => buildDeck({
-      modulePath: resolve(root, "examples/research-deck/dist/deck.js"),
-      outputDirectory: directory,
-      name: "../outside",
-      layout: "static",
-      text: "heuristic",
-    }),
+    () =>
+      buildDeck({
+        modulePath: resolve(root, "examples/research-deck/dist/deck.js"),
+        outputDirectory: directory,
+        name: "../outside",
+        layout: "static",
+        text: "heuristic",
+      }),
     /single filename without path separators/u,
   );
 });
@@ -90,7 +89,11 @@ test("live preview server serves reloadable HTML and fixed artifact endpoints", 
 test("PPTX renderer keeps semantic objects native and normalizes risky SVG media", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-render-"));
   const svgPath = resolve(directory, "mark.svg");
-  await writeFile(svgPath, '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#176B68"/></svg>', "utf8");
+  await writeFile(
+    svgPath,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#176B68"/></svg>',
+    "utf8",
+  );
   const source = Deck({
     id: "render-deck",
     title: "Renderer smoke test",
@@ -101,7 +104,14 @@ test("PPTX renderer keeps semantic objects native and normalizes risky SVG media
       id: "render-slide",
       children: [
         Text({ id: "native-title", role: "title", style: { width: 220, height: 48 }, children: "Native text" }),
-        Image({ id: "safe-mark", src: "mark.svg", alt: "Compatibility mark", exportAs: "safe-raster", fit: "contain", style: { width: 64, height: 64 } }),
+        Image({
+          id: "safe-mark",
+          src: "mark.svg",
+          alt: "Compatibility mark",
+          exportAs: "safe-raster",
+          fit: "contain",
+          style: { width: 64, height: 64 },
+        }),
       ],
     }),
   });
@@ -127,7 +137,10 @@ test("PPTX renderer keeps semantic objects native and normalizes risky SVG media
   const manifest = JSON.parse(await readFile(resolve(directory, "smoke.manifest.json"), "utf8"));
   assert.equal(manifest.convertedAssets.length, 1);
   assert.equal(manifest.sourceRevision, compiled.deck.sourceRevision);
-  assert.equal(manifest.slides[0].nodes.some((node) => node.id === "native-title"), true);
+  assert.equal(
+    manifest.slides[0].nodes.some((node) => node.id === "native-title"),
+    true,
+  );
 
   const htmlPath = resolve(directory, "smoke.html");
   await renderHtml(compiled.deck, { outputPath: htmlPath, diagnostics: compiled.diagnostics, cwd: directory });
@@ -156,7 +169,11 @@ test("HTML renderer treats layout frames as absolute in the slide and local in n
       }),
     }),
   });
-  const compiled = compile(source, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer(), strict: true });
+  const compiled = compile(source, {
+    layoutEngine: new StaticLayoutEngine(),
+    textMeasurer: new HeuristicTextMeasurer(),
+    strict: true,
+  });
   await renderHtml(compiled.deck, { outputPath: resolve(directory, "nested.html") });
   const html = await readFile(resolve(directory, "nested.html"), "utf8");
   assert.match(html, /data-node-id="outer"[^>]*left:40px;top:30px/u);
@@ -166,7 +183,8 @@ test("HTML renderer treats layout frames as absolute in the slide and local in n
 
 test("image preparation applies compatibility policy equally to file and data-URL sources", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-data-image-policy-"));
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#176B68"/></svg>';
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#176B68"/></svg>';
   const svgDataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
   await writeFile(resolve(directory, "mark.svg"), svg, "utf8");
 
@@ -178,7 +196,12 @@ test("image preparation applies compatibility policy equally to file and data-UR
   assert.equal(nativeData.mediaType, "image/svg+xml");
 
   const portableData = await prepareImage(svgDataUrl, "native", "portable", directory);
-  const percentEncodedData = await prepareImage(`data:image/svg+xml,${encodeURIComponent(svg)}`, "native", "portable", directory);
+  const percentEncodedData = await prepareImage(
+    `data:image/svg+xml,${encodeURIComponent(svg)}`,
+    "native",
+    "portable",
+    directory,
+  );
   const portableFile = await prepareImage("mark.svg", "native", "portable", directory);
   const safeRasterData = await prepareImage(svgDataUrl, "safe-raster", "pptx-native", directory);
   for (const prepared of [portableData, percentEncodedData, portableFile, safeRasterData]) {
@@ -190,11 +213,26 @@ test("image preparation applies compatibility policy equally to file and data-UR
   }
 
   const modernFixtures = [
-    ["image/webp", await sharp({ create: { width: 2, height: 2, channels: 4, background: "#176B68" } }).webp().toBuffer()],
-    ["image/avif", await sharp({ create: { width: 2, height: 2, channels: 4, background: "#176B68" } }).avif().toBuffer()],
+    [
+      "image/webp",
+      await sharp({ create: { width: 2, height: 2, channels: 4, background: "#176B68" } })
+        .webp()
+        .toBuffer(),
+    ],
+    [
+      "image/avif",
+      await sharp({ create: { width: 2, height: 2, channels: 4, background: "#176B68" } })
+        .avif()
+        .toBuffer(),
+    ],
   ];
   for (const [mediaType, bytes] of modernFixtures) {
-    const prepared = await prepareImage(`data:${mediaType};base64,${bytes.toString("base64")}`, "native", "pptx-native", directory);
+    const prepared = await prepareImage(
+      `data:${mediaType};base64,${bytes.toString("base64")}`,
+      "native",
+      "pptx-native",
+      directory,
+    );
     assert.equal(prepared.converted, true);
     assert.equal(prepared.mediaType, "image/png");
     assert.match(prepared.data ?? "", /^data:image\/png;base64,/u);
@@ -203,7 +241,8 @@ test("image preparation applies compatibility policy equally to file and data-UR
 
 test("PPTX renderer converts risky data URLs to PNG and redacts their manifest payload", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-data-image-render-"));
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#176B68"/></svg>';
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#176B68"/></svg>';
   const payload = Buffer.from(svg).toString("base64");
   const sourceUrl = `data:image/svg+xml;base64,${payload}`;
   const source = Deck({
@@ -230,11 +269,13 @@ test("PPTX renderer converts risky data URLs to PNG and redacts their manifest p
   const pptxPath = resolve(directory, "data-image.pptx");
   const rendered = await renderPptx(compiled.deck, { outputPath: pptxPath, cwd: directory, writeManifest: true });
 
-  assert.deepEqual(rendered.convertedAssets, [{
-    nodeId: "data-image-mark",
-    source: "data:image/svg+xml;base64,[redacted]",
-    mediaType: "image/png",
-  }]);
+  assert.deepEqual(rendered.convertedAssets, [
+    {
+      nodeId: "data-image-mark",
+      source: "data:image/svg+xml;base64,[redacted]",
+      mediaType: "image/png",
+    },
+  ]);
   const manifestText = await readFile(resolve(directory, "data-image.manifest.json"), "utf8");
   const manifest = JSON.parse(manifestText);
   assert.deepEqual(manifest.convertedAssets, rendered.convertedAssets);
@@ -288,9 +329,8 @@ test("CLI services load the compiled showcase and validate the registry", async 
 
   const registry = await validateRegistry(resolve(root, "registry/registry.json"));
   assert.equal(registry.name, "pptx-ui-alpha");
-  assert.equal(registry.items, 10);
+  assert.equal(registry.items, 12);
 });
-
 
 test("Node convenience API writes PPTX and sidecars in one call", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-node-"));
@@ -299,7 +339,12 @@ test("Node convenience API writes PPTX and sidecars in one call", async () => {
     layout: { width: 320, height: 180 },
     children: Slide({
       id: "node-api-slide",
-      children: Text({ id: "node-api-title", role: "title", style: { width: 250, height: 50 }, children: "One-call render" }),
+      children: Text({
+        id: "node-api-title",
+        role: "title",
+        style: { width: 250, height: 50 },
+        children: "One-call render",
+      }),
     }),
   });
   const outputPath = resolve(directory, "one-call.pptx");
@@ -312,17 +357,21 @@ test("Node convenience API writes PPTX and sidecars in one call", async () => {
   assert.equal(result.outputPath, outputPath);
   assert.equal(result.manifestPath, resolve(directory, "one-call.manifest.json"));
   assert.match(await readFile(resolve(directory, "one-call.html"), "utf8"), /One-call render/u);
-  assert.equal(JSON.parse(await readFile(resolve(directory, "one-call.manifest.json"), "utf8")).sourceRevision, result.compile.deck.sourceRevision);
   assert.equal(
-    JSON.parse(await readFile(resolve(directory, "one-call.diagnostics.json"), "utf8"))
-      .diagnostics
-      .filter((diagnostic) => diagnostic.severity === "error")
-      .length,
+    JSON.parse(await readFile(resolve(directory, "one-call.manifest.json"), "utf8")).sourceRevision,
+    result.compile.deck.sourceRevision,
+  );
+  assert.equal(
+    JSON.parse(await readFile(resolve(directory, "one-call.diagnostics.json"), "utf8")).diagnostics.filter(
+      (diagnostic) => diagnostic.severity === "error",
+    ).length,
     0,
   );
-  assert.equal(JSON.parse(await readFile(resolve(directory, "one-call.layout.json"), "utf8")).sourceRevision, result.compile.deck.sourceRevision);
+  assert.equal(
+    JSON.parse(await readFile(resolve(directory, "one-call.layout.json"), "utf8")).sourceRevision,
+    result.compile.deck.sourceRevision,
+  );
 });
-
 
 test("CLI build sidecars include compatibility conversions and deterministic layout metadata", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cli-build-"));

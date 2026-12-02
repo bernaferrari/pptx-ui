@@ -22,31 +22,34 @@ import {
 } from "@pptx-ui/render-pptx";
 
 function sourceDocument() {
-  return toDeckSpec(Deck({
-    id: "owned-roundtrip-deck",
-    title: "Owned round trip",
-    layout: { width: 960, height: 540 },
-    theme: { slide: { padding: 24 } },
-    children: Slide({
-      id: "owned-roundtrip-slide",
-      children: [
-        Text({ id: "owned-roundtrip-title", role: "title", children: "Semantic source survives" }),
-        Table({
-          id: "owned-roundtrip-table",
-          columns: [{ header: "Tier" }, { header: "Result" }],
-          rows: [["Owned", "Lossless"]],
-          style: { width: 360, height: 100 },
-        }),
-        Chart({
-          id: "owned-roundtrip-chart",
-          kind: "bar",
-          categories: ["Source"],
-          series: [{ name: "Preserved", values: [1] }],
-          style: { width: 360, height: 160 },
-        }),
-      ],
+  return toDeckSpec(
+    Deck({
+      id: "owned-roundtrip-deck",
+      title: "Owned round trip",
+      layout: { width: 960, height: 540 },
+      theme: { slide: { padding: 24 } },
+      children: Slide({
+        id: "owned-roundtrip-slide",
+        children: [
+          Text({ id: "owned-roundtrip-title", role: "title", children: "Semantic source survives" }),
+          Table({
+            id: "owned-roundtrip-table",
+            columns: [{ header: "Tier" }, { header: "Result" }],
+            rows: [["Owned", "Lossless"]],
+            style: { width: 360, height: 100 },
+          }),
+          Chart({
+            id: "owned-roundtrip-chart",
+            kind: "bar",
+            categories: ["Source"],
+            series: [{ name: "Preserved", values: [1] }],
+            style: { width: 360, height: 160 },
+          }),
+        ],
+      }),
     }),
-  }), { source: "https://example.test/decks/owned-roundtrip" });
+    { source: "https://example.test/decks/owned-roundtrip" },
+  );
 }
 
 async function fixture(options = {}) {
@@ -59,15 +62,17 @@ async function fixture(options = {}) {
     text: "heuristic",
     lint: false,
     writeManifest: true,
-    ...(options.owned === false ? {} : {
-      embeddedSource: {
-        document,
-        target: "wide",
-        targetComposerVersion: 1,
-        patterns: [{ id: "metric-grid", version: 1 }],
-        externalSource: "https://example.test/decks/owned-roundtrip",
-      },
-    }),
+    ...(options.owned === false
+      ? {}
+      : {
+          embeddedSource: {
+            document,
+            target: "wide",
+            targetComposerVersion: 1,
+            patterns: [{ id: "metric-grid", version: 1 }],
+            externalSource: "https://example.test/decks/owned-roundtrip",
+          },
+        }),
   });
   return { bytes: await readFile(outputPath), directory, document, outputPath, result };
 }
@@ -105,10 +110,16 @@ test("owned PPTX embeds a deterministic canonical envelope and recovers exact De
   assert.equal(recovered.metadata.revision, document.provenance.revision);
   assert.equal(recovered.metadata.target, "wide");
   assert.deepEqual(recovered.metadata.patterns, [{ id: "metric-grid", version: 1 }]);
-  assert.deepEqual(Object.keys(recovered.document.structure.nodes).sort(), Object.keys(document.structure.nodes).sort());
+  assert.deepEqual(
+    Object.keys(recovered.document.structure.nodes).sort(),
+    Object.keys(document.structure.nodes).sort(),
+  );
 
   const first = serializeOwnedSourceEnvelope(document, { target: "wide", targetComposerVersion: 1 });
-  const second = serializeOwnedSourceEnvelope(JSON.parse(JSON.stringify(document)), { target: "wide", targetComposerVersion: 1 });
+  const second = serializeOwnedSourceEnvelope(JSON.parse(JSON.stringify(document)), {
+    target: "wide",
+    targetComposerVersion: 1,
+  });
   assert.deepEqual(first.xml, second.xml);
   assert.equal(first.envelope.payloadSha256, second.envelope.payloadSha256);
   assert.equal(result.pptx.embeddedSource.payloadSha256, first.envelope.payloadSha256);
@@ -131,7 +142,11 @@ test("owned PPTX embeds a deterministic canonical envelope and recovers exact De
     if (file.dir || name === "_rels/.rels" || name === "[Content_Types].xml") continue;
     const ownedFile = directlyEmbeddedZip.file(name);
     assert.ok(ownedFile, `owned package dropped existing part ${name}`);
-    assert.deepEqual(await ownedFile.async("uint8array"), await file.async("uint8array"), `owned embedding changed ${name}`);
+    assert.deepEqual(
+      await ownedFile.async("uint8array"),
+      await file.async("uint8array"),
+      `owned embedding changed ${name}`,
+    );
   }
 });
 
@@ -165,7 +180,10 @@ test("Studio export and bounded byte import preserve source in a fresh request",
     assert.equal(pptx.status, 200);
     const imported = await fetch(`${handle.url}/api/studio/imports/owned-pptx`, {
       method: "POST",
-      headers: { ...authorization, "content-type": "application/vnd.openxmlformats-officedocument.presentationml.presentation" },
+      headers: {
+        ...authorization,
+        "content-type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      },
       body: await pptx.blob(),
     });
     assert.equal(imported.status, 200);
@@ -183,19 +201,48 @@ test("Studio export and bounded byte import preserve source in a fresh request",
 test("owned reader distinguishes missing relationship, missing part, wrong content type, and duplicates", async () => {
   const { bytes } = await fixture();
   const cases = [
-    ["SOURCE_RELATIONSHIP_INVALID", async (zip) => {
-      zip.file("_rels/.rels", (await xml(zip, "_rels/.rels")).replace(/<Relationship[^>]+pptx-ui-deck-source\.xml"\/>/u, ""));
-    }],
-    ["SOURCE_RELATIONSHIP_INVALID", async (zip) => {
-      zip.file("_rels/.rels", (await xml(zip, "_rels/.rels")).replace('Target="customXml/pptx-ui-deck-source.xml"', 'Target="customXml/pptx-ui-deck-source.xml" TargetMode="External"'));
-    }],
-    ["SOURCE_PART_MISSING", async (zip) => { zip.remove(OWNED_SOURCE_PART_NAME); }],
-    ["SOURCE_CONTENT_TYPE_INVALID", async (zip) => {
-      zip.file("[Content_Types].xml", (await xml(zip, "[Content_Types].xml")).replace(OWNED_SOURCE_CONTENT_TYPE, "application/xml"));
-    }],
-    ["SOURCE_DUPLICATE", async (zip) => {
-      zip.file("customXml/duplicate-pptx-ui-source.xml", await xml(zip, OWNED_SOURCE_PART_NAME));
-    }],
+    [
+      "SOURCE_RELATIONSHIP_INVALID",
+      async (zip) => {
+        zip.file(
+          "_rels/.rels",
+          (await xml(zip, "_rels/.rels")).replace(/<Relationship[^>]+pptx-ui-deck-source\.xml"\/>/u, ""),
+        );
+      },
+    ],
+    [
+      "SOURCE_RELATIONSHIP_INVALID",
+      async (zip) => {
+        zip.file(
+          "_rels/.rels",
+          (await xml(zip, "_rels/.rels")).replace(
+            'Target="customXml/pptx-ui-deck-source.xml"',
+            'Target="customXml/pptx-ui-deck-source.xml" TargetMode="External"',
+          ),
+        );
+      },
+    ],
+    [
+      "SOURCE_PART_MISSING",
+      async (zip) => {
+        zip.remove(OWNED_SOURCE_PART_NAME);
+      },
+    ],
+    [
+      "SOURCE_CONTENT_TYPE_INVALID",
+      async (zip) => {
+        zip.file(
+          "[Content_Types].xml",
+          (await xml(zip, "[Content_Types].xml")).replace(OWNED_SOURCE_CONTENT_TYPE, "application/xml"),
+        );
+      },
+    ],
+    [
+      "SOURCE_DUPLICATE",
+      async (zip) => {
+        zip.file("customXml/duplicate-pptx-ui-source.xml", await xml(zip, OWNED_SOURCE_PART_NAME));
+      },
+    ],
   ];
   for (const [expected, mutate] of cases) {
     const result = await readOwnedPptx(await rewrite(bytes, mutate));
@@ -207,16 +254,40 @@ test("owned reader distinguishes missing relationship, missing part, wrong conte
 test("owned reader refuses altered payload/hash and unsupported envelope schema", async () => {
   const { bytes } = await fixture();
   const cases = [
-    ["PAYLOAD_HASH_MISMATCH", async (zip) => {
-      const source = await xml(zip, OWNED_SOURCE_PART_NAME);
-      zip.file(OWNED_SOURCE_PART_NAME, source.replace(/(<pptxui:payload encoding="base64">)([A-Za-z])/u, (_match, prefix, first) => `${prefix}${first === "A" ? "B" : "A"}`));
-    }],
-    ["PAYLOAD_HASH_MISMATCH", async (zip) => {
-      zip.file(OWNED_SOURCE_PART_NAME, (await xml(zip, OWNED_SOURCE_PART_NAME)).replace(/payloadSha256="[a-f0-9]{64}"/u, `payloadSha256="${"0".repeat(64)}"`));
-    }],
-    ["ENVELOPE_VERSION_UNSUPPORTED", async (zip) => {
-      zip.file(OWNED_SOURCE_PART_NAME, (await xml(zip, OWNED_SOURCE_PART_NAME)).replace('schemaVersion="1"', 'schemaVersion="2"'));
-    }],
+    [
+      "PAYLOAD_HASH_MISMATCH",
+      async (zip) => {
+        const source = await xml(zip, OWNED_SOURCE_PART_NAME);
+        zip.file(
+          OWNED_SOURCE_PART_NAME,
+          source.replace(
+            /(<pptxui:payload encoding="base64">)([A-Za-z])/u,
+            (_match, prefix, first) => `${prefix}${first === "A" ? "B" : "A"}`,
+          ),
+        );
+      },
+    ],
+    [
+      "PAYLOAD_HASH_MISMATCH",
+      async (zip) => {
+        zip.file(
+          OWNED_SOURCE_PART_NAME,
+          (await xml(zip, OWNED_SOURCE_PART_NAME)).replace(
+            /payloadSha256="[a-f0-9]{64}"/u,
+            `payloadSha256="${"0".repeat(64)}"`,
+          ),
+        );
+      },
+    ],
+    [
+      "ENVELOPE_VERSION_UNSUPPORTED",
+      async (zip) => {
+        zip.file(
+          OWNED_SOURCE_PART_NAME,
+          (await xml(zip, OWNED_SOURCE_PART_NAME)).replace('schemaVersion="1"', 'schemaVersion="2"'),
+        );
+      },
+    ],
   ];
   for (const [expected, mutate] of cases) {
     const result = await readOwnedPptx(await rewrite(bytes, mutate));
@@ -235,9 +306,12 @@ test("owned reader verifies semantic revision after a self-consistent payload re
     document.data["owned-roundtrip-title"] = "Altered with a matching SHA-256";
     const canonical = Buffer.from(JSON.stringify(document));
     const hash = createHash("sha256").update(canonical).digest("hex");
-    zip.file(OWNED_SOURCE_PART_NAME, source
-      .replace(/payloadSha256="[a-f0-9]{64}"/u, `payloadSha256="${hash}"`)
-      .replace(match[1], canonical.toString("base64")));
+    zip.file(
+      OWNED_SOURCE_PART_NAME,
+      source
+        .replace(/payloadSha256="[a-f0-9]{64}"/u, `payloadSha256="${hash}"`)
+        .replace(match[1], canonical.toString("base64")),
+    );
   });
   const result = await readOwnedPptx(altered);
   assert.equal(result.status, "invalid");
@@ -284,19 +358,27 @@ test("ZIP safety scan rejects traversal, duplicate names, encryption, bombs, and
 
 test("LibreOffice save preservation is probed without expanding the arbitrary-PPTX promise", async (t) => {
   const candidates = ["soffice", "/Applications/LibreOffice.app/Contents/MacOS/soffice", "/usr/bin/libreoffice"];
-  const executable = candidates.find((candidate) => spawnSync(candidate, ["--version"], { encoding: "utf8" }).status === 0);
+  const executable = candidates.find(
+    (candidate) => spawnSync(candidate, ["--version"], { encoding: "utf8" }).status === 0,
+  );
   if (!executable) {
     t.skip("LibreOffice is unavailable; proprietary viewers remain manual matrix entries.");
     return;
   }
   const { outputPath, directory } = await fixture();
   const converted = join(directory, "libreoffice");
-  const result = spawnSync(executable, ["--headless", "--convert-to", "pptx", "--outdir", converted, outputPath], { encoding: "utf8", timeout: 90_000 });
+  const result = spawnSync(executable, ["--headless", "--convert-to", "pptx", "--outdir", converted, outputPath], {
+    encoding: "utf8",
+    timeout: 90_000,
+  });
   if (result.status !== 0) {
     t.skip(`LibreOffice conversion unavailable in this environment: ${result.stderr}`);
     return;
   }
   const saved = await readFile(join(converted, "owned.pptx"));
   const recovered = await readOwnedPptx(saved);
-  assert.ok(recovered.status === "owned" || recovered.status === "no-source", "LibreOffice output must remain a safe PPTX tier");
+  assert.ok(
+    recovered.status === "owned" || recovered.status === "no-source",
+    "LibreOffice output must remain a safe PPTX tier",
+  );
 });

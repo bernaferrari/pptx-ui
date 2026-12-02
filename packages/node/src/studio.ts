@@ -19,13 +19,7 @@ import { renderPresentation, type LayoutSelection, type TextSelection } from "./
 export * from "./tsx-writeback.js";
 export * from "./template-bridge.js";
 
-export type PresentationRunArtifactKind =
-  | "pptx"
-  | "html"
-  | "manifest"
-  | "diagnostics"
-  | "layout"
-  | "deckspec";
+export type PresentationRunArtifactKind = "pptx" | "html" | "manifest" | "diagnostics" | "layout" | "deckspec";
 
 export interface PresentationRunArtifact {
   readonly kind: PresentationRunArtifactKind;
@@ -97,15 +91,19 @@ export async function renderPresentationRun(
     writeManifest: true,
     showFrames: options.showFrames ?? false,
     compression: options.compression ?? true,
-    ...(options.sourceDocument === undefined || options.ownedSource === undefined ? {} : {
-      embeddedSource: {
-        document: options.sourceDocument,
-        target: options.ownedSource.target,
-        targetComposerVersion: options.ownedSource.targetComposerVersion,
-        ...(options.ownedSource.patterns === undefined ? {} : { patterns: options.ownedSource.patterns }),
-        ...(options.ownedSource.externalSource === undefined ? {} : { externalSource: options.ownedSource.externalSource }),
-      },
-    }),
+    ...(options.sourceDocument === undefined || options.ownedSource === undefined
+      ? {}
+      : {
+          embeddedSource: {
+            document: options.sourceDocument,
+            target: options.ownedSource.target,
+            targetComposerVersion: options.ownedSource.targetComposerVersion,
+            ...(options.ownedSource.patterns === undefined ? {} : { patterns: options.ownedSource.patterns }),
+            ...(options.ownedSource.externalSource === undefined
+              ? {}
+              : { externalSource: options.ownedSource.externalSource }),
+          },
+        }),
   });
 
   const sourceDocument = options.sourceDocument ?? compiledDocument;
@@ -117,26 +115,42 @@ export async function renderPresentationRun(
       path: rendered.outputPath,
       mediaType: PPTX_MEDIA_TYPE,
     },
-    ...(rendered.previewPath === undefined ? [] : [{
-      kind: "html" as const,
-      path: rendered.previewPath,
-      mediaType: "text/html; charset=utf-8",
-    }]),
-    ...(rendered.manifestPath === undefined ? [] : [{
-      kind: "manifest" as const,
-      path: rendered.manifestPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
-    ...(rendered.diagnosticsPath === undefined ? [] : [{
-      kind: "diagnostics" as const,
-      path: rendered.diagnosticsPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
-    ...(rendered.layoutSnapshotPath === undefined ? [] : [{
-      kind: "layout" as const,
-      path: rendered.layoutSnapshotPath,
-      mediaType: "application/json; charset=utf-8",
-    }]),
+    ...(rendered.previewPath === undefined
+      ? []
+      : [
+          {
+            kind: "html" as const,
+            path: rendered.previewPath,
+            mediaType: "text/html; charset=utf-8",
+          },
+        ]),
+    ...(rendered.manifestPath === undefined
+      ? []
+      : [
+          {
+            kind: "manifest" as const,
+            path: rendered.manifestPath,
+            mediaType: "application/json; charset=utf-8",
+          },
+        ]),
+    ...(rendered.diagnosticsPath === undefined
+      ? []
+      : [
+          {
+            kind: "diagnostics" as const,
+            path: rendered.diagnosticsPath,
+            mediaType: "application/json; charset=utf-8",
+          },
+        ]),
+    ...(rendered.layoutSnapshotPath === undefined
+      ? []
+      : [
+          {
+            kind: "layout" as const,
+            path: rendered.layoutSnapshotPath,
+            mediaType: "application/json; charset=utf-8",
+          },
+        ]),
     {
       kind: "deckspec",
       path: deckSpecPath,
@@ -144,15 +158,25 @@ export async function renderPresentationRun(
     },
   ];
 
-  const artifacts = await Promise.all(candidates.map(async (artifact) => ({
-    ...artifact,
-    bytes: (await stat(artifact.path)).size,
-  })));
+  const artifacts = await Promise.all(
+    candidates.map(async (artifact) => ({
+      ...artifact,
+      bytes: (await stat(artifact.path)).size,
+    })),
+  );
 
-  if (artifacts.some((artifact) => {
-    const pathFromRun = relative(outputDirectory, artifact.path);
-    return pathFromRun === "" || pathFromRun === ".." || pathFromRun.startsWith("../") || pathFromRun.startsWith("..\\") || isAbsolute(pathFromRun);
-  })) {
+  if (
+    artifacts.some((artifact) => {
+      const pathFromRun = relative(outputDirectory, artifact.path);
+      return (
+        pathFromRun === "" ||
+        pathFromRun === ".." ||
+        pathFromRun.startsWith("../") ||
+        pathFromRun.startsWith("..\\") ||
+        isAbsolute(pathFromRun)
+      );
+    })
+  ) {
     throw new Error("renderPresentationRun produced an artifact outside its run directory.");
   }
 
@@ -166,19 +190,19 @@ export async function renderPresentationRun(
 
 export type OwnedPptxReadResult =
   | Readonly<{
-    status: "owned";
-    document: DeckSpec;
-    metadata: Readonly<{
-      schemaVersion: 1;
-      revision: string;
-      payloadSha256: string;
-      target: StudioTarget;
-      targetComposerVersion: number;
-      patterns: readonly OwnedSourcePatternVersion[];
-      generator: Readonly<{ package: string; version: string }>;
-      externalSource?: string;
-    }>;
-  }>
+      status: "owned";
+      document: DeckSpec;
+      metadata: Readonly<{
+        schemaVersion: 1;
+        revision: string;
+        payloadSha256: string;
+        target: StudioTarget;
+        targetComposerVersion: number;
+        patterns: readonly OwnedSourcePatternVersion[];
+        generator: Readonly<{ package: string; version: string }>;
+        externalSource?: string;
+      }>;
+    }>
   | Readonly<{ status: "no-source" }>
   | Readonly<{ status: "invalid"; code: OwnedPptxInvalidCode | "DECKSPEC_REVISION_MISMATCH"; message: string }>;
 

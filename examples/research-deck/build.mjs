@@ -17,6 +17,10 @@ const result = await renderPresentation(deck, {
 
 const errors = result.compile.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
 const warnings = result.compile.diagnostics.filter((diagnostic) => diagnostic.severity === "warning");
-console.log(`Built ${result.compile.stats.slideCount} slides / ${result.compile.stats.nodeCount} nodes in ${result.compile.stats.durationMs.toFixed(1)}ms.`);
-console.log(`${errors.length} errors; ${warnings.length} warnings; ${result.compile.stats.overflowCount} overflows; ${result.pptx.convertedAssets.length} converted assets.`);
+console.log(
+  `Built ${result.compile.stats.slideCount} slides / ${result.compile.stats.nodeCount} nodes in ${result.compile.stats.durationMs.toFixed(1)}ms.`,
+);
+console.log(
+  `${errors.length} errors; ${warnings.length} warnings; ${result.compile.stats.overflowCount} overflows; ${result.pptx.convertedAssets.length} converted assets.`,
+);
 if (errors.length > 0) process.exitCode = 1;

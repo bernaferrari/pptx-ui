@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { compile } from "@pptx-ui/core";
-import { Box, Chart, Column, Deck, Image, Line, Row, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
+import { Box, Chart, Deck, Image, Line, Row, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
 import { StaticLayoutEngine, YogaLayoutEngine, YogaUnavailableError } from "@pptx-ui/layout";
 import { renderPresentation } from "@pptx-ui/node";
 import { createLayoutEngine } from "@pptx-ui/cli";
@@ -19,7 +19,7 @@ function fixtureDeck() {
   return Deck({
     id: "flex-deck",
     layout: { width: 400, height: 240 },
-    theme: { slide: { padding: 0 } },
+    theme: { slide: { padding: 0, gap: 0 } },
     children: Slide({
       id: "flex-slide",
       style: { padding: 0 },
@@ -77,10 +77,7 @@ function framesOf(deck) {
 }
 
 function assertNear(actual, expected, label) {
-  assert.ok(
-    Math.abs(actual - expected) <= TOLERANCE,
-    `${label}: expected ${expected} ± ${TOLERANCE}, got ${actual}`,
-  );
+  assert.ok(Math.abs(actual - expected) <= TOLERANCE, `${label}: expected ${expected} ± ${TOLERANCE}, got ${actual}`);
 }
 
 function semanticFixtureDeck() {
@@ -90,7 +87,7 @@ function semanticFixtureDeck() {
     layout: { width: 720, height: 600 },
     theme: {
       colors: { chart1: "13579B", chart2: "2468AC" },
-      slide: { padding: 0 },
+      slide: { padding: 0, gap: 0 },
     },
     children: Slide({
       id: "semantic-parity-slide",
@@ -176,11 +173,16 @@ function semanticFixtureDeck() {
           }),
           Table({
             id: "semantic-table",
-            columns: [{ header: "Metric", width: 100 }, { header: "Value", width: 80, align: "right" }],
-            rows: [[
-              { text: "Growth", fill: "EAF2FF", color: "102030", bold: true },
-              { text: "42%", align: "right" },
-            ]],
+            columns: [
+              { header: "Metric", width: 100 },
+              { header: "Value", width: 80, align: "right" },
+            ],
+            rows: [
+              [
+                { text: "Growth", fill: "EAF2FF", color: "102030", bold: true },
+                { text: "42%", align: "right" },
+              ],
+            ],
             header: true,
             fontSize: 11,
             headerFill: "223344",
@@ -252,7 +254,7 @@ const corpus = [
     deck: Deck({
       id: "col-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "col-slide",
         style: { padding: 0, justifyContent: "space-between" },
@@ -273,7 +275,7 @@ const corpus = [
     deck: Deck({
       id: "align-deck",
       layout: { width: 300, height: 100 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "align-slide",
         style: { padding: 0, flexDirection: "row", alignItems: "center", height: 100 },
@@ -289,7 +291,7 @@ const corpus = [
     deck: Deck({
       id: "nest-deck",
       layout: { width: 400, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "nest-slide",
         style: { padding: 0 },
@@ -310,7 +312,7 @@ const corpus = [
     deck: Deck({
       id: "min-deck",
       layout: { width: 200, height: 80 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "min-slide",
         style: { padding: 0, flexDirection: "row" },
@@ -330,7 +332,7 @@ const corpus = [
     deck: Deck({
       id: "gap-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "gap-slide",
         style: { padding: 0, gap: 20 },
@@ -349,7 +351,7 @@ const corpus = [
     deck: Deck({
       id: "around-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "around-slide",
         style: { padding: 0, justifyContent: "space-around" },
@@ -372,7 +374,7 @@ const corpus = [
     deck: Deck({
       id: "even-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "even-slide",
         style: { padding: 0, justifyContent: "space-evenly" },
@@ -394,7 +396,7 @@ const corpus = [
     deck: Deck({
       id: "end-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "end-slide",
         style: { padding: 0, justifyContent: "end" },
@@ -413,7 +415,7 @@ const corpus = [
     deck: Deck({
       id: "align-end-deck",
       layout: { width: 300, height: 100 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "align-end-slide",
         style: { padding: 0, flexDirection: "row", alignItems: "end", height: 100 },
@@ -429,7 +431,7 @@ const corpus = [
     deck: Deck({
       id: "pad-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "pad-slide",
         style: { padding: 0 },
@@ -451,7 +453,7 @@ const corpus = [
     deck: Deck({
       id: "margin-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "margin-slide",
         style: { padding: 0 },
@@ -471,7 +473,7 @@ const corpus = [
     deck: Deck({
       id: "abs-rb-deck",
       layout: { width: 200, height: 120 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "abs-rb-slide",
         style: { padding: 0 },
@@ -495,7 +497,7 @@ const corpus = [
     deck: Deck({
       id: "grow-ratio-deck",
       layout: { width: 300, height: 80 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "grow-ratio-slide",
         style: { padding: 0, flexDirection: "row" },
@@ -515,7 +517,7 @@ const corpus = [
     deck: Deck({
       id: "max-deck",
       layout: { width: 300, height: 80 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "max-slide",
         style: { padding: 0, flexDirection: "row" },
@@ -534,7 +536,7 @@ const corpus = [
     deck: Deck({
       id: "rowgap-deck",
       layout: { width: 200, height: 200 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "rowgap-slide",
         style: { padding: 0, rowGap: 15 },
@@ -553,7 +555,7 @@ const corpus = [
     deck: Deck({
       id: "self-deck",
       layout: { width: 300, height: 100 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "self-slide",
         style: { padding: 0, flexDirection: "row", alignItems: "stretch", height: 100 },
@@ -570,7 +572,7 @@ const corpus = [
     deck: Deck({
       id: "nested-row-deck",
       layout: { width: 240, height: 120 },
-      theme: { slide: { padding: 0 } },
+      theme: { slide: { padding: 0, gap: 0 } },
       children: Slide({
         id: "nested-row-slide",
         style: { padding: 0 },
@@ -611,7 +613,7 @@ test("Yoga and static agree on an expanded Flexbox corpus", async () => {
   try {
     yoga = await YogaLayoutEngine.create();
   } catch (error) {
-    const message = error instanceof Error ? error.stack ?? error.message : String(error);
+    const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
     await writeFile(`${SCRATCH}/yoga-load.txt`, `${message}\n`, "utf8");
     for (const fixture of corpus) {
       const compiled = compile(fixture.deck, { layoutEngine: staticEngine, textMeasurer: measurer, lint: false });
@@ -695,9 +697,12 @@ test("Yoga and static engines agree on the supported Flexbox subset", async () =
   try {
     yoga = await YogaLayoutEngine.create();
   } catch (error) {
-    const message = error instanceof YogaUnavailableError
-      ? error.stack ?? error.message
-      : error instanceof Error ? error.stack ?? error.message : String(error);
+    const message =
+      error instanceof YogaUnavailableError
+        ? (error.stack ?? error.message)
+        : error instanceof Error
+          ? (error.stack ?? error.message)
+          : String(error);
     await writeFile(`${SCRATCH}/yoga-load.txt`, `${message}\n`, "utf8");
     assert.equal(staticCompiled.stats.layoutEngine, "static-flex-alpha");
     assertNear(staticFrames.left.width, 145, "fallback grow-left.width");

@@ -119,5 +119,7 @@ export function nearestSurvivingNodeId(
 }
 
 export function editableTextNodes(document: DeckSpec, slideId: string): readonly DeckSpecNode[] {
-  return descendants(document, slideId).filter((node) => node.type === "text" && boundText(document, node.id) !== undefined);
+  return descendants(document, slideId).filter(
+    (node) => node.type === "text" && boundText(document, node.id) !== undefined,
+  );
 }

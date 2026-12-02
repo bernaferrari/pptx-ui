@@ -44,11 +44,11 @@ surface until exact and approximate features are named and tested.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/renderers-and-cli.test.mjs tests/native-table-chart.test.mjs tests/viewer-matrix.test.mjs` | all pass |
-| Visual example | `npm run visual:example` | LibreOffice render exits 0; montage generated |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose        | Command                                                                                                       | Expected on success                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Focused tests  | `node --test tests/renderers-and-cli.test.mjs tests/native-table-chart.test.mjs tests/viewer-matrix.test.mjs` | all pass                                      |
+| Visual example | `npm run visual:example`                                                                                      | LibreOffice render exits 0; montage generated |
+| Full gate      | `npm run bootstrap:local && npm run verify`                                                                   | exit 0                                        |
 
 ## Scope
 
@@ -107,7 +107,7 @@ PowerPoint/Slides/Keynote unverified unless real evidence exists.
 
 - [ ] Every public primitive/property has a conformance classification.
 - [ ] Arc, arrows, table theme defaults, and legend positions are implemented or
-  explicitly diagnosed/classified.
+      explicitly diagnosed/classified.
 - [ ] Exact rows have HTML and OOXML assertions.
 - [ ] Approximate native features are labeled in artifacts/product copy.
 - [ ] Visual and full gates pass; plan 019 is marked `DONE`.

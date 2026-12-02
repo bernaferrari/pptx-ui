@@ -39,10 +39,7 @@ const REACT_FRAGMENT = Symbol.for("react.fragment");
 const REACT_MEMO = Symbol.for("react.memo");
 const REACT_FORWARD_REF = Symbol.for("react.forward_ref");
 
-type TreeTransform = (
-  props: Readonly<Record<string, unknown>>,
-  children: readonly RawChild[],
-) => RawChild;
+type TreeTransform = (props: Readonly<Record<string, unknown>>, children: readonly RawChild[]) => RawChild;
 
 export interface ReactElementLike {
   type: unknown;
@@ -52,9 +49,7 @@ export interface ReactElementLike {
   _source?: { fileName?: string; lineNumber?: number; columnNumber?: number };
 }
 
-export type ReactHostComponent<Props extends object> = ((
-  props: Props & { children?: ReactNode },
-) => ReactNode) & {
+export type ReactHostComponent<Props extends object> = ((props: Props & { children?: ReactNode }) => ReactNode) & {
   readonly [HOST]: PrimitiveType;
   readonly displayName: string;
 };
@@ -87,39 +82,31 @@ export const Notes = host<NotesProps>("notes", "PptxNotes");
 export const Table = host<TableProps>("table", "PptxTable");
 export const Chart = host<ChartProps>("chart", "PptxChart");
 
-export const PresentationThemeContext: Context<ThemeOverride | undefined> = createContext<
-  ThemeOverride | undefined
->(undefined);
+export const PresentationThemeContext: Context<ThemeOverride | undefined> = createContext<ThemeOverride | undefined>(
+  undefined,
+);
 
 export function useTheme(): ThemeOverride | undefined {
   return useContext(PresentationThemeContext);
 }
 
 export function ThemeProvider({ value, children }: ThemeScopeProps & { children?: ReactNode }): ReactElement {
-  return createElement(
-    PresentationThemeContext.Provider,
-    { value },
-    createElement(ThemeScope, { value }, children),
-  );
+  return createElement(PresentationThemeContext.Provider, { value }, createElement(ThemeScope, { value }, children));
 }
 
 export function Row(props: BoxProps & { children?: ReactNode }): ReactElement {
   const { children, style, ...rest } = props;
-  return createElement(Box, { ...rest, style: { flexDirection: "row", ...(style ?? {}) } }, children);
+  return createElement(Box, { ...rest, style: { flexDirection: "row", ...style } }, children);
 }
 
 export function Column(props: BoxProps & { children?: ReactNode }): ReactElement {
   const { children, style, ...rest } = props;
-  return createElement(Box, { ...rest, style: { flexDirection: "column", ...(style ?? {}) } }, children);
+  return createElement(Box, { ...rest, style: { flexDirection: "column", ...style } }, children);
 }
 
 export function Stack(props: BoxProps & { children?: ReactNode }): ReactElement {
   const { children, style, ...rest } = props;
-  return createElement(
-    Box,
-    { ...rest, style: { position: "relative", allowOverlap: true, ...(style ?? {}) } },
-    children,
-  );
+  return createElement(Box, { ...rest, style: { position: "relative", allowOverlap: true, ...style } }, children);
 }
 
 const semanticHosts: Readonly<Record<PrimitiveType, ReactHostComponent<object>>> = {
@@ -145,11 +132,19 @@ const semanticHosts: Readonly<Record<PrimitiveType, ReactHostComponent<object>>>
  */
 export function semanticToReactNode(value: unknown): ReactNode {
   if (Array.isArray(value)) return value.map((child) => semanticToReactNode(child));
-  if (value === null || value === undefined || typeof value === "boolean"
-    || typeof value === "string" || typeof value === "number") return value as ReactNode;
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "boolean" ||
+    typeof value === "string" ||
+    typeof value === "number"
+  )
+    return value as ReactNode;
   if (isValidElement(value)) return value;
   if (!isPptxElement(value)) {
-    throw new Error("semanticToReactNode expected a PPTX UI semantic element, React element, primitive child, or array.");
+    throw new Error(
+      "semanticToReactNode expected a PPTX UI semantic element, React element, primitive child, or array.",
+    );
   }
   const component = semanticHosts[value.type];
   const children = value.children.map((child) => semanticToReactNode(child));
@@ -196,28 +191,34 @@ export function Grid({
   const cells = flattenGridChildren(children);
   const rowCount = rows ?? Math.max(1, Math.ceil(cells.length / columns));
   if (cells.length > columns * rowCount) {
-    throw new Error(`Grid received ${cells.length} cells but ${columns} × ${rowCount} only allows ${columns * rowCount}.`);
+    throw new Error(
+      `Grid received ${cells.length} cells but ${columns} × ${rowCount} only allows ${columns * rowCount}.`,
+    );
   }
   const rowElements: ReactElement[] = [];
   for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
     const columnElements: ReactElement[] = [];
     for (let columnIndex = 0; columnIndex < columns; columnIndex += 1) {
       const child = cells[rowIndex * columns + columnIndex];
-      columnElements.push(createElement(
-        Box,
-        { style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, ...(cellStyle ?? {}) } },
-        child ?? null,
-      ));
+      columnElements.push(
+        createElement(
+          Box,
+          { style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, ...cellStyle } },
+          child ?? null,
+        ),
+      );
     }
-    rowElements.push(createElement(
-      Row,
-      { style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap } },
-      ...columnElements,
-    ));
+    rowElements.push(
+      createElement(
+        Row,
+        { style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap } },
+        ...columnElements,
+      ),
+    );
   }
   return createElement(
     Column,
-    { ...props, style: { minWidth: 0, minHeight: 0, rowGap, ...(props.style ?? {}) } },
+    { ...props, style: { minWidth: 0, minHeight: 0, rowGap, ...props.style } },
     ...rowElements,
   );
 }
@@ -227,10 +228,12 @@ function isElementLike(value: unknown): value is ReactElementLike {
 }
 
 function isPptxElement(value: unknown): value is RawElement {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as RawElement).$$typeof === PPTX_UI_ELEMENT
+  );
 }
 
 function childrenArray(value: unknown): unknown[] {
@@ -255,7 +258,7 @@ function treeTransformOf(type: unknown): TreeTransform | undefined {
   if ((typeof type !== "function" && typeof type !== "object") || type === null) return undefined;
   const candidate = type as { [PPTX_UI_TREE_TRANSFORM]?: unknown };
   return typeof candidate[PPTX_UI_TREE_TRANSFORM] === "function"
-    ? candidate[PPTX_UI_TREE_TRANSFORM] as TreeTransform
+    ? (candidate[PPTX_UI_TREE_TRANSFORM] as TreeTransform)
     : undefined;
 }
 
@@ -290,7 +293,9 @@ function convert(value: unknown, stack: string[]): RawChild {
   if (typeof value === "string" || typeof value === "number") return value;
   if (isPptxElement(value)) return value;
   if (!isElementLike(value)) {
-    throw new Error(`Unsupported React child at ${stack.join(" > ") || "root"}. Expected a React element, string, number, array, or null.`);
+    throw new Error(
+      `Unsupported React child at ${stack.join(" > ") || "root"}. Expected a React element, string, number, array, or null.`,
+    );
   }
 
   let type = unwrapReactType(value.type);
@@ -320,9 +325,10 @@ function convert(value: unknown, stack: string[]): RawChild {
   }
 
   if (typeof type === "function") {
-    const name = (type as { displayName?: string; name?: string }).displayName
-      ?? (type as { name?: string }).name
-      ?? "AnonymousComponent";
+    const name =
+      (type as { displayName?: string; name?: string }).displayName ??
+      (type as { name?: string }).name ??
+      "AnonymousComponent";
     try {
       const rendered = (type as (props: Record<string, unknown>) => unknown)(value.props);
       const converted = convert(rendered, [...stack, name]);
@@ -353,7 +359,7 @@ function coerceReactElement(value: unknown): ReactElement {
   return createElement(
     value.type as never,
     key === undefined ? props : { ...props, key },
-    ...(children === undefined ? [] : childrenArray(children)) as never[],
+    ...((children === undefined ? [] : childrenArray(children)) as never[]),
   );
 }
 

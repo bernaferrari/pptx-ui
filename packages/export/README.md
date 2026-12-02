@@ -10,11 +10,14 @@ From the built alpha checkout, save this as `report.mjs` at the repository root 
 import { writeFile } from "node:fs/promises";
 import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
 
-const deck = Deck({ id: "library", children: Slide({
-  id: "attendance",
-  style: { padding: 48 },
-  children: Text({ id: "visits", role: "title", children: "610 library visits this week" }),
-}) });
+const deck = Deck({
+  id: "library",
+  children: Slide({
+    id: "attendance",
+    style: { padding: 48 },
+    children: Text({ id: "visits", role: "title", children: "610 library visits this week" }),
+  }),
+});
 
 const { bytes } = await renderToPptx(deck);
 await writeFile("report.pptx", bytes);
@@ -27,15 +30,15 @@ Put the [weekly report handler](examples/weekly-report.mjs) on your Node server 
 Use an ordinary link in the client. A static report needs only `<a href="/reports/weekly?week=2026-W47">Download PowerPoint</a>`. For a week picker, share this URL builder and bind the current selection in your template.
 
 ```js
-const reportUrl = week => "/reports/weekly?" + new URLSearchParams({ week });
+const reportUrl = (week) => "/reports/weekly?" + new URLSearchParams({ week });
 ```
 
-| Client | Link with the selected week |
-| --- | --- |
-| React state | `<a href={reportUrl(week)}>Download PowerPoint</a>` |
-| Vue ref in a template | `<a :href="reportUrl(week)">Download PowerPoint</a>` |
+| Client                       | Link with the selected week                             |
+| ---------------------------- | ------------------------------------------------------- |
+| React state                  | `<a href={reportUrl(week)}>Download PowerPoint</a>`     |
+| Vue ref in a template        | `<a :href="reportUrl(week)">Download PowerPoint</a>`    |
 | Angular signal in a template | `<a [href]="reportUrl(week())">Download PowerPoint</a>` |
-| Solid signal | `<a href={reportUrl(week())}>Download PowerPoint</a>` |
+| Solid signal                 | `<a href={reportUrl(week())}>Download PowerPoint</a>`   |
 
 Keep the exporter server-side. The browser only needs the download URL. The default font measurer uses a native Skia binary, so deploy on a supported Node platform with the fonts your deck uses.
 
@@ -45,10 +48,12 @@ Keep the exporter server-side. The browser only needs the download URL. The defa
 
 ```js
 const { bytes, mediaType } = await renderToPptx(deck);
-return new Response(bytes, { headers: {
-  "Content-Type": mediaType,
-  "Content-Disposition": 'attachment; filename="report.pptx"',
-} });
+return new Response(bytes, {
+  headers: {
+    "Content-Type": mediaType,
+    "Content-Disposition": 'attachment; filename="report.pptx"',
+  },
+});
 ```
 
 For React-authored slides, import `renderToPptx` and the slide components from `@pptx-ui/node`. It accepts JSX and returns the same result.

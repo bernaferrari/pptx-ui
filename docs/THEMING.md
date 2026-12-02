@@ -114,7 +114,7 @@ import { token } from "@pptx-ui/core";
     borderRadius: token("radii.lg"),
     shadow: token("shadows.md"),
   }}
-/>
+/>;
 ```
 
 Tokens resolve during layout and do not leak into renderer code.

@@ -6,7 +6,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 for (const parent of ["packages", "examples"]) {
   const parentPath = resolve(root, parent);
   let entries = [];
-  try { entries = await readdir(parentPath, { withFileTypes: true }); } catch {}
+  try {
+    entries = await readdir(parentPath, { withFileTypes: true });
+  } catch {}
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     await rm(resolve(parentPath, entry.name, "dist"), { recursive: true, force: true });

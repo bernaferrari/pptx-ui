@@ -16,7 +16,8 @@ const exact: Readonly<Record<string, DiagnosticGuidance>> = Object.freeze({
   }),
   "text/small-font": Object.freeze({
     whatHappened: "The fitted text reached a font size that may be hard to read in a presentation.",
-    howToFix: "Remove copy, split the content, or increase the available area so the compiler can keep a readable size.",
+    howToFix:
+      "Remove copy, split the content, or increase the available area so the compiler can keep a readable size.",
   }),
   DECKSPEC_REVISION_MISMATCH: Object.freeze({
     whatHappened: "The source revision and semantic graph no longer describe the same document.",
@@ -51,7 +52,9 @@ const exact: Readonly<Record<string, DiagnosticGuidance>> = Object.freeze({
 export function guidanceForDiagnostic(diagnostic: Pick<Diagnostic, "code" | "message">): DiagnosticGuidance {
   const known = exact[diagnostic.code];
   if (known) return known;
-  if (/duplicate|missing[-_ ]?id|invalid-document|DECKSPEC_INVALID/iu.test(`${diagnostic.code} ${diagnostic.message}`)) {
+  if (
+    /duplicate|missing[-_ ]?id|invalid-document|DECKSPEC_INVALID/iu.test(`${diagnostic.code} ${diagnostic.message}`)
+  ) {
     return {
       whatHappened: "The semantic graph cannot address every object with one stable ID.",
       howToFix: "Add or repair the named ID in source; IDs must be explicit, unique, and stable across targets.",
@@ -60,7 +63,8 @@ export function guidanceForDiagnostic(diagnostic: Pick<Diagnostic, "code" | "mes
   if (/asset|image|media|unsupported.*(?:format|profile)/iu.test(`${diagnostic.code} ${diagnostic.message}`)) {
     return {
       whatHappened: "The asset cannot be emitted safely for this compatibility target.",
-      howToFix: "Use a local supported asset, embed PNG/JPEG, or choose a profile that documents the required normalization.",
+      howToFix:
+        "Use a local supported asset, embed PNG/JPEG, or choose a profile that documents the required normalization.",
     };
   }
   if (/revision|stale/iu.test(`${diagnostic.code} ${diagnostic.message}`)) {

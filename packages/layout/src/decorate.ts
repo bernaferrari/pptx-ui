@@ -6,13 +6,7 @@ import {
   type NormalizedNode,
   type TextMeasurer,
 } from "@pptx-ui/core";
-import {
-  resolveChart,
-  resolveComputedStyle,
-  resolveTable,
-  resolveTextVisuals,
-  transformText,
-} from "./style.js";
+import { resolveChart, resolveComputedStyle, resolveTable, resolveTextVisuals, transformText } from "./style.js";
 
 function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasurer): ComputedText {
   const visuals = resolveTextVisuals(node);

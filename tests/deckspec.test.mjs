@@ -91,26 +91,35 @@ test("DeckSpec is JSON-safe, separates structure/data/assets/provenance, and com
 
 test("JSX and React authoring paths emit equivalent DeckSpec documents", () => {
   const jsxDocument = toDeckSpec(sharedDeck("Hello from both runtimes"), { source: "jsx" });
-  const reactDocument = renderReactDeck(createElement(
-    ReactDeck,
-    { id: "shared-deck", title: "Shared", layout: { width: 320, height: 180 }, theme: { slide: { padding: 0 } } },
+  const reactDocument = renderReactDeck(
     createElement(
-      ReactSlide,
-      { id: "shared-slide", style: { padding: 0 } },
-      createElement(ReactText, { id: "shared-title", role: "title", style: { width: 280, height: 42 } }, "Hello from both runtimes"),
-      createElement(ReactImage, {
-        id: "shared-mark",
-        src: "assets/mark.svg",
-        alt: "Mark",
-        exportAs: "safe-raster",
-        style: { width: 40, height: 40 },
-      }),
+      ReactDeck,
+      { id: "shared-deck", title: "Shared", layout: { width: 320, height: 180 }, theme: { slide: { padding: 0 } } },
+      createElement(
+        ReactSlide,
+        { id: "shared-slide", style: { padding: 0 } },
+        createElement(
+          ReactText,
+          { id: "shared-title", role: "title", style: { width: 280, height: 42 } },
+          "Hello from both runtimes",
+        ),
+        createElement(ReactImage, {
+          id: "shared-mark",
+          src: "assets/mark.svg",
+          alt: "Mark",
+          exportAs: "safe-raster",
+          style: { width: 40, height: 40 },
+        }),
+      ),
     ),
-  ));
+  );
 
   assert.equal(jsxDocument.data["shared-title"], reactDocument.data["shared-title"]);
   assert.equal(jsxDocument.structure.rootId, reactDocument.structure.rootId);
-  assert.deepEqual(jsxDocument.structure.nodes["shared-slide"].childIds, reactDocument.structure.nodes["shared-slide"].childIds);
+  assert.deepEqual(
+    jsxDocument.structure.nodes["shared-slide"].childIds,
+    reactDocument.structure.nodes["shared-slide"].childIds,
+  );
 });
 
 test("DeckSpec rejects semantic children inside Text and Notes instead of discarding them", () => {
@@ -127,10 +136,11 @@ test("DeckSpec rejects semantic children inside Text and Notes instead of discar
   });
   assert.throws(
     () => toDeckSpec(invalidText),
-    (error) => error?.name === "AuthoringError"
-      && /Text elements may only contain strings or numbers\./u.test(error.message)
-      && /decks\/invalid\.tsx:12/u.test(error.message)
-      && /<Text id="invalid-text">/u.test(error.message),
+    (error) =>
+      error?.name === "AuthoringError" &&
+      /Text elements may only contain strings or numbers\./u.test(error.message) &&
+      /decks\/invalid\.tsx:12/u.test(error.message) &&
+      /<Text id="invalid-text">/u.test(error.message),
   );
 
   const invalidNotes = Deck({
@@ -145,22 +155,23 @@ test("DeckSpec rejects semantic children inside Text and Notes instead of discar
   });
   assert.throws(
     () => toDeckSpec(invalidNotes),
-    (error) => error?.name === "AuthoringError"
-      && /<Notes id="invalid-notes">/u.test(error.message),
+    (error) => error?.name === "AuthoringError" && /<Notes id="invalid-notes">/u.test(error.message),
   );
 });
 
 test("DeckSpec retains valid nested text arrays and numeric children", () => {
-  const document = toDeckSpec(Deck({
-    id: "valid-text-deck",
-    children: Slide({
-      id: "valid-text-slide",
-      children: [
-        Text({ id: "valid-text", children: ["Count: ", [3, false, null], true] }),
-        Notes({ id: "valid-notes", children: ["Page ", [4, undefined]] }),
-      ],
+  const document = toDeckSpec(
+    Deck({
+      id: "valid-text-deck",
+      children: Slide({
+        id: "valid-text-slide",
+        children: [
+          Text({ id: "valid-text", children: ["Count: ", [3, false, null], true] }),
+          Notes({ id: "valid-notes", children: ["Page ", [4, undefined]] }),
+        ],
+      }),
     }),
-  }));
+  );
 
   assert.equal(document.data["valid-text"], "Count: 3");
   assert.equal(document.data["valid-notes"], "Page 4");
@@ -179,11 +190,13 @@ test("serialized insert/replace patches apply to a DeckSpec and inverse restores
     schemaVersion: DECK_PATCH_SCHEMA_VERSION,
     id: "spec-replace",
     baseRevision: document.provenance.revision,
-    operations: [{
-      type: "replace-node",
-      targetId: "shared-title",
-      node: serializeRawElement(replacement),
-    }],
+    operations: [
+      {
+        type: "replace-node",
+        targetId: "shared-title",
+        node: serializeRawElement(replacement),
+      },
+    ],
   };
   const transported = JSON.parse(JSON.stringify(envelope));
   const applied = applyDeckPatch(document, transported);
@@ -196,15 +209,19 @@ test("serialized insert/replace patches apply to a DeckSpec and inverse restores
     schemaVersion: DECK_PATCH_SCHEMA_VERSION,
     id: "spec-insert",
     baseRevision: applied.document.provenance.revision,
-    operations: [{
-      type: "insert-child",
-      parentId: "shared-slide",
-      index: 1,
-      node: serializeRawElement(Box({
-        id: "note-box",
-        children: Text({ id: "note-text", children: "Inserted" }),
-      })),
-    }],
+    operations: [
+      {
+        type: "insert-child",
+        parentId: "shared-slide",
+        index: 1,
+        node: serializeRawElement(
+          Box({
+            id: "note-box",
+            children: Text({ id: "note-text", children: "Inserted" }),
+          }),
+        ),
+      },
+    ],
   });
   assert.ok(inserted.document.structure.nodes["note-box"]);
   assert.equal(inserted.document.data["note-text"], "Inserted");
@@ -217,16 +234,18 @@ test("serialized insert/replace patches apply to a DeckSpec and inverse restores
 });
 
 test("the Node facade compiles a DeckSpec without extra package imports", async () => {
-  const document = toDeckSpec(Deck({
-    id: "facade-deck",
-    layout: { width: 320, height: 180 },
-    theme: { slide: { padding: 0 } },
-    children: Slide({
-      id: "facade-slide",
-      style: { padding: 0 },
-      children: Text({ id: "facade-title", children: "Facade compile" }),
+  const document = toDeckSpec(
+    Deck({
+      id: "facade-deck",
+      layout: { width: 320, height: 180 },
+      theme: { slide: { padding: 0 } },
+      children: Slide({
+        id: "facade-slide",
+        style: { padding: 0 },
+        children: Text({ id: "facade-title", children: "Facade compile" }),
+      }),
     }),
-  }));
+  );
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-spec-"));
   const result = await renderPresentation(document, {
     outputPath: join(dir, "deck.pptx"),
@@ -249,7 +268,13 @@ test("DeckSpec persists element keys across a JSON round trip and keeps revision
       id: "keyed-slide",
       style: { padding: 0 },
       children: [
-        Text({ id: "keyed-title", role: "title", style: { width: 280, height: 42 }, children: "Keyed child", key: "hero" }),
+        Text({
+          id: "keyed-title",
+          role: "title",
+          style: { width: 280, height: 42 },
+          children: "Keyed child",
+          key: "hero",
+        }),
         Text({ id: "keyed-note", style: { width: 280, height: 42 }, children: "Also keyed", key: "note" }),
       ],
     }),
@@ -273,14 +298,16 @@ test("DeckSpec preserves images in reusable masters and placeholder content", ()
   const source = Deck({
     id: "master-roundtrip-deck",
     layout: { width: 320, height: 180 },
-    masters: [{
-      id: "brand",
-      name: "Brand",
-      width: 320,
-      height: 180,
-      children: [Image({ id: "master-mark", src: "assets/master.svg", alt: "Master mark" })],
-      placeholders: [{ id: "hero", kind: "media", x: 20, y: 20, width: 100, height: 80 }],
-    }],
+    masters: [
+      {
+        id: "brand",
+        name: "Brand",
+        width: 320,
+        height: 180,
+        children: [Image({ id: "master-mark", src: "assets/master.svg", alt: "Master mark" })],
+        placeholders: [{ id: "hero", kind: "media", x: 20, y: 20, width: 100, height: 80 }],
+      },
+    ],
     children: Slide({
       id: "master-slide",
       master: "brand",
@@ -299,12 +326,28 @@ test("DeckSpec preserves images in reusable masters and placeholder content", ()
   const repeated = Deck({
     ...source.props,
     children: [
-      Slide({ id: "master-slide-1", master: "brand", placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) } }),
-      Slide({ id: "master-slide-2", master: "brand", placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) } }),
+      Slide({
+        id: "master-slide-1",
+        master: "brand",
+        placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) },
+      }),
+      Slide({
+        id: "master-slide-2",
+        master: "brand",
+        placeholderContent: { hero: Image({ id: "hero-image", src: "assets/hero.svg", alt: "Hero" }) },
+      }),
     ],
   });
-  const compiled = compile(repeated, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer(), lint: false });
-  const ids = compiled.deck.slides.flatMap((slide) => slide.nodes.flatMap(function walk(node) { return [node.id, ...node.children.flatMap(walk)]; }));
+  const compiled = compile(repeated, {
+    layoutEngine: new StaticLayoutEngine(),
+    textMeasurer: new HeuristicTextMeasurer(),
+    lint: false,
+  });
+  const ids = compiled.deck.slides.flatMap((slide) =>
+    slide.nodes.flatMap(function walk(node) {
+      return [node.id, ...node.children.flatMap(walk)];
+    }),
+  );
   assert.equal(new Set(ids).size, ids.length, "expanded master nodes have unique ids across slides");
 });
 
@@ -332,12 +375,26 @@ test("normalization fails instead of dropping unsupported chart options or place
       children: Chart({ kind: "line", stacked: true, categories: ["A"], series: [{ name: "S", values: [1] }] }),
     }),
   });
-  assert.throws(() => compile(invalidChart, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }), /CHA001/u);
+  assert.throws(
+    () => compile(invalidChart, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }),
+    /CHA001/u,
+  );
 
   const invalidPlaceholder = Deck({
     id: "invalid-placeholder-deck",
     masters: [{ id: "brand", name: "Brand", width: 320, height: 180, children: [], placeholders: [] }],
-    children: Slide({ id: "invalid-placeholder-slide", master: "brand", placeholderContent: { missing: Text({ children: "Dropped?" }) } }),
+    children: Slide({
+      id: "invalid-placeholder-slide",
+      master: "brand",
+      placeholderContent: { missing: Text({ children: "Dropped?" }) },
+    }),
   });
-  assert.throws(() => compile(invalidPlaceholder, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }), /unknown placeholder/u);
+  assert.throws(
+    () =>
+      compile(invalidPlaceholder, {
+        layoutEngine: new StaticLayoutEngine(),
+        textMeasurer: new HeuristicTextMeasurer(),
+      }),
+    /unknown placeholder/u,
+  );
 });

@@ -27,6 +27,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Lint and format
+        run: pnpm lint && pnpm format:check
+
       - name: Verify (clean, bootstrap, build, test, example)
         run: pnpm verify
 

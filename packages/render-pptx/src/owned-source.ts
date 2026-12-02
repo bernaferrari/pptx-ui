@@ -8,10 +8,13 @@ export const OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION = 1 as const;
 export const OWNED_SOURCE_NAMESPACE = "https://pptx-ui.dev/ns/owned-deck-source/v1" as const;
 export const OWNED_SOURCE_PART_NAME = "customXml/pptx-ui-deck-source.xml" as const;
 export const OWNED_SOURCE_PROPERTIES_PART_NAME = "customXml/pptx-ui-deck-source-properties.xml" as const;
-export const OWNED_SOURCE_RELATIONSHIP_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" as const;
-export const OWNED_SOURCE_PROPERTIES_RELATIONSHIP_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" as const;
+export const OWNED_SOURCE_RELATIONSHIP_TYPE =
+  "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" as const;
+export const OWNED_SOURCE_PROPERTIES_RELATIONSHIP_TYPE =
+  "http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" as const;
 export const OWNED_SOURCE_CONTENT_TYPE = "application/vnd.pptx-ui.deckspec+xml" as const;
-export const OWNED_SOURCE_PROPERTIES_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.customXmlProperties+xml" as const;
+export const OWNED_SOURCE_PROPERTIES_CONTENT_TYPE =
+  "application/vnd.openxmlformats-officedocument.customXmlProperties+xml" as const;
 export const OWNED_SOURCE_MAX_PAYLOAD_BYTES = 5 * 1024 * 1024;
 
 const PACKAGE_RELATIONSHIPS_PART = "_rels/.rels";
@@ -94,7 +97,10 @@ const defaultLimits: Required<OwnedPptxSafetyLimits> = Object.freeze({
 });
 
 class OwnedPackageError extends Error {
-  constructor(readonly code: OwnedPptxInvalidCode, message: string) {
+  constructor(
+    readonly code: OwnedPptxInvalidCode,
+    message: string,
+  ) {
     super(message);
     this.name = "OwnedPackageError";
   }
@@ -152,8 +158,10 @@ function assertPortableDocument(document: DeckSpec, externalSource: string | und
   if (externalSource !== undefined && !isPortableExternalSource(externalSource)) {
     throw new Error("Owned PPTX externalSource must be an http(s) URI, never a local path.");
   }
-  if (document.provenance.source !== undefined
-    && (/^file:/iu.test(document.provenance.source) || /^(?:[A-Za-z]:[\\/]|[\\/]{1,2})/u.test(document.provenance.source))) {
+  if (
+    document.provenance.source !== undefined &&
+    (/^file:/iu.test(document.provenance.source) || /^(?:[A-Za-z]:[\\/]|[\\/]{1,2})/u.test(document.provenance.source))
+  ) {
     throw new Error("Owned PPTX cannot embed a DeckSpec containing an absolute local source path.");
   }
   for (const asset of Object.values(document.assets)) {
@@ -162,11 +170,19 @@ function assertPortableDocument(document: DeckSpec, externalSource: string | und
   }
 }
 
-function normalizePatterns(patterns: readonly OwnedSourcePatternVersion[] | undefined): readonly OwnedSourcePatternVersion[] {
-  const result = [...(patterns ?? [])].sort((left, right) => left.id.localeCompare(right.id) || left.version - right.version);
+function normalizePatterns(
+  patterns: readonly OwnedSourcePatternVersion[] | undefined,
+): readonly OwnedSourcePatternVersion[] {
+  const result = [...(patterns ?? [])].sort(
+    (left, right) => left.id.localeCompare(right.id) || left.version - right.version,
+  );
   const ids = new Set<string>();
   for (const pattern of result) {
-    if (!/^[a-z0-9][a-z0-9._-]{0,127}$/u.test(pattern.id) || !Number.isSafeInteger(pattern.version) || pattern.version <= 0) {
+    if (
+      !/^[a-z0-9][a-z0-9._-]{0,127}$/u.test(pattern.id) ||
+      !Number.isSafeInteger(pattern.version) ||
+      pattern.version <= 0
+    ) {
       throw new Error("Owned PPTX pattern metadata is invalid.");
     }
     if (ids.has(pattern.id)) throw new Error(`Owned PPTX pattern metadata contains duplicate id ${pattern.id}.`);
@@ -193,7 +209,9 @@ export function createOwnedSourceEnvelope(document: DeckSpec, metadata: OwnedSou
   }
   const canonicalPayload = canonicalDeckSpecBytes(document);
   if (canonicalPayload.byteLength > OWNED_SOURCE_MAX_PAYLOAD_BYTES) {
-    throw new Error(`Owned PPTX DeckSpec exceeds the ${OWNED_SOURCE_MAX_PAYLOAD_BYTES}-byte uncompressed payload limit.`);
+    throw new Error(
+      `Owned PPTX DeckSpec exceeds the ${OWNED_SOURCE_MAX_PAYLOAD_BYTES}-byte uncompressed payload limit.`,
+    );
   }
   const generator = metadata.generator ?? { package: "@pptx-ui/render-pptx", version: "0.0.0-alpha.3" };
   if (!generator.package || !generator.version) throw new Error("Owned PPTX generator metadata is required.");
@@ -219,14 +237,20 @@ const xmlBuilder = new XMLBuilder({
   suppressEmptyNode: true,
 });
 
-export function serializeOwnedSourceEnvelope(document: DeckSpec, metadata: OwnedSourceMetadata): {
+export function serializeOwnedSourceEnvelope(
+  document: DeckSpec,
+  metadata: OwnedSourceMetadata,
+): {
   readonly envelope: OwnedSourceEnvelope;
   readonly xml: Uint8Array;
 } {
   const envelope = createOwnedSourceEnvelope(document, metadata);
-  const patterns = envelope.patterns.length === 0
-    ? undefined
-    : { "pptxui:pattern": envelope.patterns.map((pattern) => ({ "@_id": pattern.id, "@_version": pattern.version })) };
+  const patterns =
+    envelope.patterns.length === 0
+      ? undefined
+      : {
+          "pptxui:pattern": envelope.patterns.map((pattern) => ({ "@_id": pattern.id, "@_version": pattern.version })),
+        };
   const source = {
     "?xml": { "@_version": "1.0", "@_encoding": "UTF-8", "@_standalone": "yes" },
     "pptxui:ownedDeckSource": {
@@ -243,7 +267,9 @@ export function serializeOwnedSourceEnvelope(document: DeckSpec, metadata: Owned
         "@_version": envelope.generator.version,
       },
       ...(patterns === undefined ? {} : { "pptxui:patterns": patterns }),
-      ...(envelope.externalSource === undefined ? {} : { "pptxui:provenance": { "@_externalSource": envelope.externalSource } }),
+      ...(envelope.externalSource === undefined
+        ? {}
+        : { "pptxui:provenance": { "@_externalSource": envelope.externalSource } }),
       "pptxui:payload": {
         "@_encoding": "base64",
         "#text": Buffer.from(envelope.canonicalPayload).toString("base64"),
@@ -265,7 +291,9 @@ function xmlParser(): XMLParser {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
 }
 
 function asArray(value: unknown): readonly unknown[] {
@@ -273,13 +301,15 @@ function asArray(value: unknown): readonly unknown[] {
 }
 
 function requiredString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length === 0) throw new OwnedPackageError("ENVELOPE_INVALID", `Owned PPTX envelope ${field} is missing.`);
+  if (typeof value !== "string" || value.length === 0)
+    throw new OwnedPackageError("ENVELOPE_INVALID", `Owned PPTX envelope ${field} is missing.`);
   return value;
 }
 
 function positiveInteger(value: unknown, field: string): number {
   const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) throw new OwnedPackageError("ENVELOPE_INVALID", `Owned PPTX envelope ${field} is invalid.`);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0)
+    throw new OwnedPackageError("ENVELOPE_INVALID", `Owned PPTX envelope ${field} is invalid.`);
   return parsed;
 }
 
@@ -290,8 +320,12 @@ function strictBase64(value: string): Uint8Array {
   return Buffer.from(value, "base64");
 }
 
-function parseEnvelope(xml: Uint8Array, limits: Required<OwnedPptxSafetyLimits>): { document: unknown; envelope: OwnedSourceEnvelope } {
-  if (xml.byteLength > limits.maxEnvelopeBytes) throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX source envelope exceeds the size limit.");
+function parseEnvelope(
+  xml: Uint8Array,
+  limits: Required<OwnedPptxSafetyLimits>,
+): { document: unknown; envelope: OwnedSourceEnvelope } {
+  if (xml.byteLength > limits.maxEnvelopeBytes)
+    throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX source envelope exceeds the size limit.");
   let parsed: unknown;
   try {
     parsed = xmlParser().parse(utf8Decoder.decode(xml));
@@ -304,11 +338,17 @@ function parseEnvelope(xml: Uint8Array, limits: Required<OwnedPptxSafetyLimits>)
   }
   const schemaVersion = positiveInteger(root["@_schemaVersion"], "schemaVersion");
   if (schemaVersion !== OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION) {
-    throw new OwnedPackageError("ENVELOPE_VERSION_UNSUPPORTED", `Unsupported owned PPTX envelope schema version ${schemaVersion}.`);
+    throw new OwnedPackageError(
+      "ENVELOPE_VERSION_UNSUPPORTED",
+      `Unsupported owned PPTX envelope schema version ${schemaVersion}.`,
+    );
   }
   const deckSpecSchemaVersion = positiveInteger(root["@_deckSpecSchemaVersion"], "deckSpecSchemaVersion");
   if (deckSpecSchemaVersion !== DECK_SPEC_SCHEMA_VERSION || root["@_deckSpecFormat"] !== DECK_SPEC_FORMAT) {
-    throw new OwnedPackageError("ENVELOPE_VERSION_UNSUPPORTED", "Owned PPTX contains an unsupported DeckSpec schema or format.");
+    throw new OwnedPackageError(
+      "ENVELOPE_VERSION_UNSUPPORTED",
+      "Owned PPTX contains an unsupported DeckSpec schema or format.",
+    );
   }
   const target = root["@_target"];
   if (target !== "wide" && target !== "standard" && target !== "portrait") {
@@ -319,7 +359,8 @@ function parseEnvelope(xml: Uint8Array, limits: Required<OwnedPptxSafetyLimits>)
     throw new OwnedPackageError("ENVELOPE_INVALID", "Owned PPTX payload encoding is invalid.");
   }
   const canonicalPayload = strictBase64(requiredString(payloadNode["#text"], "payload"));
-  if (canonicalPayload.byteLength > limits.maxPayloadBytes) throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX DeckSpec payload exceeds the size limit.");
+  if (canonicalPayload.byteLength > limits.maxPayloadBytes)
+    throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX DeckSpec payload exceeds the size limit.");
   const payloadSha256 = requiredString(root["@_payloadSha256"], "payloadSha256");
   if (!/^[a-f0-9]{64}$/u.test(payloadSha256) || sha256(canonicalPayload) !== payloadSha256) {
     throw new OwnedPackageError("PAYLOAD_HASH_MISMATCH", "Owned PPTX DeckSpec payload hash does not match.");
@@ -352,7 +393,10 @@ function parseEnvelope(xml: Uint8Array, limits: Required<OwnedPptxSafetyLimits>)
   });
   const provenance = asRecord(root["pptxui:provenance"]);
   const externalSource = provenance?.["@_externalSource"];
-  if (externalSource !== undefined && (typeof externalSource !== "string" || !isPortableExternalSource(externalSource))) {
+  if (
+    externalSource !== undefined &&
+    (typeof externalSource !== "string" || !isPortableExternalSource(externalSource))
+  ) {
     throw new OwnedPackageError("ENVELOPE_INVALID", "Owned PPTX external-source provenance is not portable.");
   }
   const envelope: OwnedSourceEnvelope = Object.freeze({
@@ -375,12 +419,14 @@ function parseEnvelope(xml: Uint8Array, limits: Required<OwnedPptxSafetyLimits>)
 }
 
 function readUint16(view: DataView, offset: number): number {
-  if (offset < 0 || offset + 2 > view.byteLength) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP metadata is truncated.");
+  if (offset < 0 || offset + 2 > view.byteLength)
+    throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP metadata is truncated.");
   return view.getUint16(offset, true);
 }
 
 function readUint32(view: DataView, offset: number): number {
-  if (offset < 0 || offset + 4 > view.byteLength) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP metadata is truncated.");
+  if (offset < 0 || offset + 4 > view.byteLength)
+    throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP metadata is truncated.");
   return view.getUint32(offset, true);
 }
 
@@ -392,13 +438,14 @@ function normalizedSafePartName(name: string): string | undefined {
     return undefined;
   }
   const candidate = decoded.endsWith("/") ? decoded.slice(0, -1) : decoded;
-  const safe = candidate.length > 0
-    && name.length <= 1_024
-    && !decoded.includes("\\")
-    && !decoded.includes("\0")
-    && !decoded.startsWith("/")
-    && !/^[A-Za-z]:/u.test(decoded)
-    && !candidate.split("/").some((segment) => segment === ".." || segment === "." || segment.length === 0);
+  const safe =
+    candidate.length > 0 &&
+    name.length <= 1_024 &&
+    !decoded.includes("\\") &&
+    !decoded.includes("\0") &&
+    !decoded.startsWith("/") &&
+    !/^[A-Za-z]:/u.test(decoded) &&
+    !candidate.split("/").some((segment) => segment === ".." || segment === "." || segment.length === 0);
   return safe ? candidate.normalize("NFC").toLocaleLowerCase("en-US") : undefined;
 }
 
@@ -410,7 +457,10 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
   const minimum = Math.max(0, bytes.byteLength - 65_557);
   let eocd = -1;
   for (let offset = bytes.byteLength - 22; offset >= minimum; offset -= 1) {
-    if (readUint32(view, offset) === 0x06054b50) { eocd = offset; break; }
+    if (readUint32(view, offset) === 0x06054b50) {
+      eocd = offset;
+      break;
+    }
   }
   if (eocd < 0) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP end-of-central-directory record is missing.");
   if (readUint16(view, eocd + 4) !== 0 || readUint16(view, eocd + 6) !== 0) {
@@ -422,24 +472,29 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
   if (entries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
     throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "ZIP64 PPTX packages are outside owned-import limits.");
   }
-  if (entries > limits.maxEntries) throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP contains too many entries.");
-  if (centralOffset + centralSize > eocd) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central directory is out of bounds.");
+  if (entries > limits.maxEntries)
+    throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP contains too many entries.");
+  if (centralOffset + centralSize > eocd)
+    throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central directory is out of bounds.");
   const names = new Set<string>();
   let offset = centralOffset;
   let totalUncompressed = 0;
   for (let index = 0; index < entries; index += 1) {
-    if (readUint32(view, offset) !== 0x02014b50) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory entry is malformed.");
+    if (readUint32(view, offset) !== 0x02014b50)
+      throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory entry is malformed.");
     const flags = readUint16(view, offset + 8);
     if ((flags & 1) !== 0) throw new OwnedPackageError("ZIP_ENCRYPTED", "Encrypted PPTX packages are unsupported.");
     const method = readUint16(view, offset + 10);
-    if (method !== 0 && method !== 8) throw new OwnedPackageError("ZIP_INVALID", `Unsupported PPTX ZIP compression method ${method}.`);
+    if (method !== 0 && method !== 8)
+      throw new OwnedPackageError("ZIP_INVALID", `Unsupported PPTX ZIP compression method ${method}.`);
     const compressed = readUint32(view, offset + 20);
     const uncompressed = readUint32(view, offset + 24);
     const filenameLength = readUint16(view, offset + 28);
     const extraLength = readUint16(view, offset + 30);
     const commentLength = readUint16(view, offset + 32);
     const next = offset + 46 + filenameLength + extraLength + commentLength;
-    if (next > centralOffset + centralSize) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory entry is truncated.");
+    if (next > centralOffset + centralSize)
+      throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory entry is truncated.");
     let name: string;
     try {
       name = utf8Decoder.decode(bytes.subarray(offset + 46, offset + 46 + filenameLength));
@@ -447,18 +502,23 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
       throw new OwnedPackageError("ZIP_UNSAFE_PATH", "PPTX ZIP contains a non-UTF-8 part name.");
     }
     const canonicalName = normalizedSafePartName(name);
-    if (canonicalName === undefined) throw new OwnedPackageError("ZIP_UNSAFE_PATH", "PPTX ZIP contains an unsafe part name.");
-    if (names.has(canonicalName)) throw new OwnedPackageError("ZIP_DUPLICATE_ENTRY", `PPTX ZIP contains duplicate part ${name}.`);
+    if (canonicalName === undefined)
+      throw new OwnedPackageError("ZIP_UNSAFE_PATH", "PPTX ZIP contains an unsafe part name.");
+    if (names.has(canonicalName))
+      throw new OwnedPackageError("ZIP_DUPLICATE_ENTRY", `PPTX ZIP contains duplicate part ${name}.`);
     names.add(canonicalName);
-    if (uncompressed > limits.maxEntryUncompressedBytes) throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", `PPTX ZIP part ${name} exceeds the entry size limit.`);
+    if (uncompressed > limits.maxEntryUncompressedBytes)
+      throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", `PPTX ZIP part ${name} exceeds the entry size limit.`);
     totalUncompressed += uncompressed;
-    if (totalUncompressed > limits.maxTotalUncompressedBytes) throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP exceeds the total uncompressed size limit.");
+    if (totalUncompressed > limits.maxTotalUncompressedBytes)
+      throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP exceeds the total uncompressed size limit.");
     if (uncompressed > 0 && (compressed === 0 || uncompressed / compressed > limits.maxDecompressionRatio)) {
       throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", `PPTX ZIP part ${name} exceeds the decompression-ratio limit.`);
     }
     offset = next;
   }
-  if (offset !== centralOffset + centralSize) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory size does not match its entries.");
+  if (offset !== centralOffset + centralSize)
+    throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory size does not match its entries.");
 }
 
 function relationships(parsed: unknown): readonly Record<string, unknown>[] {
@@ -486,8 +546,13 @@ function overrides(parsed: unknown): readonly Record<string, unknown>[] {
 }
 
 function assertPresentationContentType(items: readonly Record<string, unknown>[]): void {
-  if (!items.some((item) => typeof item["@_ContentType"] === "string"
-    && String(item["@_ContentType"]).includes("presentationml.presentation.main+xml"))) {
+  if (
+    !items.some(
+      (item) =>
+        typeof item["@_ContentType"] === "string" &&
+        String(item["@_ContentType"]).includes("presentationml.presentation.main+xml"),
+    )
+  ) {
     throw new OwnedPackageError("ZIP_INVALID", "ZIP package is not an unencrypted PPTX presentation.");
   }
 }
@@ -496,10 +561,6 @@ function insertBeforeClose(xml: string, closingTag: string, addition: string): s
   const index = xml.lastIndexOf(closingTag);
   if (index < 0) throw new OwnedPackageError("ZIP_INVALID", `PPTX XML part is missing ${closingTag}.`);
   return `${xml.slice(0, index)}${addition}${xml.slice(index)}`;
-}
-
-function xmlAttribute(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 async function requiredXml(zip: JSZip, name: string): Promise<{ text: string; parsed: unknown }> {
@@ -563,13 +624,19 @@ export async function embedDeckSpecInPptx(
   }
   const packageRelationships = await requiredXml(zip, PACKAGE_RELATIONSHIPS_PART);
   const relationshipItems = relationships(packageRelationships.parsed);
-  if (relationshipItems.some((item) => item["@_Type"] === OWNED_SOURCE_RELATIONSHIP_TYPE
-    && item["@_Target"] === OWNED_SOURCE_PART_NAME)) {
+  if (
+    relationshipItems.some(
+      (item) => item["@_Type"] === OWNED_SOURCE_RELATIONSHIP_TYPE && item["@_Target"] === OWNED_SOURCE_PART_NAME,
+    )
+  ) {
     throw new Error("PPTX package already contains the reserved PPTX UI source relationship.");
   }
   const relationshipId = nextRelationshipId(relationshipItems);
   const relationshipAddition = `<Relationship Id="${relationshipId}" Type="${OWNED_SOURCE_RELATIONSHIP_TYPE}" Target="${OWNED_SOURCE_PART_NAME}"/>`;
-  zip.file(PACKAGE_RELATIONSHIPS_PART, insertBeforeClose(packageRelationships.text, "</Relationships>", relationshipAddition));
+  zip.file(
+    PACKAGE_RELATIONSHIPS_PART,
+    insertBeforeClose(packageRelationships.text, "</Relationships>", relationshipAddition),
+  );
 
   const contentTypes = await requiredXml(zip, CONTENT_TYPES_PART);
   const typeOverrides = overrides(contentTypes.parsed);
@@ -578,13 +645,18 @@ export async function embedDeckSpecInPptx(
   if (typeOverrides.some((item) => reservedNames.has(String(item["@_PartName"])))) {
     throw new Error("PPTX package already contains a reserved owned-source content-type override.");
   }
-  const contentTypeAddition = `<Override PartName="/${OWNED_SOURCE_PART_NAME}" ContentType="${OWNED_SOURCE_CONTENT_TYPE}"/>`
-    + `<Override PartName="/${OWNED_SOURCE_PROPERTIES_PART_NAME}" ContentType="${OWNED_SOURCE_PROPERTIES_CONTENT_TYPE}"/>`;
+  const contentTypeAddition =
+    `<Override PartName="/${OWNED_SOURCE_PART_NAME}" ContentType="${OWNED_SOURCE_CONTENT_TYPE}"/>` +
+    `<Override PartName="/${OWNED_SOURCE_PROPERTIES_PART_NAME}" ContentType="${OWNED_SOURCE_PROPERTIES_CONTENT_TYPE}"/>`;
   zip.file(CONTENT_TYPES_PART, insertBeforeClose(contentTypes.text, "</Types>", contentTypeAddition));
   zip.file(OWNED_SOURCE_PART_NAME, serialized.xml);
   zip.file(OWNED_SOURCE_PROPERTIES_PART_NAME, sourcePropertiesXml());
   zip.file(OWNED_SOURCE_RELATIONSHIPS_PART, sourceRelationshipsXml());
-  const output = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  const output = await zip.generateAsync({
+    type: "uint8array",
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 },
+  });
   inspectPptxZip(output);
   return { bytes: output, envelope: serialized.envelope };
 }
@@ -603,54 +675,87 @@ export async function readOwnedSourcePackage(
       throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP package could not be decoded.");
     }
     const packageRelationships = await requiredXml(zip, PACKAGE_RELATIONSHIPS_PART);
-    const sourceRelationships = relationships(packageRelationships.parsed).filter((item) => item["@_Type"] === OWNED_SOURCE_RELATIONSHIP_TYPE);
+    const sourceRelationships = relationships(packageRelationships.parsed).filter(
+      (item) => item["@_Type"] === OWNED_SOURCE_RELATIONSHIP_TYPE,
+    );
     const ownedRelationships = sourceRelationships.filter((item) => item["@_Target"] === OWNED_SOURCE_PART_NAME);
     const externalOwnedRelationship = ownedRelationships.some((item) => item["@_TargetMode"] === "External");
-    if (externalOwnedRelationship) throw new OwnedPackageError("SOURCE_RELATIONSHIP_INVALID", "Owned PPTX source relationship must be internal.");
+    if (externalOwnedRelationship)
+      throw new OwnedPackageError("SOURCE_RELATIONSHIP_INVALID", "Owned PPTX source relationship must be internal.");
     if (ownedRelationships.length === 0) {
-      if (zip.file(OWNED_SOURCE_PART_NAME)) throw new OwnedPackageError("SOURCE_RELATIONSHIP_INVALID", "Owned PPTX source part has no registered package relationship.");
+      if (zip.file(OWNED_SOURCE_PART_NAME))
+        throw new OwnedPackageError(
+          "SOURCE_RELATIONSHIP_INVALID",
+          "Owned PPTX source part has no registered package relationship.",
+        );
       return Object.freeze({ status: "no-source" });
     }
-    if (ownedRelationships.length !== 1) throw new OwnedPackageError("SOURCE_DUPLICATE", "PPTX package contains duplicate owned-source relationships.");
+    if (ownedRelationships.length !== 1)
+      throw new OwnedPackageError("SOURCE_DUPLICATE", "PPTX package contains duplicate owned-source relationships.");
     const sourcePart = zip.file(OWNED_SOURCE_PART_NAME);
-    if (!sourcePart || sourcePart.dir) throw new OwnedPackageError("SOURCE_PART_MISSING", "Owned PPTX source relationship points to a missing part.");
+    if (!sourcePart || sourcePart.dir)
+      throw new OwnedPackageError("SOURCE_PART_MISSING", "Owned PPTX source relationship points to a missing part.");
     const contentTypes = await requiredXml(zip, CONTENT_TYPES_PART);
     const contentTypeItems = overrides(contentTypes.parsed);
     assertPresentationContentType(contentTypeItems);
     const matchingTypes = contentTypeItems.filter((item) => item["@_PartName"] === `/${OWNED_SOURCE_PART_NAME}`);
     if (matchingTypes.length !== 1 || matchingTypes[0]?.["@_ContentType"] !== OWNED_SOURCE_CONTENT_TYPE) {
-      throw new OwnedPackageError("SOURCE_CONTENT_TYPE_INVALID", "Owned PPTX source content type is missing or invalid.");
+      throw new OwnedPackageError(
+        "SOURCE_CONTENT_TYPE_INVALID",
+        "Owned PPTX source content type is missing or invalid.",
+      );
     }
-    const propertyTypes = contentTypeItems.filter((item) => item["@_PartName"] === `/${OWNED_SOURCE_PROPERTIES_PART_NAME}`);
+    const propertyTypes = contentTypeItems.filter(
+      (item) => item["@_PartName"] === `/${OWNED_SOURCE_PROPERTIES_PART_NAME}`,
+    );
     if (propertyTypes.length !== 1 || propertyTypes[0]?.["@_ContentType"] !== OWNED_SOURCE_PROPERTIES_CONTENT_TYPE) {
-      throw new OwnedPackageError("SOURCE_CONTENT_TYPE_INVALID", "Owned PPTX custom XML properties content type is missing or invalid.");
+      throw new OwnedPackageError(
+        "SOURCE_CONTENT_TYPE_INVALID",
+        "Owned PPTX custom XML properties content type is missing or invalid.",
+      );
     }
     const sourcePropertyPart = zip.file(OWNED_SOURCE_PROPERTIES_PART_NAME);
     if (!sourcePropertyPart || sourcePropertyPart.dir) {
       throw new OwnedPackageError("SOURCE_PART_MISSING", "Owned PPTX custom XML properties part is missing.");
     }
     const sourcePartRelationships = await requiredXml(zip, OWNED_SOURCE_RELATIONSHIPS_PART);
-    const propertyRelationships = relationships(sourcePartRelationships.parsed).filter((item) => item["@_Type"] === OWNED_SOURCE_PROPERTIES_RELATIONSHIP_TYPE);
-    if (propertyRelationships.length !== 1
-      || propertyRelationships[0]?.["@_Target"] !== "pptx-ui-deck-source-properties.xml"
-      || propertyRelationships[0]?.["@_TargetMode"] === "External") {
-      throw new OwnedPackageError("SOURCE_RELATIONSHIP_INVALID", "Owned PPTX custom XML properties relationship is invalid.");
+    const propertyRelationships = relationships(sourcePartRelationships.parsed).filter(
+      (item) => item["@_Type"] === OWNED_SOURCE_PROPERTIES_RELATIONSHIP_TYPE,
+    );
+    if (
+      propertyRelationships.length !== 1 ||
+      propertyRelationships[0]?.["@_Target"] !== "pptx-ui-deck-source-properties.xml" ||
+      propertyRelationships[0]?.["@_TargetMode"] === "External"
+    ) {
+      throw new OwnedPackageError(
+        "SOURCE_RELATIONSHIP_INVALID",
+        "Owned PPTX custom XML properties relationship is invalid.",
+      );
     }
     const namespacedParts: string[] = [];
     for (const [name, file] of Object.entries(zip.files)) {
-      if (file.dir
-        || name === OWNED_SOURCE_PART_NAME
-        || name === OWNED_SOURCE_PROPERTIES_PART_NAME
-        || name.startsWith("customXml/_rels/")
-        || !name.startsWith("customXml/")) continue;
+      if (
+        file.dir ||
+        name === OWNED_SOURCE_PART_NAME ||
+        name === OWNED_SOURCE_PROPERTIES_PART_NAME ||
+        name.startsWith("customXml/_rels/") ||
+        !name.startsWith("customXml/")
+      )
+        continue;
       if ((await file.async("string")).includes(OWNED_SOURCE_NAMESPACE)) namespacedParts.push(name);
     }
-    if (namespacedParts.length > 0) throw new OwnedPackageError("SOURCE_DUPLICATE", "PPTX package contains duplicate PPTX UI source parts.");
+    if (namespacedParts.length > 0)
+      throw new OwnedPackageError("SOURCE_DUPLICATE", "PPTX package contains duplicate PPTX UI source parts.");
     const envelopeBytes = await sourcePart.async("uint8array");
     const parsed = parseEnvelope(envelopeBytes, limits);
     return Object.freeze({ status: "owned", document: parsed.document, envelope: parsed.envelope });
   } catch (error) {
-    if (error instanceof OwnedPackageError) return Object.freeze({ status: "invalid", code: error.code, message: error.message });
-    return Object.freeze({ status: "invalid", code: "ZIP_INVALID", message: "PPTX package could not be inspected safely." });
+    if (error instanceof OwnedPackageError)
+      return Object.freeze({ status: "invalid", code: error.code, message: error.message });
+    return Object.freeze({
+      status: "invalid",
+      code: "ZIP_INVALID",
+      message: "PPTX package could not be inspected safely.",
+    });
   }
 }

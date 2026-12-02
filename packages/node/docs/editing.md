@@ -15,9 +15,7 @@ Start the server from the deck project with `pptx-ui mcp`. Every path is relativ
   "deck": "deck.tsx",
   "baseRevision": "<revision from inspect_deck>",
   "reason": "Use the final quarterly renewal figure",
-  "operations": [
-    { "type": "set-text", "targetId": "results--metric-west--value", "text": "85%" }
-  ]
+  "operations": [{ "type": "set-text", "targetId": "results--metric-west--value", "text": "85%" }]
 }
 ```
 
@@ -31,13 +29,13 @@ The response gives the new revision and the diagnostics for every slide the edit
 
 ### Operations
 
-| `type` | Fields | Effect |
-| --- | --- | --- |
-| `set-text` | `targetId`, `text` | Replace a text node's text. |
-| `set-props` | `targetId`, `props`, `unset` | Merge props. Remove the names listed in `unset`. `style` is replaced as a whole. |
-| `replace-node` | `targetId`, `node` | Replace a node and its subtree. |
-| `remove-node` | `targetId` | Remove a node and its subtree. |
-| `insert-child` | `parentId`, `node`, `index` | Insert a node. Omit `index` to append. |
+| `type`         | Fields                       | Effect                                                                           |
+| -------------- | ---------------------------- | -------------------------------------------------------------------------------- |
+| `set-text`     | `targetId`, `text`           | Replace a text node's text.                                                      |
+| `set-props`    | `targetId`, `props`, `unset` | Merge props. Remove the names listed in `unset`. `style` is replaced as a whole. |
+| `replace-node` | `targetId`, `node`           | Replace a node and its subtree.                                                  |
+| `remove-node`  | `targetId`                   | Remove a node and its subtree.                                                   |
+| `insert-child` | `parentId`, `node`, `index`  | Insert a node. Omit `index` to append.                                           |
 
 Every inserted or replacement `node` needs `type`, `props.id` and `children`.
 

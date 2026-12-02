@@ -16,7 +16,7 @@ readable TSX you can view in one click. Today the only examples are
 to the code that produced it.
 
 The website (website/src/App.tsx) already has hero copy, a workflow section, a
-registry section, and an embedded Studio. The gap is *evidence*: beautiful
+registry section, and an embedded Studio. The gap is _evidence_: beautiful
 slides + their source, side by side.
 
 ## Current state
@@ -56,8 +56,8 @@ slides + their source, side by side.
    - `timeline-deck.tsx` — process/connector primitives;
    - `quote-deck.tsx` — pull-quote typography roles;
    - optionally reuse `research-deck/src` patterns for a dense content slide.
-   Each exports `deck` following examples/hello/deck.tsx conventions
-   (`/** @jsxImportSource @pptx-ui/jsx */`, named export).
+     Each exports `deck` following examples/hello/deck.tsx conventions
+     (`/** @jsxImportSource @pptx-ui/jsx */`, named export).
 
 2. **Build script** `examples/gallery/build.mjs` modeled on
    `examples/research-deck/build.mjs`: compiles each deck, writes HTML + PPTX +

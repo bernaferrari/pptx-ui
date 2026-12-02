@@ -8,9 +8,10 @@ export type { JSX } from "react/jsx-runtime";
 // React 19 no longer stores the transform's source argument on the Fiber.
 const locations = new WeakMap<object, SourceLocation>();
 export const jsxDEV: typeof reactJsxDEV = (type, props, key, isStatic, source, self) => {
-  const element = typeof reactJsxDEV === "function"
-    ? reactJsxDEV(type, props, key, isStatic, source, self)
-    : (isStatic ? jsxs : jsx)(type, props, key);
+  const element =
+    typeof reactJsxDEV === "function"
+      ? reactJsxDEV(type, props, key, isStatic, source, self)
+      : (isStatic ? jsxs : jsx)(type, props, key);
   if (source?.fileName && typeof element.props === "object" && element.props !== null) {
     locations.set(element.props, {
       file: source.fileName,

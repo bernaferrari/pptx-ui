@@ -38,7 +38,14 @@ declare module "yoga-layout/load" {
     setMaxHeightPercent(value: number | undefined): void;
     setMaxWidth(value: number | `${number}%` | undefined): void;
     setMaxWidthPercent(value: number | undefined): void;
-    setMeasureFunc(callback: (width: number, widthMode: number, height: number, heightMode: number) => { width: number; height: number }): void;
+    setMeasureFunc(
+      callback: (
+        width: number,
+        widthMode: number,
+        height: number,
+        heightMode: number,
+      ) => { width: number; height: number },
+    ): void;
     setMinHeight(value: number | `${number}%` | undefined): void;
     setMinHeightPercent(value: number | undefined): void;
     setMinWidth(value: number | `${number}%` | undefined): void;

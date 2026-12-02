@@ -130,33 +130,33 @@ This document records the scope completed in the architecture alpha. It is a del
 
 ## Acceptance criteria
 
-| Criterion | Alpha status |
-|---|---|
-| Semantic JSX source | Implemented |
-| Renderer-independent IR | Implemented |
-| Global semantic theme | Implemented |
-| Scoped theme overrides | Implemented |
-| Optional presentation-safe Tailwind authoring | Implemented and exercised |
-| Pluggable layout | Implemented |
-| Yoga adapter | Implemented and exercised as the CLI/Node default |
-| Explicit dependency-free static engine | Implemented, exercised, and compared on the supported subset |
-| Measured text and overflow diagnostics | Implemented |
-| Native editable PPTX | Implemented for current primitives |
-| HTML preview | Implemented |
-| Live reload inspection server | Implemented for compiled JavaScript and single-file `.tsx` / `.ts` decks |
-| Portable source-aware TSX diagnostics | Implemented for direct single-file loading; multi-file graphs still require an external bundler |
-| Safe SVG conversion | Implemented |
-| Semantic manifest | Implemented |
-| Paint-aware contrast diagnostics | Implemented for known native surfaces |
-| Deterministic layout snapshots and semantic diffs | Implemented |
-| Source-owned registry | Implemented locally |
-| JSON-safe typed agent patches and undo | Implemented |
-| Renderer conformance matrix | Implemented for compiler/renderer contracts; not proprietary-viewer evidence |
-| PowerPoint/Slides/Keynote proprietary render matrix | Not yet implemented |
-| Native charts and tables | Implemented with native-approximate preview classification |
-| Routed diagrams | Not yet implemented |
-| Arbitrary PPTX import/round trip | Not yet implemented |
-| Experimental semantic Studio | Implemented behind the ADR 0009 closed verb set; pixel WYSIWYG remains out of scope |
+| Criterion                                           | Alpha status                                                                                    |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Semantic JSX source                                 | Implemented                                                                                     |
+| Renderer-independent IR                             | Implemented                                                                                     |
+| Global semantic theme                               | Implemented                                                                                     |
+| Scoped theme overrides                              | Implemented                                                                                     |
+| Optional presentation-safe Tailwind authoring       | Implemented and exercised                                                                       |
+| Pluggable layout                                    | Implemented                                                                                     |
+| Yoga adapter                                        | Implemented and exercised as the CLI/Node default                                               |
+| Explicit dependency-free static engine              | Implemented, exercised, and compared on the supported subset                                    |
+| Measured text and overflow diagnostics              | Implemented                                                                                     |
+| Native editable PPTX                                | Implemented for current primitives                                                              |
+| HTML preview                                        | Implemented                                                                                     |
+| Live reload inspection server                       | Implemented for compiled JavaScript and single-file `.tsx` / `.ts` decks                        |
+| Portable source-aware TSX diagnostics               | Implemented for direct single-file loading; multi-file graphs still require an external bundler |
+| Safe SVG conversion                                 | Implemented                                                                                     |
+| Semantic manifest                                   | Implemented                                                                                     |
+| Paint-aware contrast diagnostics                    | Implemented for known native surfaces                                                           |
+| Deterministic layout snapshots and semantic diffs   | Implemented                                                                                     |
+| Source-owned registry                               | Implemented locally                                                                             |
+| JSON-safe typed agent patches and undo              | Implemented                                                                                     |
+| Renderer conformance matrix                         | Implemented for compiler/renderer contracts; not proprietary-viewer evidence                    |
+| PowerPoint/Slides/Keynote proprietary render matrix | Not yet implemented                                                                             |
+| Native charts and tables                            | Implemented with native-approximate preview classification                                      |
+| Routed diagrams                                     | Not yet implemented                                                                             |
+| Arbitrary PPTX import/round trip                    | Not yet implemented                                                                             |
+| Experimental semantic Studio                        | Implemented behind the ADR 0009 closed verb set; pixel WYSIWYG remains out of scope             |
 
 ## What the alpha proves
 

@@ -59,12 +59,13 @@ test("agent patches are revision-checked, auditable and reversible", () => {
   assert.equal(normalizeDeck(undone.root).slides[0].nodes[0].children[0].text, "Original title");
 
   assert.throws(
-    () => applyDeckPatch(source, {
-      schemaVersion: DECK_PATCH_SCHEMA_VERSION,
-      id: "stale",
-      baseRevision: "fnv1a64:0000000000000000",
-      operations: [],
-    }),
+    () =>
+      applyDeckPatch(source, {
+        schemaVersion: DECK_PATCH_SCHEMA_VERSION,
+        id: "stale",
+        baseRevision: "fnv1a64:0000000000000000",
+        operations: [],
+      }),
     /revision conflict/iu,
   );
 });
@@ -74,10 +75,7 @@ test("a patch targeting an explicit ID does not affect an implicit neighbor", ()
     id: "neighbor-deck",
     children: Slide({
       id: "neighbor-slide",
-      children: [
-        Text({ id: "text-1", children: "Explicit original" }),
-        Text({ children: "Implicit original" }),
-      ],
+      children: [Text({ id: "text-1", children: "Explicit original" }), Text({ children: "Implicit original" })],
     }),
   });
   const applied = applyDeckPatch(source, {
@@ -88,8 +86,14 @@ test("a patch targeting an explicit ID does not affect an implicit neighbor", ()
   });
   const nodes = normalizeDeck(applied.root).slides[0].nodes;
 
-  assert.deepEqual(nodes.map((node) => node.id), ["text-1", "text-2"]);
-  assert.deepEqual(nodes.map((node) => node.text), ["Explicit changed", "Implicit original"]);
+  assert.deepEqual(
+    nodes.map((node) => node.id),
+    ["text-1", "text-2"],
+  );
+  assert.deepEqual(
+    nodes.map((node) => node.text),
+    ["Explicit changed", "Implicit original"],
+  );
 });
 
 test("remove and insert operations generate an exact undo patch", () => {
@@ -106,8 +110,6 @@ test("remove and insert operations generate an exact undo patch", () => {
   assert.equal(restored.revision, originalRevision);
 });
 
-
-
 test("serialized agent patch nodes survive a JSON round trip", () => {
   const source = patchSource();
   const replacement = Text({
@@ -120,11 +122,13 @@ test("serialized agent patch nodes survive a JSON round trip", () => {
     schemaVersion: DECK_PATCH_SCHEMA_VERSION,
     id: "serialized-replacement",
     baseRevision: computeDeckRevision(source),
-    operations: [{
-      type: "replace-node",
-      targetId: "title",
-      node: serializeRawElement(replacement),
-    }],
+    operations: [
+      {
+        type: "replace-node",
+        targetId: "title",
+        node: serializeRawElement(replacement),
+      },
+    ],
   };
   const parsed = JSON.parse(JSON.stringify(envelope));
   const applied = applyDeckPatch(source, parsed);
@@ -136,27 +140,28 @@ test("serialized agent patch nodes survive a JSON round trip", () => {
 });
 
 test("linting distinguishes accidental bleed from intentional decoration", () => {
-  const make = (allowOutside) => Deck({
-    id: `bleed-${String(allowOutside)}`,
-    layout: { width: 320, height: 180 },
-    theme: { slide: { padding: 0 } },
-    children: Slide({
-      id: "bleed-slide",
-      style: { padding: 0 },
-      children: Shape({
-        id: "decoration",
-        kind: "ellipse",
-        style: {
-          position: "absolute",
-          left: -30,
-          top: -30,
-          width: 80,
-          height: 80,
-          ...(allowOutside ? { allowOutside: true } : {}),
-        },
+  const make = (allowOutside) =>
+    Deck({
+      id: `bleed-${String(allowOutside)}`,
+      layout: { width: 320, height: 180 },
+      theme: { slide: { padding: 0 } },
+      children: Slide({
+        id: "bleed-slide",
+        style: { padding: 0 },
+        children: Shape({
+          id: "decoration",
+          kind: "ellipse",
+          style: {
+            position: "absolute",
+            left: -30,
+            top: -30,
+            width: 80,
+            height: 80,
+            ...(allowOutside ? { allowOutside: true } : {}),
+          },
+        }),
       }),
-    }),
-  });
+    });
   const engine = new StaticLayoutEngine();
   const text = new HeuristicTextMeasurer();
   const unsafe = compile(make(false), { layoutEngine: engine, textMeasurer: text });
@@ -164,7 +169,6 @@ test("linting distinguishes accidental bleed from intentional decoration", () =>
   assert.ok(unsafe.diagnostics.some((diagnostic) => diagnostic.code === "layout/out-of-bounds"));
   assert.ok(!safe.diagnostics.some((diagnostic) => diagnostic.code === "layout/out-of-bounds"));
 });
-
 
 test("linting catches low-contrast semantic text", () => {
   const source = Deck({

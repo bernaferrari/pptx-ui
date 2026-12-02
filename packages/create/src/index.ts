@@ -20,7 +20,11 @@ export interface ScaffoldResult {
 const PPTX_UI_DEPENDENCIES = ["@pptx-ui/cli", "@pptx-ui/node"] as const;
 
 function deckSource(name: string): string {
-  const deckId = name.replace(/[^a-zA-Z0-9]+/gu, "-").replace(/^-+|-+$/gu, "").toLowerCase() || "deck";
+  const deckId =
+    name
+      .replace(/[^a-zA-Z0-9]+/gu, "-")
+      .replace(/^-+|-+$/gu, "")
+      .toLowerCase() || "deck";
   // The raw project name is interpolated into generated TSX. A JSX
   // expression container {"..."} carries a JSON string literal verbatim:
   // TSX string escapes are not processed there, so backslashes and quotes
@@ -84,9 +88,9 @@ function tsconfigSource(): string {
 }
 
 function packageJsonSource(name: string, workspace: boolean): string {
-  const version = (dependency: string): string => (workspace ? "workspace:*" : "^0.0.0-alpha.3");
+  const version = workspace ? "workspace:*" : "^0.0.0-alpha.3";
   const dependencies = [
-    ...PPTX_UI_DEPENDENCIES.map((dependency) => `    "${dependency}": "${version(dependency)}"`),
+    ...PPTX_UI_DEPENDENCIES.map((dependency) => `    "${dependency}": "${version}"`),
     `    "react": "^19.3.1"`,
   ].join(",\n");
   return `{
@@ -154,8 +158,11 @@ async function isLocalPackageDirectory(directory: string): Promise<boolean> {
   if (!["examples", "packages"].includes(basename(parent))) return false;
   try {
     const manifest = JSON.parse(await readFile(resolve(parent, "..", "package.json"), "utf8"));
-    return manifest.name === "pptx-ui-monorepo" && Array.isArray(manifest.workspaces)
-      && manifest.workspaces.includes(`${basename(parent)}/*`);
+    return (
+      manifest.name === "pptx-ui-monorepo" &&
+      Array.isArray(manifest.workspaces) &&
+      manifest.workspaces.includes(`${basename(parent)}/*`)
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;
@@ -164,7 +171,7 @@ async function isLocalPackageDirectory(directory: string): Promise<boolean> {
 
 export async function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): Promise<ScaffoldResult> {
   const root = resolve(options.directory);
-  const workspace = options.workspace ?? await isLocalPackageDirectory(root);
+  const workspace = options.workspace ?? (await isLocalPackageDirectory(root));
   const files: Array<[string, string]> = [
     [resolve(root, "package.json"), packageJsonSource(options.name, workspace)],
     [resolve(root, "deck.tsx"), deckSource(options.name)],

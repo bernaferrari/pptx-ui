@@ -2,10 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pptx-ui.dev/schema/registry-v1.json",
   "title": "PPTX UI source registry",
-  "oneOf": [
-    { "$ref": "#/$defs/index" },
-    { "$ref": "#/$defs/item" }
-  ],
+  "oneOf": [{ "$ref": "#/$defs/index" }, { "$ref": "#/$defs/item" }],
   "$defs": {
     "schemaVersion": { "const": 1 },
     "nonEmptyString": { "type": "string", "minLength": 1 },
@@ -20,13 +17,7 @@
           "not": { "pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)" }
         },
         "type": {
-          "enum": [
-            "registry:component",
-            "registry:theme",
-            "registry:lib",
-            "registry:agent",
-            "registry:example"
-          ]
+          "enum": ["registry:component", "registry:theme", "registry:lib", "registry:agent", "registry:example"]
         }
       }
     },
@@ -41,13 +32,7 @@
         "title": { "$ref": "#/$defs/nonEmptyString" },
         "description": { "$ref": "#/$defs/nonEmptyString" },
         "type": {
-          "enum": [
-            "registry:component",
-            "registry:theme",
-            "registry:lib",
-            "registry:agent",
-            "registry:example"
-          ]
+          "enum": ["registry:component", "registry:theme", "registry:lib", "registry:agent", "registry:example"]
         },
         "dependencies": {
           "type": "array",

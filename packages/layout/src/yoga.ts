@@ -36,14 +36,7 @@ export class YogaUnavailableError extends Error {
   }
 }
 
-type YogaDimensionProperty =
-  | "width"
-  | "height"
-  | "minWidth"
-  | "maxWidth"
-  | "minHeight"
-  | "maxHeight"
-  | "flexBasis";
+type YogaDimensionProperty = "width" | "height" | "minWidth" | "maxWidth" | "minHeight" | "maxHeight" | "flexBasis";
 
 function setDimension(yogaNode: YogaNode, property: YogaDimensionProperty, value: unknown): void {
   if (typeof value !== "number" && !(typeof value === "string" && value.endsWith("%"))) return;
@@ -89,10 +82,12 @@ function enumValue(Yoga: YogaModule, ...names: string[]): number {
   throw new Error(`Yoga binding is missing enum ${names.join(" / ")}.`);
 }
 
-
 export class YogaLayoutEngine implements LayoutEngine {
   readonly name = "yoga-flex";
-  private constructor(private readonly Yoga: YogaModule, private readonly options: YogaLayoutEngineOptions) {}
+  private constructor(
+    private readonly Yoga: YogaModule,
+    private readonly options: YogaLayoutEngineOptions,
+  ) {}
 
   static async create(options: YogaLayoutEngineOptions = {}): Promise<YogaLayoutEngine> {
     try {
@@ -116,7 +111,11 @@ export class YogaLayoutEngine implements LayoutEngine {
     };
   }
 
-  private layoutSlide(slide: NormalizedSlide, deck: NormalizedDeck, textMeasurer: TextMeasurer): LayoutDeck["slides"][number] {
+  private layoutSlide(
+    slide: NormalizedSlide,
+    deck: NormalizedDeck,
+    textMeasurer: TextMeasurer,
+  ): LayoutDeck["slides"][number] {
     const Yoga = this.Yoga;
     const config = Yoga.Config.create();
     const pointScaleFactor = this.options.pointScaleFactor ?? 0;
@@ -202,13 +201,19 @@ export class YogaLayoutEngine implements LayoutEngine {
     return { node, yoga: yogaNode, children };
   }
 
-  private applyStyle(yogaNode: YogaNode, style: BaseStyle, Yoga: YogaModule, parentWidth: number, parentHeight: number): void {
+  private applyStyle(
+    yogaNode: YogaNode,
+    style: BaseStyle,
+    Yoga: YogaModule,
+    parentWidth: number,
+    parentHeight: number,
+  ): void {
     if (typeof yogaNode.setBoxSizing === "function" && typeof Yoga.BOX_SIZING_BORDER_BOX === "number") {
       yogaNode.setBoxSizing(Yoga.BOX_SIZING_BORDER_BOX);
     }
-    yogaNode.setFlexDirection(style.flexDirection === "row"
-      ? enumValue(Yoga, "FLEX_DIRECTION_ROW")
-      : enumValue(Yoga, "FLEX_DIRECTION_COLUMN"));
+    yogaNode.setFlexDirection(
+      style.flexDirection === "row" ? enumValue(Yoga, "FLEX_DIRECTION_ROW") : enumValue(Yoga, "FLEX_DIRECTION_COLUMN"),
+    );
     setDimension(yogaNode, "width", style.width);
     setDimension(yogaNode, "height", style.height);
     setDimension(yogaNode, "minWidth", style.minWidth);
@@ -267,7 +272,8 @@ export class YogaLayoutEngine implements LayoutEngine {
     ] as const;
     for (const [edge, value, parent] of positions) {
       if (typeof value === "number") yogaNode.setPosition(edge, value);
-      else if (typeof value === "string" && value.endsWith("%")) yogaNode.setPositionPercent(edge, Number.parseFloat(value));
+      else if (typeof value === "string" && value.endsWith("%"))
+        yogaNode.setPositionPercent(edge, Number.parseFloat(value));
       else if (value !== undefined) {
         const resolved = resolveDimension(value, parent);
         if (resolved !== undefined) yogaNode.setPosition(edge, resolved);
@@ -299,11 +305,6 @@ export class YogaLayoutEngine implements LayoutEngine {
       height: layout.height,
     };
     const node = record.node;
-    return decorateLayoutNode(
-      node,
-      frame,
-      this.extractChildren(record.children, frame, textMeasurer),
-      textMeasurer,
-    );
+    return decorateLayoutNode(node, frame, this.extractChildren(record.children, frame, textMeasurer), textMeasurer);
   }
 }

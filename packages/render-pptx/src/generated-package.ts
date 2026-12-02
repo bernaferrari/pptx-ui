@@ -6,15 +6,20 @@ const zipEpoch = new Date("1980-01-01T00:00:00Z");
 // PptxGenJS numbers chart parts across every presentation in the Node process.
 // The numeric order within one deck follows its source, even during concurrent builds.
 function chartPartNames(zip: JSZip): Map<string, string> {
-  const ids = Object.keys(zip.files).flatMap((name) => {
-    const match = /^ppt\/charts\/chart(\d+)\.xml$/u.exec(name);
-    return match ? [Number(match[1])] : [];
-  }).sort((a, b) => a - b);
+  const ids = Object.keys(zip.files)
+    .flatMap((name) => {
+      const match = /^ppt\/charts\/chart(\d+)\.xml$/u.exec(name);
+      return match ? [Number(match[1])] : [];
+    })
+    .sort((a, b) => a - b);
   const names = new Map<string, string>();
   for (const [index, id] of ids.entries()) {
     names.set(`ppt/charts/chart${id}.xml`, `ppt/charts/chart${index + 1}.xml`);
     names.set(`ppt/charts/_rels/chart${id}.xml.rels`, `ppt/charts/_rels/chart${index + 1}.xml.rels`);
-    names.set(`ppt/embeddings/Microsoft_Excel_Worksheet${id}.xlsx`, `ppt/embeddings/Microsoft_Excel_Worksheet${index + 1}.xlsx`);
+    names.set(
+      `ppt/embeddings/Microsoft_Excel_Worksheet${id}.xlsx`,
+      `ppt/embeddings/Microsoft_Excel_Worksheet${index + 1}.xlsx`,
+    );
   }
   return names;
 }
@@ -31,7 +36,10 @@ function roundLineEnds(xml: string, roundLines: ReadonlySet<string>): string {
     return shape.replace(/<a:ln( w="\d+")?>([\s\S]*?)<\/a:ln>/u, (_line, width: string | undefined, body: string) => {
       // A dash drawn with round caps grows by one line width; this custom
       // pattern matches core's connectorDashArray (five-width dashes, three-width gaps).
-      const dashed = body.replace(/<a:prstDash val="dash"\/>/u, '<a:custDash><a:ds d="400000" sp="400000"/></a:custDash>');
+      const dashed = body.replace(
+        /<a:prstDash val="dash"\/>/u,
+        '<a:custDash><a:ds d="400000" sp="400000"/></a:custDash>',
+      );
       const join = /<a:(?:prstDash [^>]*\/>|custDash>[\s\S]*?<\/a:custDash>)/u.test(dashed)
         ? dashed.replace(/(<a:prstDash [^>]*\/>|<a:custDash>[\s\S]*?<\/a:custDash>)/u, "$1<a:round/>")
         : dashed.replace(/(<a:headEnd|<a:tailEnd|$)/u, "<a:round/>$1");
@@ -41,7 +49,11 @@ function roundLineEnds(xml: string, roundLines: ReadonlySet<string>): string {
 }
 
 /** Only for freshly generated Office files. A user's template retains its metadata. */
-export async function serializeGeneratedPackage(bytes: Uint8Array, compression: boolean, roundLines: ReadonlySet<string> = new Set()): Promise<Uint8Array<ArrayBuffer>> {
+export async function serializeGeneratedPackage(
+  bytes: Uint8Array,
+  compression: boolean,
+  roundLines: ReadonlySet<string> = new Set(),
+): Promise<Uint8Array<ArrayBuffer>> {
   const zip = await JSZip.loadAsync(bytes);
   if (roundLines.size > 0) {
     for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
@@ -67,8 +79,9 @@ export async function serializeGeneratedPackage(bytes: Uint8Array, compression: 
     }
     for (const part of zip.file(/^(?:\[Content_Types\]\.xml|ppt\/(?:slides|charts)\/_rels\/[^/]+\.rels)$/u)) {
       const xml = await part.async("string");
-      const updated = xml.replace(/\b(Target|PartName)="([^"]+)"/gu,
-        (original, attribute: string, target: string) => targets.has(target) ? `${attribute}="${targets.get(target)}"` : original);
+      const updated = xml.replace(/\b(Target|PartName)="([^"]+)"/gu, (original, attribute: string, target: string) =>
+        targets.has(target) ? `${attribute}="${targets.get(target)}"` : original,
+      );
       if (updated !== xml) zip.file(part.name, updated);
     }
   }
@@ -79,7 +92,9 @@ export async function serializeGeneratedPackage(bytes: Uint8Array, compression: 
     entry.name = names.get(entry.name) ?? entry.name;
     entry.date = zipEpoch;
   }
-  entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   zip.files = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
-  return new Uint8Array(await zip.generateAsync({ type: "arraybuffer", compression: compression ? "DEFLATE" : "STORE" }));
+  return new Uint8Array(
+    await zip.generateAsync({ type: "arraybuffer", compression: compression ? "DEFLATE" : "STORE" }),
+  );
 }

@@ -5,7 +5,6 @@ import {
   type EdgeValue,
   type FontValue,
   type RadiusValue,
-  type ShadowValue,
   type TextStyle,
 } from "@pptx-ui/core";
 import { pointBasedPreset } from "./preset.js";
@@ -209,9 +208,7 @@ function parseRadius(value: string): RadiusValue | undefined {
 }
 
 function asFontWeight(value: number): TextStyle["fontWeight"] | undefined {
-  return [300, 400, 500, 600, 700, 800, 900].includes(value)
-    ? value as TextStyle["fontWeight"]
-    : undefined;
+  return [300, 400, 500, 600, 700, 800, 900].includes(value) ? (value as TextStyle["fontWeight"]) : undefined;
 }
 
 function edges(value: EdgeValue | undefined): [number, number, number, number] {
@@ -309,7 +306,9 @@ function expandAlias(
     );
     return [];
   }
-  return splitClassNames(alias).flatMap((entry) => expandAlias(entry, config, context, diagnostics, [...stack, tokenName]));
+  return splitClassNames(alias).flatMap((entry) =>
+    expandAlias(entry, config, context, diagnostics, [...stack, tokenName]),
+  );
 }
 
 function applyTextOnly(
@@ -354,7 +353,14 @@ function applyUtility(
     return true;
   }
   if (rawClass.startsWith("!")) {
-    diagnostic(diagnostics, config, context, rawClass, "unsupported-variant", "The Tailwind !important modifier is not supported; explicit style props already win over className utilities.");
+    diagnostic(
+      diagnostics,
+      config,
+      context,
+      rawClass,
+      "unsupported-variant",
+      "The Tailwind !important modifier is not supported; explicit style props already win over className utilities.",
+    );
     return true;
   }
 
@@ -373,71 +379,197 @@ function applyUtility(
 
   const exact: Record<string, () => void> = {
     flex: () => {},
-    "flex-row": () => { style.flexDirection = "row"; },
-    "flex-col": () => { style.flexDirection = "column"; },
-    "flex-1": () => { style.flexGrow = 1; style.flexShrink = 1; style.flexBasis = 0; },
-    "flex-auto": () => { style.flexGrow = 1; style.flexShrink = 1; style.flexBasis = "auto"; },
-    "flex-initial": () => { style.flexGrow = 0; style.flexShrink = 1; style.flexBasis = "auto"; },
-    "flex-none": () => { style.flexGrow = 0; style.flexShrink = 0; style.flexBasis = "auto"; },
-    grow: () => { style.flexGrow = 1; },
-    "grow-0": () => { style.flexGrow = 0; },
-    shrink: () => { style.flexShrink = 1; },
-    "shrink-0": () => { style.flexShrink = 0; },
-    relative: () => { style.position = "relative"; },
-    absolute: () => { style.position = "absolute"; },
-    "justify-start": () => { style.justifyContent = "start"; },
-    "justify-center": () => { style.justifyContent = "center"; },
-    "justify-end": () => { style.justifyContent = "end"; },
-    "justify-between": () => { style.justifyContent = "space-between"; },
-    "justify-around": () => { style.justifyContent = "space-around"; },
-    "justify-evenly": () => { style.justifyContent = "space-evenly"; },
-    "items-start": () => { style.alignItems = "start"; },
-    "items-center": () => { style.alignItems = "center"; },
-    "items-end": () => { style.alignItems = "end"; },
-    "items-stretch": () => { style.alignItems = "stretch"; },
-    "self-auto": () => { style.alignSelf = "auto"; },
-    "self-start": () => { style.alignSelf = "start"; },
-    "self-center": () => { style.alignSelf = "center"; },
-    "self-end": () => { style.alignSelf = "end"; },
-    "self-stretch": () => { style.alignSelf = "stretch"; },
-    "text-balance": () => { style.textWrap = "balance"; },
-    "text-wrap": () => { style.textWrap = "wrap"; },
-    "text-left": () => { style.textAlign = "left"; },
-    "text-center": () => { style.textAlign = "center"; },
-    "text-right": () => { style.textAlign = "right"; },
-    "text-justify": () => { style.textAlign = "justify"; },
-    italic: () => { style.italic = true; },
-    "not-italic": () => { style.italic = false; },
-    uppercase: () => { style.textTransform = "uppercase"; },
-    lowercase: () => { style.textTransform = "lowercase"; },
-    "normal-case": () => { style.textTransform = "none"; },
-    "align-top": () => { style.verticalAlign = "top"; },
-    "align-middle": () => { style.verticalAlign = "middle"; },
-    "align-bottom": () => { style.verticalAlign = "bottom"; },
-    truncate: () => { style.maxLines = 1; style.overflow = "truncate"; },
-    "whitespace-nowrap": () => { style.maxLines = 1; },
-    "pptx-overflow-error": () => { style.overflow = "error"; },
-    "pptx-overflow-shrink": () => { style.overflow = "shrink"; },
-    "pptx-overflow-truncate": () => { style.overflow = "truncate"; },
-    "pptx-overflow-clip": () => { style.overflow = "clip"; },
-    "allow-overlap": () => { style.allowOverlap = true; },
-    "allow-outside": () => { style.allowOutside = true; },
-    border: () => { style.borderWidth = 1; },
-    "border-0": () => { style.borderWidth = 0; },
-    rounded: () => { style.borderRadius = config.theme.borderRadius.DEFAULT ?? 8; },
-    shadow: () => { style.shadow = config.theme.boxShadow.DEFAULT ?? token("shadows.md"); },
-    "shadow-none": () => { delete style.shadow; },
+    "flex-row": () => {
+      style.flexDirection = "row";
+    },
+    "flex-col": () => {
+      style.flexDirection = "column";
+    },
+    "flex-1": () => {
+      style.flexGrow = 1;
+      style.flexShrink = 1;
+      style.flexBasis = 0;
+    },
+    "flex-auto": () => {
+      style.flexGrow = 1;
+      style.flexShrink = 1;
+      style.flexBasis = "auto";
+    },
+    "flex-initial": () => {
+      style.flexGrow = 0;
+      style.flexShrink = 1;
+      style.flexBasis = "auto";
+    },
+    "flex-none": () => {
+      style.flexGrow = 0;
+      style.flexShrink = 0;
+      style.flexBasis = "auto";
+    },
+    grow: () => {
+      style.flexGrow = 1;
+    },
+    "grow-0": () => {
+      style.flexGrow = 0;
+    },
+    shrink: () => {
+      style.flexShrink = 1;
+    },
+    "shrink-0": () => {
+      style.flexShrink = 0;
+    },
+    relative: () => {
+      style.position = "relative";
+    },
+    absolute: () => {
+      style.position = "absolute";
+    },
+    "justify-start": () => {
+      style.justifyContent = "start";
+    },
+    "justify-center": () => {
+      style.justifyContent = "center";
+    },
+    "justify-end": () => {
+      style.justifyContent = "end";
+    },
+    "justify-between": () => {
+      style.justifyContent = "space-between";
+    },
+    "justify-around": () => {
+      style.justifyContent = "space-around";
+    },
+    "justify-evenly": () => {
+      style.justifyContent = "space-evenly";
+    },
+    "items-start": () => {
+      style.alignItems = "start";
+    },
+    "items-center": () => {
+      style.alignItems = "center";
+    },
+    "items-end": () => {
+      style.alignItems = "end";
+    },
+    "items-stretch": () => {
+      style.alignItems = "stretch";
+    },
+    "self-auto": () => {
+      style.alignSelf = "auto";
+    },
+    "self-start": () => {
+      style.alignSelf = "start";
+    },
+    "self-center": () => {
+      style.alignSelf = "center";
+    },
+    "self-end": () => {
+      style.alignSelf = "end";
+    },
+    "self-stretch": () => {
+      style.alignSelf = "stretch";
+    },
+    "text-balance": () => {
+      style.textWrap = "balance";
+    },
+    "text-wrap": () => {
+      style.textWrap = "wrap";
+    },
+    "text-left": () => {
+      style.textAlign = "left";
+    },
+    "text-center": () => {
+      style.textAlign = "center";
+    },
+    "text-right": () => {
+      style.textAlign = "right";
+    },
+    "text-justify": () => {
+      style.textAlign = "justify";
+    },
+    italic: () => {
+      style.italic = true;
+    },
+    "not-italic": () => {
+      style.italic = false;
+    },
+    uppercase: () => {
+      style.textTransform = "uppercase";
+    },
+    lowercase: () => {
+      style.textTransform = "lowercase";
+    },
+    "normal-case": () => {
+      style.textTransform = "none";
+    },
+    "align-top": () => {
+      style.verticalAlign = "top";
+    },
+    "align-middle": () => {
+      style.verticalAlign = "middle";
+    },
+    "align-bottom": () => {
+      style.verticalAlign = "bottom";
+    },
+    truncate: () => {
+      style.maxLines = 1;
+      style.overflow = "truncate";
+    },
+    "whitespace-nowrap": () => {
+      style.maxLines = 1;
+    },
+    "pptx-overflow-error": () => {
+      style.overflow = "error";
+    },
+    "pptx-overflow-shrink": () => {
+      style.overflow = "shrink";
+    },
+    "pptx-overflow-truncate": () => {
+      style.overflow = "truncate";
+    },
+    "pptx-overflow-clip": () => {
+      style.overflow = "clip";
+    },
+    "allow-overlap": () => {
+      style.allowOverlap = true;
+    },
+    "allow-outside": () => {
+      style.allowOutside = true;
+    },
+    border: () => {
+      style.borderWidth = 1;
+    },
+    "border-0": () => {
+      style.borderWidth = 0;
+    },
+    rounded: () => {
+      style.borderRadius = config.theme.borderRadius.DEFAULT ?? 8;
+    },
+    shadow: () => {
+      style.shadow = config.theme.boxShadow.DEFAULT ?? token("shadows.md");
+    },
+    "shadow-none": () => {
+      delete style.shadow;
+    },
     "bg-transparent": () => {
       if (context.nodeType === "slide") delete props.background;
       else delete style.backgroundColor;
     },
-    "object-contain": () => { props.fit = "contain"; },
-    "object-cover": () => { props.fit = "cover"; },
-    "object-fill": () => { props.fit = "fill"; },
+    "object-contain": () => {
+      props.fit = "contain";
+    },
+    "object-cover": () => {
+      props.fit = "cover";
+    },
+    "object-fill": () => {
+      props.fit = "fill";
+    },
   };
   const exactHandler = exact[className];
   if (exactHandler) {
-    const textOnly = /^(text-|font-|leading-|tracking-|italic$|not-italic$|uppercase$|lowercase$|normal-case$|align-|truncate$|whitespace-|pptx-overflow-)/u.test(className);
+    const textOnly =
+      /^(text-|font-|leading-|tracking-|italic$|not-italic$|uppercase$|lowercase$|normal-case$|align-|truncate$|whitespace-|pptx-overflow-)/u.test(
+        className,
+      );
     if (textOnly) return applyTextOnly(rawClass, config, context, diagnostics, exactHandler);
     if (className.startsWith("object-") && context.nodeType !== undefined && context.nodeType !== "image") {
       diagnostic(diagnostics, config, context, rawClass, "invalid-target", `${rawClass} is only valid on <Image>.`);
@@ -460,8 +592,20 @@ function applyUtility(
     const signed = negative ? -value : value;
     const property = prefix?.startsWith("p") ? "padding" : "margin";
     const sidesByPrefix: Record<string, readonly (0 | 1 | 2 | 3)[]> = {
-      p: [0, 1, 2, 3], px: [1, 3], py: [0, 2], pt: [0], pr: [1], pb: [2], pl: [3],
-      m: [0, 1, 2, 3], mx: [1, 3], my: [0, 2], mt: [0], mr: [1], mb: [2], ml: [3],
+      p: [0, 1, 2, 3],
+      px: [1, 3],
+      py: [0, 2],
+      pt: [0],
+      pr: [1],
+      pb: [2],
+      pl: [3],
+      m: [0, 1, 2, 3],
+      mx: [1, 3],
+      my: [0, 2],
+      mt: [0],
+      mr: [1],
+      mb: [2],
+      ml: [3],
     };
     if (prefix) setEdges(style, property, sidesByPrefix[prefix] ?? [], signed);
     return true;
@@ -490,8 +634,13 @@ function applyUtility(
       return true;
     }
     const propertyByPrefix = {
-      w: "width", h: "height", "min-w": "minWidth", "max-w": "maxWidth",
-      "min-h": "minHeight", "max-h": "maxHeight", basis: "flexBasis",
+      w: "width",
+      h: "height",
+      "min-w": "minWidth",
+      "max-w": "maxWidth",
+      "min-h": "minHeight",
+      "max-h": "maxHeight",
+      basis: "flexBasis",
     } as const;
     const property = propertyByPrefix[sizeMatch[1] as keyof typeof propertyByPrefix];
     style[property] = value;
@@ -555,13 +704,22 @@ function applyUtility(
       const weight = config.theme.fontWeight[key] ?? parseNumber(key);
       if (weight !== undefined) {
         const valid = asFontWeight(weight);
-        if (valid === undefined) diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Font weight ${weight} is not supported by the PPTX text model.`);
+        if (valid === undefined)
+          diagnostic(
+            diagnostics,
+            config,
+            context,
+            rawClass,
+            "invalid-value",
+            `Font weight ${weight} is not supported by the PPTX text model.`,
+          );
         else style.fontWeight = valid;
         return;
       }
       const family = config.theme.fontFamily[key] ?? parseFont(key);
       if (family !== undefined) style.fontFamily = family;
-      else diagnostic(diagnostics, config, context, rawClass, "unknown-utility", `Unknown font family or weight: ${key}.`);
+      else
+        diagnostic(diagnostics, config, context, rawClass, "unknown-utility", `Unknown font family or weight: ${key}.`);
     });
   }
 
@@ -570,7 +728,8 @@ function applyUtility(
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = leadingMatch[1] ?? "";
       const value = config.theme.lineHeight[key] ?? parseNumber(key);
-      if (value === undefined || value <= 0) diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid line height: ${key}.`);
+      if (value === undefined || value <= 0)
+        diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid line height: ${key}.`);
       else style.lineHeight = value;
     });
   }
@@ -580,7 +739,8 @@ function applyUtility(
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = trackingMatch[1] ?? "";
       const value = config.theme.letterSpacing[key] ?? parseDimension(key);
-      if (typeof value !== "number") diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid letter spacing: ${key}.`);
+      if (typeof value !== "number")
+        diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid letter spacing: ${key}.`);
       else style.letterSpacing = value;
     });
   }
@@ -589,7 +749,8 @@ function applyUtility(
   if (maxLinesMatch) {
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const value = Number(maxLinesMatch[1]);
-      if (value < 1) diagnostic(diagnostics, config, context, rawClass, "invalid-value", "Maximum lines must be at least 1.");
+      if (value < 1)
+        diagnostic(diagnostics, config, context, rawClass, "invalid-value", "Maximum lines must be at least 1.");
       else {
         style.maxLines = value;
         if (className.startsWith("line-clamp-")) style.overflow = "truncate";
@@ -685,7 +846,14 @@ function applyUtility(
       else return false;
       return true;
     }
-    diagnostic(diagnostics, config, context, rawClass, "invalid-target", `${rawClass} is only valid on <Shape> or <Line>.`);
+    diagnostic(
+      diagnostics,
+      config,
+      context,
+      rawClass,
+      "invalid-target",
+      `${rawClass} is only valid on <Shape> or <Line>.`,
+    );
     return true;
   }
 
@@ -714,15 +882,15 @@ export function compileClassName(
   configInput: TailwindConfig | ResolvedTailwindConfig = {},
   context: UtilityCompileContext = {},
 ): CompiledUtilities {
-  const config = "resolved" in configInput && configInput.resolved === true
-    ? configInput as ResolvedTailwindConfig
-    : resolveTailwindConfig(configInput as TailwindConfig);
+  const config =
+    "resolved" in configInput && configInput.resolved === true
+      ? (configInput as ResolvedTailwindConfig)
+      : resolveTailwindConfig(configInput as TailwindConfig);
   const style: TextStyle = {};
   const props: Record<string, unknown> = {};
   const diagnostics: TailwindDiagnostic[] = [];
 
-  const expanded = splitClassNames(className)
-    .flatMap((entry) => expandAlias(entry, config, context, diagnostics));
+  const expanded = splitClassNames(className).flatMap((entry) => expandAlias(entry, config, context, diagnostics));
   for (const utility of expanded) {
     const handled = applyUtility(utility, style, props, config, context, diagnostics);
     if (!handled) {

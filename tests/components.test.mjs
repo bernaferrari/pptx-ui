@@ -38,29 +38,43 @@ test("addressable header, footer, and metric leaves use deterministic explicit i
     "metrics--footer",
     "metrics--footer--left",
     "metrics--footer--right",
-  ]) assert.ok(ids.has(id), `missing explicit component id ${id}`);
+  ])
+    assert.ok(ids.has(id), `missing explicit component id ${id}`);
 });
 
 test("metric identity is input-owned and reorder-safe", () => {
   const first = toDeckSpec(Deck({ id: "deck", layout: "wide", children: metricSlide(metrics) }));
   const second = toDeckSpec(Deck({ id: "deck", layout: "wide", children: metricSlide([...metrics].reverse()) }));
-  const contentIds = (document) => Object.keys(document.structure.nodes)
-    .filter((id) => id.startsWith("metrics--metric-"))
-    .sort();
+  const contentIds = (document) =>
+    Object.keys(document.structure.nodes)
+      .filter((id) => id.startsWith("metrics--metric-"))
+      .sort();
   assert.deepEqual(contentIds(first), contentIds(second));
 });
 
 test("MetricGridSlide rejects missing, unsafe, and duplicate metric ids", () => {
   assert.throws(
-    () => metricSlide([{ id: "", value: "1", label: "one" }, { id: "two", value: "2", label: "two" }]),
+    () =>
+      metricSlide([
+        { id: "", value: "1", label: "one" },
+        { id: "two", value: "2", label: "two" },
+      ]),
     /non-empty stable segment/u,
   );
   assert.throws(
-    () => metricSlide([{ id: "not safe", value: "1", label: "one" }, { id: "two", value: "2", label: "two" }]),
+    () =>
+      metricSlide([
+        { id: "not safe", value: "1", label: "one" },
+        { id: "two", value: "2", label: "two" },
+      ]),
     /non-empty stable segment/u,
   );
   assert.throws(
-    () => metricSlide([{ id: "same", value: "1", label: "one" }, { id: "same", value: "2", label: "two" }]),
+    () =>
+      metricSlide([
+        { id: "same", value: "1", label: "one" },
+        { id: "same", value: "2", label: "two" },
+      ]),
     /must be unique.*duplicate "same"/u,
   );
 });
@@ -73,11 +87,23 @@ test("addressable primitives require region ids at the TypeScript API and derive
 });
 
 test("slide patterns draw no footer unless one is passed", () => {
-  const document = toDeckSpec(Deck({ id: "deck", layout: "wide", children: MetricGridSlide({
-    id: "plain", eyebrow: "RESULTS", title: "No footer by default.", metrics,
-  }) }));
+  const document = toDeckSpec(
+    Deck({
+      id: "deck",
+      layout: "wide",
+      children: MetricGridSlide({
+        id: "plain",
+        eyebrow: "RESULTS",
+        title: "No footer by default.",
+        metrics,
+      }),
+    }),
+  );
   const ids = Object.keys(document.structure.nodes);
-  assert.equal(ids.some((id) => id.startsWith("plain--footer")), false);
+  assert.equal(
+    ids.some((id) => id.startsWith("plain--footer")),
+    false,
+  );
   const text = JSON.stringify(document);
   assert.doesNotMatch(text, /PPTX UI|Components enforce/u);
 });

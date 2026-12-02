@@ -15,13 +15,21 @@ import { Deck, Slide, Text } from "@pptx-ui/jsx";
 export const deck = <Deck id="write-deck"><Slide id="write-slide" hidden={false}><Text id="write-title">Original</Text></Slide></Deck>;
 `;
 const hash = createHash("sha256").update(source).digest("hex");
-const document = toDeckSpec(Deck({
-  id: "write-deck",
-  children: Slide({ id: "write-slide", hidden: false, children: Text({ id: "write-title", children: "Original" }) }),
-}));
+const document = toDeckSpec(
+  Deck({
+    id: "write-deck",
+    children: Slide({ id: "write-slide", hidden: false, children: Text({ id: "write-title", children: "Original" }) }),
+  }),
+);
 
 function map(entries = {}) {
-  const authored = (line, column = 1) => ({ file: relativeFile, startLine: line, startColumn: column, kind: "primitive", fileHash: hash });
+  const authored = (line, column = 1) => ({
+    file: relativeFile,
+    startLine: line,
+    startColumn: column,
+    kind: "primitive",
+    fileHash: hash,
+  });
   return {
     schemaVersion: 1,
     format: "pptx-ui-source-map/v1",
@@ -36,7 +44,12 @@ function map(entries = {}) {
 }
 
 function patch(operations) {
-  return { schemaVersion: DECK_PATCH_SCHEMA_VERSION, id: "writeback-test", baseRevision: document.provenance.revision, operations };
+  return {
+    schemaVersion: DECK_PATCH_SCHEMA_VERSION,
+    id: "writeback-test",
+    baseRevision: document.provenance.revision,
+    operations,
+  };
 }
 
 test("analyzer returns exact literal text and prop edits without executing source", () => {
@@ -77,26 +90,57 @@ test("analyzer names non-literal, dynamic-id, component-boundary, stale and mism
   const dynamicMap = map();
   for (const entry of Object.values(dynamicMap.sources)) entry.authored.fileHash = dynamicHash;
   dynamicMap.sources["write-title"].authored.startColumn = dynamicSource.split("\n")[2].indexOf("<Text") + 1;
-  const dynamic = analyzeTsxWriteback({ relativeFile, sourceText: dynamicSource, sourceMap: dynamicMap, document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]) });
+  const dynamic = analyzeTsxWriteback({
+    relativeFile,
+    sourceText: dynamicSource,
+    sourceMap: dynamicMap,
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]),
+  });
   assert.equal(dynamic.reason, "DYNAMIC_ID");
 
   const boundaryMap = map({
     "write-title": {
       authored: { file: relativeFile, startLine: 3, startColumn: 1, kind: "primitive", fileHash: hash },
-      invocation: { file: relativeFile, startLine: 3, startColumn: 1, kind: "component-invocation", fileHash: hash, component: "TitleCard" },
+      invocation: {
+        file: relativeFile,
+        startLine: 3,
+        startColumn: 1,
+        kind: "component-invocation",
+        fileHash: hash,
+        component: "TitleCard",
+      },
     },
   });
-  const boundary = analyzeTsxWriteback({ relativeFile, sourceText: source, sourceMap: boundaryMap, document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]) });
+  const boundary = analyzeTsxWriteback({
+    relativeFile,
+    sourceText: source,
+    sourceMap: boundaryMap,
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]),
+  });
   assert.equal(boundary.reason, "COMPONENT_BOUNDARY");
 
-  const stale = analyzeTsxWriteback({ relativeFile, sourceText: `${source}\n`, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]) });
+  const stale = analyzeTsxWriteback({
+    relativeFile,
+    sourceText: `${source}\n`,
+    sourceMap: map(),
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]),
+  });
   assert.equal(stale.reason, "STALE_SOURCE");
 
   const mismatchDocument = JSON.parse(JSON.stringify(document));
   mismatchDocument.data["write-title"] = "Different";
   const mismatchMap = map();
   mismatchMap.deckRevision = mismatchDocument.provenance.revision;
-  const mismatch = analyzeTsxWriteback({ relativeFile, sourceText: source, sourceMap: mismatchMap, document: mismatchDocument, patch: { ...patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]), baseRevision: undefined } });
+  const mismatch = analyzeTsxWriteback({
+    relativeFile,
+    sourceText: source,
+    sourceMap: mismatchMap,
+    document: mismatchDocument,
+    patch: { ...patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]), baseRevision: undefined },
+  });
   assert.equal(mismatch.reason, "VALUE_MISMATCH");
 });
 
@@ -107,19 +151,28 @@ import { MetricGridSlide } from "@pptx-ui/components";
 export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow="BOARD" title="Metrics" metrics={[{ id: "a", value: "1", label: "Alpha" }, { id: "b", value: "2", label: "Beta", tone: "accent" }]} /></Deck>;
 `;
   const metricHash = createHash("sha256").update(metricSource).digest("hex");
-  const metricDocument = toDeckSpec(Deck({
-    id: "metric-deck",
-    children: MetricGridSlide({
-      id: "metrics",
-      eyebrow: "BOARD",
-      title: "Metrics",
-      metrics: [
-        { id: "a", value: "1", label: "Alpha" },
-        { id: "b", value: "2", label: "Beta", tone: "accent" },
-      ],
+  const metricDocument = toDeckSpec(
+    Deck({
+      id: "metric-deck",
+      children: MetricGridSlide({
+        id: "metrics",
+        eyebrow: "BOARD",
+        title: "Metrics",
+        metrics: [
+          { id: "a", value: "1", label: "Alpha" },
+          { id: "b", value: "2", label: "Beta", tone: "accent" },
+        ],
+      }),
     }),
-  }));
-  const invocation = { file: "src/metrics.tsx", startLine: 4, startColumn: 38, kind: "component-invocation", fileHash: metricHash, component: "MetricGridSlide" };
+  );
+  const invocation = {
+    file: "src/metrics.tsx",
+    startLine: 4,
+    startColumn: 38,
+    kind: "component-invocation",
+    fileHash: metricHash,
+    component: "MetricGridSlide",
+  };
   const ids = [
     "metrics--header--title",
     "metrics--metric-a",
@@ -134,7 +187,9 @@ export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow
     sources: Object.fromEntries(ids.map((id) => [id, { invocation }])),
   };
   const reorderedA = serializeRawElement(MetricCard({ id: "metrics--metric-a", value: "10", label: "Alpha" }));
-  const insertedC = serializeRawElement(MetricCard({ id: "metrics--metric-c", value: "3", label: "Gamma", tone: "warning" }));
+  const insertedC = serializeRawElement(
+    MetricCard({ id: "metrics--metric-c", value: "3", label: "Gamma", tone: "warning" }),
+  );
   const metricPatch = {
     schemaVersion: DECK_PATCH_SCHEMA_VERSION,
     id: "metric-adapter",
@@ -186,28 +241,35 @@ import { MetricGridSlide } from "@pptx-ui/components";
 export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow="BOARD" title="Metrics" metrics={[{ id: "a", value: "1", label: "Alpha" }, { id: "b", value: "2", label: "Beta" }]} /></Deck>;
 `;
   const metricHash = createHash("sha256").update(metricSource).digest("hex");
-  const metricDocument = toDeckSpec(Deck({
-    id: "metric-deck",
-    children: MetricGridSlide({
-      id: "metrics",
-      eyebrow: "BOARD",
-      title: "Metrics",
-      metrics: [
-        { id: "a", value: "1", label: "Alpha" },
-        { id: "b", value: "2", label: "Beta" },
-      ],
+  const metricDocument = toDeckSpec(
+    Deck({
+      id: "metric-deck",
+      children: MetricGridSlide({
+        id: "metrics",
+        eyebrow: "BOARD",
+        title: "Metrics",
+        metrics: [
+          { id: "a", value: "1", label: "Alpha" },
+          { id: "b", value: "2", label: "Beta" },
+        ],
+      }),
     }),
-  }));
-  const invocation = { file: "src/metrics.tsx", startLine: 4, startColumn: 38, kind: "component-invocation", fileHash: metricHash, component: "MetricGridSlide" };
+  );
+  const invocation = {
+    file: "src/metrics.tsx",
+    startLine: 4,
+    startColumn: 38,
+    kind: "component-invocation",
+    fileHash: metricHash,
+    component: "MetricGridSlide",
+  };
   const metricMap = {
     schemaVersion: 1,
     format: "pptx-ui-source-map/v1",
     deckRevision: metricDocument.provenance.revision,
-    sources: Object.fromEntries([
-      "metrics--metric-a",
-      "metrics--metric-b",
-      "metrics--metrics--layout-wide",
-    ].map((id) => [id, { invocation }])),
+    sources: Object.fromEntries(
+      ["metrics--metric-a", "metrics--metric-b", "metrics--metrics--layout-wide"].map((id) => [id, { invocation }]),
+    ),
   };
   const reorderedA = serializeRawElement(MetricCard({ id: "metrics--metric-a", value: "1", label: "Alpha" }));
 
@@ -227,7 +289,11 @@ export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow
   assert.equal(starterWide?.invocationId, "metrics");
   assert.equal(starterWide?.edits[1]?.kind, "array-item-insert");
 
-  for (const parentId of ["metrics--metrics", "metrics--metrics--layout-portrait", "metrics--metrics-row-1--layout-portrait"]) {
+  for (const parentId of [
+    "metrics--metrics",
+    "metrics--metrics--layout-portrait",
+    "metrics--metrics-row-1--layout-portrait",
+  ]) {
     const mappedParent = mapped(parentId);
     assert.equal(mappedParent?.invocationId, "metrics", parentId);
     assert.equal(mappedParent?.edits[1]?.kind, "array-item-insert", parentId);
@@ -260,15 +326,23 @@ test("write-back validates staged changes and preserves edits made during valida
   const edited = source.replace("Original", "Saved in the editor");
   for (const validationFails of [true, false]) {
     await writeFile(sourceFile, source);
-    const service = new TsxWritebackService({ projectRoot, validate: async ({ file, sourceFile: authored, sourceText }) => {
-      assert.equal(authored, sourceFile);
-      assert.notEqual(file, sourceFile);
-      assert.equal(await readFile(file, "utf8"), sourceText);
-      assert.equal(await readFile(sourceFile, "utf8"), source);
-      await writeFile(sourceFile, edited);
-      if (validationFails) throw new Error("validation failed");
-    } });
-    const input = { relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Candidate" }]) };
+    const service = new TsxWritebackService({
+      projectRoot,
+      validate: async ({ file, sourceFile: authored, sourceText }) => {
+        assert.equal(authored, sourceFile);
+        assert.notEqual(file, sourceFile);
+        assert.equal(await readFile(file, "utf8"), sourceText);
+        assert.equal(await readFile(sourceFile, "utf8"), source);
+        await writeFile(sourceFile, edited);
+        if (validationFails) throw new Error("validation failed");
+      },
+    });
+    const input = {
+      relativeFile,
+      sourceMap: map(),
+      document,
+      patch: patch([{ type: "set-text", targetId: "write-title", text: "Candidate" }]),
+    };
     const preview = await service.preview(input);
     await assert.rejects(service.apply(preview.token, true), validationFails ? /validation failed/u : /STALE_SOURCE/u);
     assert.equal(await readFile(sourceFile, "utf8"), edited);
@@ -283,18 +357,27 @@ test("only one concurrent preview of the same base revision can commit", async (
   const file = join(projectRoot, relativeFile);
   await writeFile(file, source);
   let release;
-  const barrier = new Promise((resolve) => { release = resolve; });
+  const barrier = new Promise((resolve) => {
+    release = resolve;
+  });
   let waiting = 0;
   const validate = async () => {
     if (++waiting === 2) release();
     await barrier;
   };
-  const results = await Promise.allSettled(["First", "Second"].map(async (text) => {
-    const service = new TsxWritebackService({ projectRoot, validate });
-    const preview = await service.preview({ relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text }]) });
-    await service.apply(preview.token, true);
-    return text;
-  }));
+  const results = await Promise.allSettled(
+    ["First", "Second"].map(async (text) => {
+      const service = new TsxWritebackService({ projectRoot, validate });
+      const preview = await service.preview({
+        relativeFile,
+        sourceMap: map(),
+        document,
+        patch: patch([{ type: "set-text", targetId: "write-title", text }]),
+      });
+      await service.apply(preview.token, true);
+      return text;
+    }),
+  );
   const successes = results.filter((result) => result.status === "fulfilled");
   const failures = results.filter((result) => result.status === "rejected");
   assert.equal(successes.length, 1);
@@ -312,27 +395,53 @@ test("write-back service is diff-first, hash-bound, confined, atomic and rolls b
     await writeFile(sourceFile, source, "utf8");
   });
   const service = new TsxWritebackService({ projectRoot });
-  const preview = await service.preview({ relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Applied" }]) });
+  const preview = await service.preview({
+    relativeFile,
+    sourceMap: map(),
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Applied" }]),
+  });
   assert.equal(preview.supported, true);
   assert.match(preview.diff, /^--- a\/src\/deck\.tsx/mu);
   assert.equal(await readFile(sourceFile, "utf8"), source);
   assert.deepEqual(await service.apply(preview.token, false), { applied: false, cancelled: true });
   assert.equal(await readFile(sourceFile, "utf8"), source);
 
-  const second = await service.preview({ relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Applied" }]) });
+  const second = await service.preview({
+    relativeFile,
+    sourceMap: map(),
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Applied" }]),
+  });
   await service.apply(second.token, true);
   assert.match(await readFile(sourceFile, "utf8"), /\{"Applied"\}/u);
 
   await writeFile(sourceFile, source, "utf8");
-  const rollbackService = new TsxWritebackService({ projectRoot, validate: () => { throw new Error("validation failed"); } });
-  const rollbackPreview = await rollbackService.preview({ relativeFile, sourceMap: map(), document, patch: patch([{ type: "set-text", targetId: "write-title", text: "Rollback" }]) });
+  const rollbackService = new TsxWritebackService({
+    projectRoot,
+    validate: () => {
+      throw new Error("validation failed");
+    },
+  });
+  const rollbackPreview = await rollbackService.preview({
+    relativeFile,
+    sourceMap: map(),
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Rollback" }]),
+  });
   await assert.rejects(() => rollbackService.apply(rollbackPreview.token, true), /validation failed/u);
   assert.equal(await readFile(sourceFile, "utf8"), source);
 
-  await assert.rejects(() => service.preview({ relativeFile: "../escape.tsx", sourceMap: map(), document, patch: patch([]) }), /project-relative/u);
+  await assert.rejects(
+    () => service.preview({ relativeFile: "../escape.tsx", sourceMap: map(), document, patch: patch([]) }),
+    /project-relative/u,
+  );
   const outside = join(projectRoot, "outside.tsx");
   await writeFile(outside, source, "utf8");
   const link = join(projectRoot, "src", "link.tsx");
   await symlink(outside, link);
-  await assert.rejects(() => service.preview({ relativeFile: "src/link.tsx", sourceMap: map(), document, patch: patch([]) }), /symbolic links/u);
+  await assert.rejects(
+    () => service.preview({ relativeFile: "src/link.tsx", sourceMap: map(), document, patch: patch([]) }),
+    /symbolic links/u,
+  );
 });

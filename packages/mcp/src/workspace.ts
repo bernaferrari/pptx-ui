@@ -85,10 +85,14 @@ export class Workspace {
     if (expectedHash !== undefined) {
       const current = await readFile(path).catch(() => undefined);
       if (current === undefined || sha256(current) !== expectedHash) {
-        throw new Error(`STALE_SOURCE: ${this.display(path)} changed on disk after it was opened. Re-open the deck and repeat the edit.`);
+        throw new Error(
+          `STALE_SOURCE: ${this.display(path)} changed on disk after it was opened. Re-open the deck and repeat the edit.`,
+        );
       }
     }
-    const mode = await stat(path).then((value) => value.mode).catch(() => 0o644);
+    const mode = await stat(path)
+      .then((value) => value.mode)
+      .catch(() => 0o644);
     const temporary = resolve(dirname(path), `.pptx-ui-mcp-${randomBytes(6).toString("hex")}-${basename(path)}`);
     try {
       await writeFile(temporary, contents, { flag: "wx", mode });

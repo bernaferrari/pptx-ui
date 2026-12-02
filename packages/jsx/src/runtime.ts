@@ -19,9 +19,7 @@ export type ElementType<Props extends object = Record<string, unknown>> =
   | FunctionComponent<Props>
   | typeof Fragment;
 
-function isPrimitiveComponent<Props extends object>(
-  type: FunctionComponent<Props>,
-): boolean {
+function isPrimitiveComponent<Props extends object>(type: FunctionComponent<Props>): boolean {
   return (type as unknown as { [PPTX_UI_PRIMITIVE_COMPONENT]?: unknown })[PPTX_UI_PRIMITIVE_COMPONENT] === true;
 }
 
@@ -50,8 +48,16 @@ export function createElement<Props extends object>(
     flatten(normalizedProps.children, children);
   }
   const key = normalizedProps.key;
-  const authoredSource = (normalizedProps as { source?: { file?: string; line?: number; column?: number }; __source?: { fileName?: string; lineNumber?: number; columnNumber?: number } }).source
-    ?? sourceFromDev((normalizedProps as { __source?: { fileName?: string; lineNumber?: number; columnNumber?: number } }).__source);
+  const authoredSource =
+    (
+      normalizedProps as {
+        source?: { file?: string; line?: number; column?: number };
+        __source?: { fileName?: string; lineNumber?: number; columnNumber?: number };
+      }
+    ).source ??
+    sourceFromDev(
+      (normalizedProps as { __source?: { fileName?: string; lineNumber?: number; columnNumber?: number } }).__source,
+    );
   delete normalizedProps.key;
   delete normalizedProps.children;
   delete (normalizedProps as { source?: unknown }).source;
@@ -60,9 +66,8 @@ export function createElement<Props extends object>(
   if (type === Fragment) return children;
   if (typeof type === "function") {
     const primitiveComponent = isPrimitiveComponent(type);
-    const component = (type as FunctionComponent<Props> & { displayName?: string }).displayName
-      ?? type.name
-      ?? "AnonymousComponent";
+    const component =
+      (type as FunctionComponent<Props> & { displayName?: string }).displayName ?? type.name ?? "AnonymousComponent";
     const result = type({
       ...normalizedProps,
       ...(primitiveComponent && authoredSource !== undefined ? { source: authoredSource } : {}),
@@ -83,7 +88,9 @@ export function createElement<Props extends object>(
   return Object.freeze(element);
 }
 
-function sourceFromDev(value: { fileName?: string; lineNumber?: number; columnNumber?: number } | undefined): SourceLocation | undefined {
+function sourceFromDev(
+  value: { fileName?: string; lineNumber?: number; columnNumber?: number } | undefined,
+): SourceLocation | undefined {
   if (!value) return undefined;
   return {
     ...(value.fileName === undefined ? {} : { file: value.fileName }),
@@ -111,7 +118,7 @@ export function jsx<Props extends object>(
   props: (Props & { key?: string; children?: unknown }) | null,
   key?: string,
 ): RawElement | RawChild[] | RawChild {
-  return createElement(type, key ? ({ ...(props ?? {}), key } as Props & { key: string }) : props);
+  return createElement(type, key ? ({ ...props, key } as Props & { key: string }) : props);
 }
 
 export const jsxs = jsx;
@@ -124,7 +131,7 @@ export function jsxDEV<Props extends object>(
   source?: { fileName?: string; lineNumber?: number; columnNumber?: number },
 ): RawElement | RawChild[] | RawChild {
   const withSource = source
-    ? { ...(props ?? {}), __source: source } as unknown as Props & { key?: string; children?: unknown }
+    ? ({ ...props, __source: source } as unknown as Props & { key?: string; children?: unknown })
     : props;
-  return createElement(type, key ? ({ ...(withSource ?? {}), key } as Props & { key: string }) : withSource);
+  return createElement(type, key ? ({ ...withSource, key } as Props & { key: string }) : withSource);
 }

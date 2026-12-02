@@ -90,10 +90,7 @@ test("height and maxLines use the tighter line limit for truncate and clip", () 
       maxLines: 1,
       style: { ...baseStyle, overflow },
     });
-    assert.deepEqual(
-      maxLinesIsTighter.lines,
-      overflow === "truncate" ? ["First…"] : ["First"],
-    );
+    assert.deepEqual(maxLinesIsTighter.lines, overflow === "truncate" ? ["First…"] : ["First"]);
     assert.equal(maxLinesIsTighter.height, 24);
     assert.equal(maxLinesIsTighter.overflowed, false);
 
@@ -104,10 +101,7 @@ test("height and maxLines use the tighter line limit for truncate and clip", () 
       maxLines: 3,
       style: { ...baseStyle, overflow },
     });
-    assert.deepEqual(
-      heightIsTighter.lines,
-      overflow === "truncate" ? ["First", "Second…"] : ["First", "Second"],
-    );
+    assert.deepEqual(heightIsTighter.lines, overflow === "truncate" ? ["First", "Second…"] : ["First", "Second"]);
     assert.equal(heightIsTighter.height, 48);
     assert.equal(heightIsTighter.overflowed, false);
   }

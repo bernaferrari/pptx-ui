@@ -5,7 +5,7 @@
   "title": "Evidence → gap → contribution",
   "description": "Copies the synthesis slide pattern used to replace the fragile final slide in the LGPD/GDPR case study.",
   "type": "registry:component",
-  "registryDependencies": ["base-primitives", "research-theme"],
+  "registryDependencies": ["base-primitives"],
   "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
   "files": [
     {

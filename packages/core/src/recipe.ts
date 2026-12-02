@@ -22,7 +22,7 @@ export function defineRecipe<const Variants extends Record<string, Record<string
   definition: RecipeDefinition<Variants>,
 ) {
   return (selection: RecipeSelection<Variants> = {}): StyleObject => {
-    const selected = { ...(definition.defaultVariants ?? {}), ...selection } as RecipeSelection<Variants>;
+    const selected = { ...definition.defaultVariants, ...selection } as RecipeSelection<Variants>;
     const variantStyles: StyleObject[] = [];
     for (const [variantName, variantValue] of Object.entries(selected)) {
       if (variantValue === undefined) continue;
@@ -31,9 +31,7 @@ export function defineRecipe<const Variants extends Record<string, Record<string
       if (style) variantStyles.push(style);
     }
     const compounds = (definition.compoundVariants ?? [])
-      .filter((compound) =>
-        Object.entries(compound.when).every(([key, value]) => selected[key] === value),
-      )
+      .filter((compound) => Object.entries(compound.when).every(([key, value]) => selected[key] === value))
       .map((compound) => compound.style);
     return mergeStyle(definition.base, ...variantStyles, ...compounds);
   };

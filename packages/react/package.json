@@ -3,23 +3,27 @@
   "version": "0.0.0-alpha.3",
   "description": "A lightweight React element-tree adapter for PPTX UI primitives.",
   "license": "MIT",
-  "engines": {
-    "node": ">=24.15"
-  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    "./jsx-dev-runtime": { "types": "./dist/jsx-dev-runtime.d.ts", "import": "./dist/jsx-dev-runtime.js" },
+    "./jsx-dev-runtime": {
+      "types": "./dist/jsx-dev-runtime.d.ts",
+      "import": "./dist/jsx-dev-runtime.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "!dist/.tsbuildinfo"
-  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
   "dependencies": {
     "@pptx-ui/core": "workspace:*",
     "@pptx-ui/jsx": "workspace:*",
@@ -33,8 +37,7 @@
   "peerDependencies": {
     "react": "^19.3.1"
   },
-  "scripts": {
-    "build": "tsc -b",
-    "typecheck": "tsc -b --pretty false"
+  "engines": {
+    "node": ">=24.15"
   }
 }

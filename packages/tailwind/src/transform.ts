@@ -44,11 +44,7 @@ function nodeLabel(element: RawElement, index?: number): string {
   return index === undefined ? element.type : `${element.type}[${index}]`;
 }
 
-function transformElement(
-  element: RawElement,
-  config: ResolvedTailwindConfig,
-  path: string,
-): RawElement {
+function transformElement(element: RawElement, config: ResolvedTailwindConfig, path: string): RawElement {
   const currentPath = `${path} > ${nodeLabel(element)}`;
   const children = element.children.map((child, index) => transformChild(child, config, `${currentPath}[${index}]`));
   const props = element.props as Readonly<Record<string, unknown>> & {
@@ -61,7 +57,7 @@ function transformElement(
   let nextProps: Readonly<Record<string, unknown>>;
   if (className) {
     const compiled = compileClassName(className, config, { nodeType: element.type, path: currentPath });
-    const mergedStyle = { ...compiled.style, ...(explicitStyle ?? {}) };
+    const mergedStyle = { ...compiled.style, ...explicitStyle };
     nextProps = Object.freeze({
       ...compiled.props,
       ...rest,
@@ -107,13 +103,10 @@ export function transformTailwindTree(
     }
     return transformChild(child, config, `Tailwind[${index}]`);
   });
-  return transformed.length === 1 ? transformed[0] ?? null : transformed;
+  return transformed.length === 1 ? (transformed[0] ?? null) : transformed;
 }
 
-function applyTailwindTransform(
-  props: Readonly<Record<string, unknown>>,
-  children: readonly RawChild[],
-): RawChild {
+function applyTailwindTransform(props: Readonly<Record<string, unknown>>, children: readonly RawChild[]): RawChild {
   const config = props.config as TailwindConfig | undefined;
   return transformTailwindTree(children, config);
 }
@@ -121,11 +114,9 @@ function applyTailwindTransform(
 function TailwindImpl({ config, children }: TailwindProps): RawChild {
   const flat = flattenChildren(children);
   if (flat.length === 0) return null;
-  const alreadySemantic = flat.length > 0 && flat.every((child) =>
-    typeof child === "string"
-    || typeof child === "number"
-    || isRawElement(child)
-  );
+  const alreadySemantic =
+    flat.length > 0 &&
+    flat.every((child) => typeof child === "string" || typeof child === "number" || isRawElement(child));
   // JSX runtime calls this with already-built RawElements. Real React calls it
   // with React nodes; those pass through so the TREE_TRANSFORM can run after
   // hooks/context expand user components.

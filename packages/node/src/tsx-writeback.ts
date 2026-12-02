@@ -114,11 +114,14 @@ function targetIdOf(operation: DeckOperation): string {
 function importedPrimitives(sourceFile: TypeScript.SourceFile): Map<string, PrimitiveType> {
   const imports = new Map<string, PrimitiveType>();
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement)
-      || !ts.isStringLiteral(statement.moduleSpecifier)
-      || statement.moduleSpecifier.text !== "@pptx-ui/jsx"
-      || !statement.importClause?.namedBindings
-      || !ts.isNamedImports(statement.importClause.namedBindings)) continue;
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== "@pptx-ui/jsx" ||
+      !statement.importClause?.namedBindings ||
+      !ts.isNamedImports(statement.importClause.namedBindings)
+    )
+      continue;
     for (const specifier of statement.importClause.namedBindings.elements) {
       const imported = specifier.propertyName?.text ?? specifier.name.text;
       const primitive = primitiveByImport[imported as keyof typeof primitiveByImport];
@@ -129,12 +132,18 @@ function importedPrimitives(sourceFile: TypeScript.SourceFile): Map<string, Prim
 }
 
 function staticId(opening: TypeScript.JsxOpeningLikeElement): { kind: TargetElement["idKind"]; value?: string } {
-  const id = opening.attributes.properties.find((property): property is TypeScript.JsxAttribute =>
-    ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === "id");
+  const id = opening.attributes.properties.find(
+    (property): property is TypeScript.JsxAttribute =>
+      ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === "id",
+  );
   if (!id) return { kind: "missing" };
   if (!id.initializer) return { kind: "dynamic" };
   if (ts.isStringLiteral(id.initializer)) return { kind: "static", value: id.initializer.text };
-  if (ts.isJsxExpression(id.initializer) && id.initializer.expression && ts.isStringLiteral(id.initializer.expression)) {
+  if (
+    ts.isJsxExpression(id.initializer) &&
+    id.initializer.expression &&
+    ts.isStringLiteral(id.initializer.expression)
+  ) {
     return { kind: "static", value: id.initializer.expression.text };
   }
   return { kind: "dynamic" };
@@ -181,35 +190,73 @@ function findTarget(
   entry: SourceMapEntry,
 ): TargetElement | UnsupportedWritebackAnalysis {
   const exact = targets.filter((target) => target.idKind === "static" && target.id === id);
-  if (exact.length > 1) return unsupported("AMBIGUOUS_TARGET", `Multiple JSX elements have the literal id ${JSON.stringify(id)}.`, { nodeId: id });
+  if (exact.length > 1)
+    return unsupported("AMBIGUOUS_TARGET", `Multiple JSX elements have the literal id ${JSON.stringify(id)}.`, {
+      nodeId: id,
+    });
   if (exact.length === 1) return exact[0]!;
   const position = mappedPosition(sourceFile, entry);
-  const mapped = position === undefined
-    ? []
-    : targets.filter((target) => target.node.getStart(sourceFile) <= position && target.node.getEnd() >= position)
-      .sort((left, right) => (left.node.getEnd() - left.node.getStart()) - (right.node.getEnd() - right.node.getStart()));
+  const mapped =
+    position === undefined
+      ? []
+      : targets
+          .filter((target) => target.node.getStart(sourceFile) <= position && target.node.getEnd() >= position)
+          .sort(
+            (left, right) => left.node.getEnd() - left.node.getStart() - (right.node.getEnd() - right.node.getStart()),
+          );
   const nearest = mapped[0];
-  if (nearest?.idKind === "dynamic") return unsupported("DYNAMIC_ID", `Mapped JSX target for ${id} has a non-literal id.`, { nodeId: id });
-  return unsupported("AMBIGUOUS_TARGET", `No unique JSX element has the literal id ${JSON.stringify(id)}.`, { nodeId: id });
+  if (nearest?.idKind === "dynamic")
+    return unsupported("DYNAMIC_ID", `Mapped JSX target for ${id} has a non-literal id.`, { nodeId: id });
+  return unsupported("AMBIGUOUS_TARGET", `No unique JSX element has the literal id ${JSON.stringify(id)}.`, {
+    nodeId: id,
+  });
 }
 
-type Literal = { readonly value: string | number | boolean; readonly start: number; readonly end: number; readonly oldText: string };
+type Literal = {
+  readonly value: string | number | boolean;
+  readonly start: number;
+  readonly end: number;
+  readonly oldText: string;
+};
 
-function literalInitializer(attribute: TypeScript.JsxAttribute, sourceFile: TypeScript.SourceFile): Literal | undefined {
+function literalInitializer(
+  attribute: TypeScript.JsxAttribute,
+  sourceFile: TypeScript.SourceFile,
+): Literal | undefined {
   const initializer = attribute.initializer;
   if (!initializer) {
-    return { value: true, start: attribute.getStart(sourceFile), end: attribute.getEnd(), oldText: attribute.getText(sourceFile) };
+    return {
+      value: true,
+      start: attribute.getStart(sourceFile),
+      end: attribute.getEnd(),
+      oldText: attribute.getText(sourceFile),
+    };
   }
   if (ts.isStringLiteral(initializer)) {
-    return { value: initializer.text, start: initializer.getStart(sourceFile), end: initializer.getEnd(), oldText: initializer.getText(sourceFile) };
+    return {
+      value: initializer.text,
+      start: initializer.getStart(sourceFile),
+      end: initializer.getEnd(),
+      oldText: initializer.getText(sourceFile),
+    };
   }
   if (!ts.isJsxExpression(initializer) || !initializer.expression) return undefined;
   const value = initializer.expression;
   if (ts.isStringLiteral(value)) {
-    return { value: value.text, start: initializer.getStart(sourceFile), end: initializer.getEnd(), oldText: initializer.getText(sourceFile) };
+    return {
+      value: value.text,
+      start: initializer.getStart(sourceFile),
+      end: initializer.getEnd(),
+      oldText: initializer.getText(sourceFile),
+    };
   }
   if (ts.isNumericLiteral(value)) {
-    return { value: Number(value.text), start: initializer.getStart(sourceFile), end: initializer.getEnd(), oldText: initializer.getText(sourceFile) };
+    return {
+      value: Number(value.text),
+      start: initializer.getStart(sourceFile),
+      end: initializer.getEnd(),
+      oldText: initializer.getText(sourceFile),
+    };
   }
   if (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword) {
     return {
@@ -237,9 +284,12 @@ function encodedLiteral(value: string | number | boolean): string {
 function importedComponentNames(sourceFile: TypeScript.SourceFile, component: string): Set<string> {
   const names = new Set<string>();
   for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement)
-      || !statement.importClause?.namedBindings
-      || !ts.isNamedImports(statement.importClause.namedBindings)) continue;
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !statement.importClause?.namedBindings ||
+      !ts.isNamedImports(statement.importClause.namedBindings)
+    )
+      continue;
     for (const specifier of statement.importClause.namedBindings.elements) {
       if ((specifier.propertyName?.text ?? specifier.name.text) === component) names.add(specifier.name.text);
     }
@@ -271,15 +321,33 @@ function literalObject(value: TypeScript.Expression): Record<string, PatternLite
 function literalArrayAttribute(
   target: TargetElement,
   prop: string,
-): { readonly attribute: TypeScript.JsxAttribute; readonly array: TypeScript.ArrayLiteralExpression; readonly items: Record<string, PatternLiteralValue>[] } | undefined {
-  const attributes = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
-    ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === prop);
+):
+  | {
+      readonly attribute: TypeScript.JsxAttribute;
+      readonly array: TypeScript.ArrayLiteralExpression;
+      readonly items: Record<string, PatternLiteralValue>[];
+    }
+  | undefined {
+  const attributes = target.opening.attributes.properties.filter(
+    (property): property is TypeScript.JsxAttribute =>
+      ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === prop,
+  );
   if (attributes.length !== 1) return undefined;
   const initializer = attributes[0]!.initializer;
-  if (!initializer || !ts.isJsxExpression(initializer) || !initializer.expression || !ts.isArrayLiteralExpression(initializer.expression)) return undefined;
+  if (
+    !initializer ||
+    !ts.isJsxExpression(initializer) ||
+    !initializer.expression ||
+    !ts.isArrayLiteralExpression(initializer.expression)
+  )
+    return undefined;
   const items = initializer.expression.elements.map((element) => literalObject(element));
   if (items.some((item) => item === undefined)) return undefined;
-  return { attribute: attributes[0]!, array: initializer.expression, items: items as Record<string, PatternLiteralValue>[] };
+  return {
+    attribute: attributes[0]!,
+    array: initializer.expression,
+    items: items as Record<string, PatternLiteralValue>[],
+  };
 }
 
 function equalPatternValue(left: unknown, right: unknown): boolean {
@@ -287,12 +355,16 @@ function equalPatternValue(left: unknown, right: unknown): boolean {
   if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) return false;
   const leftEntries = Object.entries(left as Record<string, unknown>);
   const rightRecord = right as Record<string, unknown>;
-  return leftEntries.length === Object.keys(rightRecord).length
-    && leftEntries.every(([key, value]) => Object.is(value, rightRecord[key]));
+  return (
+    leftEntries.length === Object.keys(rightRecord).length &&
+    leftEntries.every(([key, value]) => Object.is(value, rightRecord[key]))
+  );
 }
 
 function encodePatternObject(item: Readonly<Record<string, PatternLiteralValue>>): string {
-  return `{ ${Object.entries(item).map(([key, value]) => `${key}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`).join(", ")} }`;
+  return `{ ${Object.entries(item)
+    .map(([key, value]) => `${key}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`)
+    .join(", ")} }`;
 }
 
 function analyzePatternWriteback(
@@ -304,14 +376,18 @@ function analyzePatternWriteback(
 ): WritebackAnalysis {
   type ArrayPatternSourceEdit = Exclude<PatternSourceEdit, { readonly kind: "prop" }>;
   const plan = adapter.mapPatch(input.document, input.patch);
-  if (!plan) return unsupported("COMPONENT_BOUNDARY", `${adapter.component} adapter does not own every requested operation.`);
+  if (!plan)
+    return unsupported("COMPONENT_BOUNDARY", `${adapter.component} adapter does not own every requested operation.`);
   const componentNames = importedComponentNames(sourceFile, adapter.component);
   const candidates = targets.filter((target) => target.id === plan.invocationId && target.idKind === "static");
-  if (candidates.length !== 1) return unsupported("AMBIGUOUS_TARGET", `No unique ${adapter.component} invocation has id ${plan.invocationId}.`);
+  if (candidates.length !== 1)
+    return unsupported("AMBIGUOUS_TARGET", `No unique ${adapter.component} invocation has id ${plan.invocationId}.`);
   const target = candidates[0]!;
   const tag = ts.isIdentifier(target.opening.tagName) ? target.opening.tagName.text : undefined;
-  if (!tag || !componentNames.has(tag)) return unsupported("COMPONENT_BOUNDARY", `Mapped invocation is not an imported ${adapter.component}.`);
-  if (hasSpread(target)) return unsupported("NON_LITERAL", `${adapter.component} invocation contains a spread attribute.`);
+  if (!tag || !componentNames.has(tag))
+    return unsupported("COMPONENT_BOUNDARY", `Mapped invocation is not an imported ${adapter.component}.`);
+  if (hasSpread(target))
+    return unsupported("NON_LITERAL", `${adapter.component} invocation contains a spread attribute.`);
   const edits: TsxTextEdit[] = [];
   const arrayEdits = new Map<string, ArrayPatternSourceEdit[]>();
 
@@ -322,12 +398,19 @@ function analyzePatternWriteback(
       arrayEdits.set(edit.prop, list);
       continue;
     }
-    const attributes = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
-      ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === edit.prop);
-    if (attributes.length !== 1) return unsupported("AMBIGUOUS_TARGET", `Invocation prop ${edit.prop} must exist exactly once.`, { operationIndex });
+    const attributes = target.opening.attributes.properties.filter(
+      (property): property is TypeScript.JsxAttribute =>
+        ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === edit.prop,
+    );
+    if (attributes.length !== 1)
+      return unsupported("AMBIGUOUS_TARGET", `Invocation prop ${edit.prop} must exist exactly once.`, {
+        operationIndex,
+      });
     const literal = literalInitializer(attributes[0]!, sourceFile);
-    if (!literal) return unsupported("NON_LITERAL", `Invocation prop ${edit.prop} is not a literal.`, { operationIndex });
-    if (!Object.is(literal.value, edit.current)) return unsupported("VALUE_MISMATCH", `Invocation prop ${edit.prop} does not match DeckSpec.`, { operationIndex });
+    if (!literal)
+      return unsupported("NON_LITERAL", `Invocation prop ${edit.prop} is not a literal.`, { operationIndex });
+    if (!Object.is(literal.value, edit.current))
+      return unsupported("VALUE_MISMATCH", `Invocation prop ${edit.prop} does not match DeckSpec.`, { operationIndex });
     edits.push({
       start: literal.start,
       end: literal.end,
@@ -341,7 +424,11 @@ function analyzePatternWriteback(
 
   for (const [prop, planned] of arrayEdits) {
     const literal = literalArrayAttribute(target, prop);
-    if (!literal) return unsupported("NON_LITERAL", `${adapter.component} prop ${prop} must be a literal array of literal objects.`);
+    if (!literal)
+      return unsupported(
+        "NON_LITERAL",
+        `${adapter.component} prop ${prop} must be a literal array of literal objects.`,
+      );
     const originalItems = literal.items.map((item) => ({ ...item }));
     const items = literal.items.map((item) => ({ ...item }));
     for (const edit of planned) {
@@ -352,12 +439,17 @@ function analyzePatternWriteback(
       if (edit.kind === "array-item-field") {
         if (index < 0 || originalIndex < 0) return unsupported("AMBIGUOUS_TARGET", `No ${prop} item has id ${itemId}.`);
         const actual = originalItems[originalIndex]![edit.field] ?? (edit.field === "tone" ? "primary" : undefined);
-        if (!Object.is(actual, edit.current)) return unsupported("VALUE_MISMATCH", `${prop}.${itemId}.${edit.field} does not match DeckSpec.`);
+        if (!Object.is(actual, edit.current))
+          return unsupported("VALUE_MISMATCH", `${prop}.${itemId}.${edit.field} does not match DeckSpec.`);
         items[index]![edit.field] = edit.next;
       } else if (edit.kind === "array-item-remove") {
         if (index < 0 || originalIndex < 0) return unsupported("AMBIGUOUS_TARGET", `No ${prop} item has id ${itemId}.`);
-        const actual = { ...originalItems[originalIndex], ...(originalItems[originalIndex]!.tone === undefined ? { tone: "primary" } : {}) };
-        if (!equalPatternValue(actual, edit.current)) return unsupported("VALUE_MISMATCH", `${prop} item ${itemId} does not match DeckSpec.`);
+        const actual = {
+          ...originalItems[originalIndex],
+          ...(originalItems[originalIndex]!.tone === undefined ? { tone: "primary" } : {}),
+        };
+        if (!equalPatternValue(actual, edit.current))
+          return unsupported("VALUE_MISMATCH", `${prop} item ${itemId} does not match DeckSpec.`);
         items.splice(index, 1);
       } else {
         if (index >= 0) return unsupported("AMBIGUOUS_TARGET", `${prop} already contains item ${itemId}.`);
@@ -388,26 +480,41 @@ function analyzePatternWriteback(
   };
 }
 
-function textLiteral(
-  target: TargetElement,
-  sourceFile: TypeScript.SourceFile,
-): Literal | UnsupportedWritebackAnalysis {
+function textLiteral(target: TargetElement, sourceFile: TypeScript.SourceFile): Literal | UnsupportedWritebackAnalysis {
   if (!ts.isJsxElement(target.node)) return unsupported("NON_LITERAL", "A self-closing <Text> has no literal child.");
-  const meaningful = target.node.children.filter((child) => !(ts.isJsxText(child) && child.getText(sourceFile).trim().length === 0));
-  if (meaningful.length !== 1) return unsupported("NON_LITERAL", "<Text> must have exactly one string or number literal child.");
+  const meaningful = target.node.children.filter(
+    (child) => !(ts.isJsxText(child) && child.getText(sourceFile).trim().length === 0),
+  );
+  if (meaningful.length !== 1)
+    return unsupported("NON_LITERAL", "<Text> must have exactly one string or number literal child.");
   const child = meaningful[0]!;
   if (ts.isJsxText(child)) {
     const oldText = child.getText(sourceFile);
-    if (/\r|\n/u.test(oldText)) return unsupported("NON_LITERAL", "Multiline JSX text is not rewritten because whitespace normalization is ambiguous.");
+    if (/\r|\n/u.test(oldText))
+      return unsupported(
+        "NON_LITERAL",
+        "Multiline JSX text is not rewritten because whitespace normalization is ambiguous.",
+      );
     return { value: oldText, start: child.getStart(sourceFile), end: child.getEnd(), oldText };
   }
-  if (!ts.isJsxExpression(child) || !child.expression) return unsupported("NON_LITERAL", "<Text> child is an expression, not a literal.");
+  if (!ts.isJsxExpression(child) || !child.expression)
+    return unsupported("NON_LITERAL", "<Text> child is an expression, not a literal.");
   const value = child.expression;
   if (ts.isStringLiteral(value)) {
-    return { value: value.text, start: child.getStart(sourceFile), end: child.getEnd(), oldText: child.getText(sourceFile) };
+    return {
+      value: value.text,
+      start: child.getStart(sourceFile),
+      end: child.getEnd(),
+      oldText: child.getText(sourceFile),
+    };
   }
   if (ts.isNumericLiteral(value)) {
-    return { value: Number(value.text), start: child.getStart(sourceFile), end: child.getEnd(), oldText: child.getText(sourceFile) };
+    return {
+      value: Number(value.text),
+      start: child.getStart(sourceFile),
+      end: child.getEnd(),
+      oldText: child.getText(sourceFile),
+    };
   }
   return unsupported("NON_LITERAL", "<Text> child is an expression, not a string or number literal.");
 }
@@ -428,63 +535,117 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
   }
   const currentHash = sha256(input.sourceText);
   ts ??= require("@typescript/typescript6") as typeof TypeScript;
-  const sourceFile = ts.createSourceFile(input.relativeFile, input.sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const parseDiagnostics = (sourceFile as TypeScript.SourceFile & { readonly parseDiagnostics?: readonly TypeScript.Diagnostic[] }).parseDiagnostics ?? [];
+  const sourceFile = ts.createSourceFile(
+    input.relativeFile,
+    input.sourceText,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const parseDiagnostics =
+    (sourceFile as TypeScript.SourceFile & { readonly parseDiagnostics?: readonly TypeScript.Diagnostic[] })
+      .parseDiagnostics ?? [];
   if (parseDiagnostics.length > 0) {
     return unsupported("PARSE_ERROR", ts.flattenDiagnosticMessageText(parseDiagnostics[0]!.messageText, "\n"));
   }
   const targets = collectTargets(sourceFile);
   const edits: TsxTextEdit[] = [];
 
-  const invocationEntries = input.patch.operations.map((operation) => input.sourceMap.sources[targetIdOf(operation)]?.invocation);
+  const invocationEntries = input.patch.operations.map(
+    (operation) => input.sourceMap.sources[targetIdOf(operation)]?.invocation,
+  );
   if (invocationEntries.some((entry) => entry !== undefined)) {
     if (invocationEntries.some((entry) => entry === undefined)) {
-      return unsupported("COMPONENT_BOUNDARY", "A single write-back preview cannot mix primitive and component-adapter operations.");
+      return unsupported(
+        "COMPONENT_BOUNDARY",
+        "A single write-back preview cannot mix primitive and component-adapter operations.",
+      );
     }
     const invocations = invocationEntries as NonNullable<SourceMapEntry["invocation"]>[];
     const first = invocations[0];
     if (!first) return unsupported("NO_SOURCE_MAPPING", "Component write-back has no mapped operation.");
-    if (invocations.some((entry) => entry.component !== first.component || entry.file !== first.file || entry.fileHash !== first.fileHash)) {
+    if (
+      invocations.some(
+        (entry) =>
+          entry.component !== first.component || entry.file !== first.file || entry.fileHash !== first.fileHash,
+      )
+    ) {
       return unsupported("COMPONENT_BOUNDARY", "Component operations do not share one mapped invocation.");
     }
-    if (first.file !== input.relativeFile) return unsupported("PATH_MISMATCH", `Component invocation is not mapped to ${input.relativeFile}.`);
-    if (first.fileHash !== currentHash) return unsupported("STALE_SOURCE", `Source hash for ${input.relativeFile} changed after mapping.`);
+    if (first.file !== input.relativeFile)
+      return unsupported("PATH_MISMATCH", `Component invocation is not mapped to ${input.relativeFile}.`);
+    if (first.fileHash !== currentHash)
+      return unsupported("STALE_SOURCE", `Source hash for ${input.relativeFile} changed after mapping.`);
     const adapter = input.patternAdapters?.find((candidate) => candidate.component === first.component);
-    if (!adapter) return unsupported("COMPONENT_BOUNDARY", `${first.component ?? "Component"} has no registered edit adapter.`);
+    if (!adapter)
+      return unsupported("COMPONENT_BOUNDARY", `${first.component ?? "Component"} has no registered edit adapter.`);
     return analyzePatternWriteback(input, sourceFile, targets, currentHash, adapter);
   }
 
   for (const [operationIndex, operation] of input.patch.operations.entries()) {
     const nodeId = targetIdOf(operation);
     const entry = input.sourceMap.sources[nodeId];
-    if (!entry) return unsupported("NO_SOURCE_MAPPING", `Node ${nodeId} has no explicit source mapping.`, { nodeId, operationIndex });
+    if (!entry)
+      return unsupported("NO_SOURCE_MAPPING", `Node ${nodeId} has no explicit source mapping.`, {
+        nodeId,
+        operationIndex,
+      });
     const location = entry.invocation ?? entry.authored;
     if (!location || location.file !== input.relativeFile) {
-      return unsupported("PATH_MISMATCH", `Node ${nodeId} is not mapped to ${input.relativeFile}.`, { nodeId, operationIndex });
+      return unsupported("PATH_MISMATCH", `Node ${nodeId} is not mapped to ${input.relativeFile}.`, {
+        nodeId,
+        operationIndex,
+      });
     }
     if (location.fileHash !== currentHash) {
-      return unsupported("STALE_SOURCE", `Source hash for ${input.relativeFile} changed after mapping.`, { nodeId, operationIndex });
+      return unsupported("STALE_SOURCE", `Source hash for ${input.relativeFile} changed after mapping.`, {
+        nodeId,
+        operationIndex,
+      });
     }
     if (entry.invocation) {
-      return unsupported("COMPONENT_BOUNDARY", `Node ${nodeId} was expanded from ${entry.invocation.component ?? "a component"}; a registered adapter is required.`, { nodeId, operationIndex });
+      return unsupported(
+        "COMPONENT_BOUNDARY",
+        `Node ${nodeId} was expanded from ${entry.invocation.component ?? "a component"}; a registered adapter is required.`,
+        { nodeId, operationIndex },
+      );
     }
     const found = findTarget(targets, sourceFile, nodeId, entry);
     if ("supported" in found) return { ...found, operationIndex };
     const target = found;
     const semanticNode = input.document.structure.nodes[nodeId];
-    if (!semanticNode) return unsupported("NO_SOURCE_MAPPING", `DeckSpec does not contain mapped node ${nodeId}.`, { nodeId, operationIndex });
+    if (!semanticNode)
+      return unsupported("NO_SOURCE_MAPPING", `DeckSpec does not contain mapped node ${nodeId}.`, {
+        nodeId,
+        operationIndex,
+      });
     if (!target.primitive || target.primitive !== semanticNode.type) {
-      return unsupported("COMPONENT_BOUNDARY", `Mapped target ${nodeId} is not the expected imported primitive.`, { nodeId, operationIndex });
+      return unsupported("COMPONENT_BOUNDARY", `Mapped target ${nodeId} is not the expected imported primitive.`, {
+        nodeId,
+        operationIndex,
+      });
     }
-    if (hasSpread(target)) return unsupported("NON_LITERAL", `Mapped target ${nodeId} contains a spread attribute.`, { nodeId, operationIndex });
+    if (hasSpread(target))
+      return unsupported("NON_LITERAL", `Mapped target ${nodeId} contains a spread attribute.`, {
+        nodeId,
+        operationIndex,
+      });
 
     if (operation.type === "set-text") {
-      if (semanticNode.type !== "text") return unsupported("UNSUPPORTED_OPERATION", "set-text write-back is limited to primitive <Text> nodes.", { nodeId, operationIndex });
+      if (semanticNode.type !== "text")
+        return unsupported("UNSUPPORTED_OPERATION", "set-text write-back is limited to primitive <Text> nodes.", {
+          nodeId,
+          operationIndex,
+        });
       const literal = textLiteral(target, sourceFile);
       if ("supported" in literal) return { ...literal, nodeId, operationIndex };
       const currentText = input.document.data[nodeId];
       if (String(literal.value) !== currentText) {
-        return unsupported("VALUE_MISMATCH", `Literal text for ${nodeId} does not match the pre-patch DeckSpec value.`, { nodeId, operationIndex });
+        return unsupported(
+          "VALUE_MISMATCH",
+          `Literal text for ${nodeId} does not match the pre-patch DeckSpec value.`,
+          { nodeId, operationIndex },
+        );
       }
       edits.push({
         start: literal.start,
@@ -500,19 +661,41 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
 
     if (operation.type === "set-props") {
       if ((operation.unset?.length ?? 0) > 0) {
-        return unsupported("UNSUPPORTED_OPERATION", "Removing props requires a pattern-specific adapter.", { nodeId, operationIndex });
+        return unsupported("UNSUPPORTED_OPERATION", "Removing props requires a pattern-specific adapter.", {
+          nodeId,
+          operationIndex,
+        });
       }
       for (const [key, nextValue] of Object.entries(operation.props ?? {})) {
-        if (key === "id" || (typeof nextValue !== "string" && typeof nextValue !== "number" && typeof nextValue !== "boolean") || !Number.isFinite(typeof nextValue === "number" ? nextValue : 0)) {
-          return unsupported("UNSUPPORTED_PROP", `Prop ${key} is not an editable string, finite number, or boolean literal.`, { nodeId, operationIndex });
+        if (
+          key === "id" ||
+          (typeof nextValue !== "string" && typeof nextValue !== "number" && typeof nextValue !== "boolean") ||
+          !Number.isFinite(typeof nextValue === "number" ? nextValue : 0)
+        ) {
+          return unsupported(
+            "UNSUPPORTED_PROP",
+            `Prop ${key} is not an editable string, finite number, or boolean literal.`,
+            { nodeId, operationIndex },
+          );
         }
-        const matching = target.opening.attributes.properties.filter((property): property is TypeScript.JsxAttribute =>
-          ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === key);
-        if (matching.length !== 1) return unsupported("AMBIGUOUS_TARGET", `Prop ${key} must exist exactly once on ${nodeId}.`, { nodeId, operationIndex });
+        const matching = target.opening.attributes.properties.filter(
+          (property): property is TypeScript.JsxAttribute =>
+            ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === key,
+        );
+        if (matching.length !== 1)
+          return unsupported("AMBIGUOUS_TARGET", `Prop ${key} must exist exactly once on ${nodeId}.`, {
+            nodeId,
+            operationIndex,
+          });
         const literal = literalInitializer(matching[0]!, sourceFile);
-        if (!literal) return unsupported("NON_LITERAL", `Prop ${key} on ${nodeId} is not a literal.`, { nodeId, operationIndex });
+        if (!literal)
+          return unsupported("NON_LITERAL", `Prop ${key} on ${nodeId} is not a literal.`, { nodeId, operationIndex });
         if (!Object.is(literal.value, semanticProp(input.document, nodeId, key))) {
-          return unsupported("VALUE_MISMATCH", `Literal prop ${key} on ${nodeId} does not match the pre-patch DeckSpec value.`, { nodeId, operationIndex });
+          return unsupported(
+            "VALUE_MISMATCH",
+            `Literal prop ${key} on ${nodeId} does not match the pre-patch DeckSpec value.`,
+            { nodeId, operationIndex },
+          );
         }
         const replaceWholeAttribute = matching[0]!.initializer === undefined;
         edits.push({
@@ -528,7 +711,10 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
       continue;
     }
 
-    return unsupported("UNSUPPORTED_OPERATION", `${operation.type} requires a registered pattern adapter.`, { nodeId, operationIndex });
+    return unsupported("UNSUPPORTED_OPERATION", `${operation.type} requires a registered pattern adapter.`, {
+      nodeId,
+      operationIndex,
+    });
   }
 
   const ordered = [...edits].sort((left, right) => left.start - right.start || left.end - right.end);
@@ -549,7 +735,8 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
 export function applyTsxTextEdits(sourceText: string, edits: readonly TsxTextEdit[]): string {
   let result = sourceText;
   for (const edit of [...edits].sort((left, right) => right.start - left.start)) {
-    if (result.slice(edit.start, edit.end) !== edit.oldText) throw new Error(`Source edit no longer matches ${edit.nodeId}.`);
+    if (result.slice(edit.start, edit.end) !== edit.oldText)
+      throw new Error(`Source edit no longer matches ${edit.nodeId}.`);
     result = result.slice(0, edit.start) + edit.newText + result.slice(edit.end);
   }
   return result;
@@ -563,7 +750,11 @@ export interface TsxWritebackPreview extends SupportedWritebackAnalysis {
 export interface TsxWritebackServiceOptions {
   readonly projectRoot: string;
   /** Validate the staged sibling file before replacement. sourceFile is the authored path. */
-  readonly validate?: (context: { readonly file: string; readonly sourceFile: string; readonly sourceText: string }) => void | Promise<void>;
+  readonly validate?: (context: {
+    readonly file: string;
+    readonly sourceFile: string;
+    readonly sourceText: string;
+  }) => void | Promise<void>;
 }
 
 interface PendingAnalysis {
@@ -573,7 +764,8 @@ interface PendingAnalysis {
 }
 
 function assertRelativeFile(value: string): void {
-  if (!value || isAbsolute(value) || value.split(/[\\/]/u).includes("..")) throw new Error("TSX write-back requires a project-relative file.");
+  if (!value || isAbsolute(value) || value.split(/[\\/]/u).includes(".."))
+    throw new Error("TSX write-back requires a project-relative file.");
 }
 
 function unifiedDiff(file: string, before: string, after: string): string {
@@ -582,16 +774,27 @@ function unifiedDiff(file: string, before: string, after: string): string {
   let prefix = 0;
   while (prefix < oldLines.length && prefix < newLines.length && oldLines[prefix] === newLines[prefix]) prefix += 1;
   let suffix = 0;
-  while (suffix < oldLines.length - prefix && suffix < newLines.length - prefix
-    && oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]) suffix += 1;
+  while (
+    suffix < oldLines.length - prefix &&
+    suffix < newLines.length - prefix &&
+    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+  )
+    suffix += 1;
   const contextStart = Math.max(0, prefix - 3);
   const oldEnd = Math.min(oldLines.length, oldLines.length - suffix + 3);
   const newEnd = Math.min(newLines.length, newLines.length - suffix + 3);
-  const lines = [`--- a/${file}`, `+++ b/${file}`, `@@ -${contextStart + 1},${oldEnd - contextStart} +${contextStart + 1},${newEnd - contextStart} @@`];
+  const lines = [
+    `--- a/${file}`,
+    `+++ b/${file}`,
+    `@@ -${contextStart + 1},${oldEnd - contextStart} +${contextStart + 1},${newEnd - contextStart} @@`,
+  ];
   for (let index = contextStart; index < prefix; index += 1) lines.push(` ${oldLines[index]!.replace(/\n$/u, "")}`);
-  for (let index = prefix; index < oldLines.length - suffix; index += 1) lines.push(`-${oldLines[index]!.replace(/\n$/u, "")}`);
-  for (let index = prefix; index < newLines.length - suffix; index += 1) lines.push(`+${newLines[index]!.replace(/\n$/u, "")}`);
-  for (let index = Math.max(prefix, newLines.length - suffix); index < newEnd; index += 1) lines.push(` ${newLines[index]!.replace(/\n$/u, "")}`);
+  for (let index = prefix; index < oldLines.length - suffix; index += 1)
+    lines.push(`-${oldLines[index]!.replace(/\n$/u, "")}`);
+  for (let index = prefix; index < newLines.length - suffix; index += 1)
+    lines.push(`+${newLines[index]!.replace(/\n$/u, "")}`);
+  for (let index = Math.max(prefix, newLines.length - suffix); index < newEnd; index += 1)
+    lines.push(` ${newLines[index]!.replace(/\n$/u, "")}`);
   return `${lines.join("\n")}\n`;
 }
 
@@ -614,7 +817,8 @@ export class TsxWritebackService {
     assertRelativeFile(relativeFile);
     const file = resolve(this.#projectRoot, relativeFile);
     const difference = relative(this.#projectRoot, file);
-    if (difference.startsWith("..") || isAbsolute(difference)) throw new Error("TSX write-back path escapes projectRoot.");
+    if (difference.startsWith("..") || isAbsolute(difference))
+      throw new Error("TSX write-back path escapes projectRoot.");
     const rootReal = await realpath(this.#projectRoot);
     let segment = this.#projectRoot;
     for (const part of relativeFile.split(/[\\/]/u)) {
@@ -625,7 +829,8 @@ export class TsxWritebackService {
     if (fileStat.isSymbolicLink()) throw new Error("TSX write-back refuses symbolic links.");
     const fileReal = await realpath(file);
     const realDifference = relative(rootReal, fileReal);
-    if (realDifference.startsWith("..") || isAbsolute(realDifference)) throw new Error("TSX write-back real path escapes projectRoot.");
+    if (realDifference.startsWith("..") || isAbsolute(realDifference))
+      throw new Error("TSX write-back real path escapes projectRoot.");
     return file;
   }
 
@@ -646,7 +851,10 @@ export class TsxWritebackService {
     return analyzeTsxWriteback({ ...input, sourceText });
   }
 
-  async apply(token: string, confirmed: boolean): Promise<
+  async apply(
+    token: string,
+    confirmed: boolean,
+  ): Promise<
     { readonly applied: true; readonly fileHash: string } | { readonly applied: false; readonly cancelled: true }
   > {
     const pending = this.#pending.get(token);
@@ -668,7 +876,7 @@ export class TsxWritebackService {
       committingFiles.add(file);
       try {
         const confirmedFile = await this.#resolveFile(pending.analysis.file);
-        if (await readFile(confirmedFile, "utf8") !== pending.sourceText) {
+        if ((await readFile(confirmedFile, "utf8")) !== pending.sourceText) {
           throw new Error("STALE_SOURCE: source changed after diff analysis.");
         }
         await rename(temporary, confirmedFile);

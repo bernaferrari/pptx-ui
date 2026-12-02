@@ -1,7 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { extname, isAbsolute, relative, resolve } from "node:path";
-import { connectorDashArray, connectorHead, connectorHeadTrim, resolveStringToken, trimConnectorPath, tableColumnWidths, type ConnectorArrow, type ConnectorArrowSize, type ConnectorPathCommand, type LayoutDeck, type LayoutNode, type LayoutSlide } from "@pptx-ui/core";
+import {
+  connectorDashArray,
+  connectorHead,
+  connectorHeadTrim,
+  resolveStringToken,
+  trimConnectorPath,
+  tableColumnWidths,
+  type ConnectorArrow,
+  type ConnectorArrowSize,
+  type ConnectorPathCommand,
+  type LayoutDeck,
+  type LayoutNode,
+  type LayoutSlide,
+} from "@pptx-ui/core";
 import { renderChartSvg, themeChartPalette } from "@pptx-ui/render-html";
 import type { CanvasRenderingContext2D as SkiaContext, Image as SkiaImage } from "skia-canvas";
 
@@ -34,7 +47,11 @@ const MAX_PIXELS = 4096 * 4096;
 function hex(value: string | undefined, fallback = "000000"): string {
   const stripped = (value ?? "").trim().replace(/^#/u, "").toUpperCase();
   if (/^[0-9A-F]{6}$/u.test(stripped)) return `#${stripped}`;
-  if (/^[0-9A-F]{3}$/u.test(stripped)) return `#${stripped.split("").map((part) => part + part).join("")}`;
+  if (/^[0-9A-F]{3}$/u.test(stripped))
+    return `#${stripped
+      .split("")
+      .map((part) => part + part)
+      .join("")}`;
   return `#${fallback}`;
 }
 
@@ -61,7 +78,14 @@ function roundedRect(ctx: SkiaContext, x: number, y: number, width: number, heig
   ctx.closePath();
 }
 
-function polygon(ctx: SkiaContext, x: number, y: number, width: number, height: number, points: readonly [number, number][]): void {
+function polygon(
+  ctx: SkiaContext,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  points: readonly [number, number][],
+): void {
   ctx.beginPath();
   points.forEach(([px, py], index) => {
     const tx = x + px * width;
@@ -111,14 +135,29 @@ class Painter {
     if (node.type !== "line" && node.type !== "connector") this.surface(node);
 
     switch (node.type) {
-      case "text": this.text(node); break;
-      case "shape": this.shape(node); break;
-      case "line": this.line(node); break;
-      case "connector": this.connector(node); break;
-      case "image": await this.image(node); break;
-      case "table": this.table(node); break;
-      case "chart": await this.chart(node); break;
-      default: break;
+      case "text":
+        this.text(node);
+        break;
+      case "shape":
+        this.shape(node);
+        break;
+      case "line":
+        this.line(node);
+        break;
+      case "connector":
+        this.connector(node);
+        break;
+      case "image":
+        await this.image(node);
+        break;
+      case "table":
+        this.table(node);
+        break;
+      case "chart":
+        await this.chart(node);
+        break;
+      default:
+        break;
     }
     if (this.showFrames) {
       ctx.save();
@@ -163,7 +202,14 @@ class Painter {
     if (hasBorder) {
       const width = style.borderWidth ?? 0;
       ctx.save();
-      roundedRect(ctx, frame.x + width / 2, frame.y + width / 2, frame.width - width, frame.height - width, Math.max(0, radius - width / 2));
+      roundedRect(
+        ctx,
+        frame.x + width / 2,
+        frame.y + width / 2,
+        frame.width - width,
+        frame.height - width,
+        Math.max(0, radius - width / 2),
+      );
       ctx.lineWidth = width;
       ctx.strokeStyle = hex(style.borderColor);
       ctx.stroke();
@@ -187,12 +233,18 @@ class Painter {
     ctx.textAlign = text.textAlign === "center" ? "center" : text.textAlign === "right" ? "right" : "left";
     const lineHeight = text.fontSize * text.lineHeight;
     const blockHeight = lineHeight * text.lines.length;
-    const top = text.verticalAlign === "middle"
-      ? frame.y + (frame.height - blockHeight) / 2
-      : text.verticalAlign === "bottom"
-        ? frame.y + frame.height - blockHeight
-        : frame.y;
-    const x = ctx.textAlign === "center" ? frame.x + frame.width / 2 : ctx.textAlign === "right" ? frame.x + frame.width : frame.x;
+    const top =
+      text.verticalAlign === "middle"
+        ? frame.y + (frame.height - blockHeight) / 2
+        : text.verticalAlign === "bottom"
+          ? frame.y + frame.height - blockHeight
+          : frame.y;
+    const x =
+      ctx.textAlign === "center"
+        ? frame.x + frame.width / 2
+        : ctx.textAlign === "right"
+          ? frame.x + frame.width
+          : frame.x;
     text.lines.forEach((line, index) => ctx.fillText(line, x, top + lineHeight * (index + 0.5)));
     ctx.restore();
   }
@@ -207,18 +259,61 @@ class Painter {
         ctx.beginPath();
         ctx.ellipse(x + width / 2, y + height / 2, Math.max(0, width / 2), Math.max(0, height / 2), 0, 0, Math.PI * 2);
         break;
-      case "roundRect": roundedRect(ctx, x, y, width, height, node.style.borderRadius ?? 14); break;
-      case "triangle": polygon(ctx, x, y, width, height, [[0.5, 0], [1, 1], [0, 1]]); break;
-      case "diamond": polygon(ctx, x, y, width, height, [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]); break;
-      case "hexagon": polygon(ctx, x, y, width, height, [[0.25, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0.25, 1], [0, 0.5]]); break;
-      case "chevron": polygon(ctx, x, y, width, height, [[0, 0], [0.75, 0], [1, 0.5], [0.75, 1], [0, 1], [0.25, 0.5]]); break;
+      case "roundRect":
+        roundedRect(ctx, x, y, width, height, node.style.borderRadius ?? 14);
+        break;
+      case "triangle":
+        polygon(ctx, x, y, width, height, [
+          [0.5, 0],
+          [1, 1],
+          [0, 1],
+        ]);
+        break;
+      case "diamond":
+        polygon(ctx, x, y, width, height, [
+          [0.5, 0],
+          [1, 0.5],
+          [0.5, 1],
+          [0, 0.5],
+        ]);
+        break;
+      case "hexagon":
+        polygon(ctx, x, y, width, height, [
+          [0.25, 0],
+          [0.75, 0],
+          [1, 0.5],
+          [0.75, 1],
+          [0.25, 1],
+          [0, 0.5],
+        ]);
+        break;
+      case "chevron":
+        polygon(ctx, x, y, width, height, [
+          [0, 0],
+          [0.75, 0],
+          [1, 0.5],
+          [0.75, 1],
+          [0, 1],
+          [0.25, 0.5],
+        ]);
+        break;
       case "arc": {
         const inset = Math.max(0, shape.strokeWidth / 2);
         ctx.beginPath();
-        ctx.ellipse(x + inset, y + height - inset, Math.max(0, width - inset * 2), Math.max(0, height - inset * 2), 0, -Math.PI / 2, 0);
+        ctx.ellipse(
+          x + inset,
+          y + height - inset,
+          Math.max(0, width - inset * 2),
+          Math.max(0, height - inset * 2),
+          0,
+          -Math.PI / 2,
+          0,
+        );
         break;
       }
-      default: ctx.beginPath(); ctx.rect(x, y, width, height);
+      default:
+        ctx.beginPath();
+        ctx.rect(x, y, width, height);
     }
     if (shape.fill && shape.kind !== "arc") {
       ctx.fillStyle = hex(shape.fill);
@@ -231,9 +326,19 @@ class Painter {
     }
   }
 
-  arrowHeads(path: readonly ConnectorPathCommand[], begin: ConnectorArrow, end: ConnectorArrow, arrowSize: ConnectorArrowSize, lineWidth: number, color: string): void {
+  arrowHeads(
+    path: readonly ConnectorPathCommand[],
+    begin: ConnectorArrow,
+    end: ConnectorArrow,
+    arrowSize: ConnectorArrowSize,
+    lineWidth: number,
+    color: string,
+  ): void {
     const { ctx } = this;
-    for (const [kind, which] of [[begin, "begin"], [end, "end"]] as const) {
+    for (const [kind, which] of [
+      [begin, "begin"],
+      [end, "end"],
+    ] as const) {
       const head = connectorHead(kind, path, which, arrowSize, lineWidth);
       if (!head) continue;
       ctx.save();
@@ -245,7 +350,10 @@ class Painter {
       ctx.setLineDash([]);
       ctx.beginPath();
       if (head.circle) ctx.arc(head.circle.cx, head.circle.cy, head.circle.r, 0, Math.PI * 2);
-      else head.points.forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)));
+      else
+        head.points.forEach((point, index) =>
+          index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y),
+        );
       if (head.closed) {
         ctx.closePath();
         ctx.fill();
@@ -293,25 +401,56 @@ class Painter {
     const start = { x, y };
     const end = { x: x + width, y: y + height };
     const color = hex(resolveStringToken(this.deck.theme, line.color, this.deck.theme.colors.foreground));
-    const path = [{ op: "move" as const, ...start }, { op: "line" as const, ...end }];
-    this.strokePath(trimConnectorPath(path, connectorHeadTrim(line.beginArrow, line.arrowSize, line.width), connectorHeadTrim(line.endArrow, line.arrowSize, line.width)), color, line.width, line.dash);
+    const path = [
+      { op: "move" as const, ...start },
+      { op: "line" as const, ...end },
+    ];
+    this.strokePath(
+      trimConnectorPath(
+        path,
+        connectorHeadTrim(line.beginArrow, line.arrowSize, line.width),
+        connectorHeadTrim(line.endArrow, line.arrowSize, line.width),
+      ),
+      color,
+      line.width,
+      line.dash,
+    );
     this.arrowHeads(path, line.beginArrow, line.endArrow, line.arrowSize, line.width, color);
   }
 
   connector(node: LayoutNode): void {
     const connector = node.connector;
-    if (!connector || connector.unresolved || connector.x1 === undefined || connector.y1 === undefined
-      || connector.x2 === undefined || connector.y2 === undefined) {
+    if (
+      !connector ||
+      connector.unresolved ||
+      connector.x1 === undefined ||
+      connector.y1 === undefined ||
+      connector.x2 === undefined ||
+      connector.y2 === undefined
+    ) {
       this.approximations.push({ nodeId: node.id, reason: "unresolved-connector" });
       return;
     }
-    const path = connector.path ?? [{ op: "move" as const, x: connector.x1, y: connector.y1 }, { op: "line" as const, x: connector.x2, y: connector.y2 }];
-    const color = hex(resolveStringToken(this.deck.theme, connector.color, this.deck.theme.colors.mutedForeground), "334155");
+    const path = connector.path ?? [
+      { op: "move" as const, x: connector.x1, y: connector.y1 },
+      { op: "line" as const, x: connector.x2, y: connector.y2 },
+    ];
+    const color = hex(
+      resolveStringToken(this.deck.theme, connector.color, this.deck.theme.colors.mutedForeground),
+      "334155",
+    );
     const width = connector.width;
-    const trimmed = trimConnectorPath(path, connectorHeadTrim(connector.beginArrow, connector.arrowSize, width), connectorHeadTrim(connector.endArrow, connector.arrowSize, width));
+    const trimmed = trimConnectorPath(
+      path,
+      connectorHeadTrim(connector.beginArrow, connector.arrowSize, width),
+      connectorHeadTrim(connector.endArrow, connector.arrowSize, width),
+    );
     this.strokePath(trimmed, color, width, connector.dash);
     this.arrowHeads(path, connector.beginArrow, connector.endArrow, connector.arrowSize, width, color);
-    const points = [{ x: connector.x1, y: connector.y1 }, { x: connector.x2, y: connector.y2 }];
+    const points = [
+      { x: connector.x1, y: connector.y1 },
+      { x: connector.x2, y: connector.y2 },
+    ];
     if (connector.label) {
       const first = points[0]!;
       const last = points[points.length - 1]!;
@@ -369,8 +508,10 @@ class Painter {
       ctx.fillRect(x, y, width, height);
       ctx.strokeStyle = "#B6C0CA";
       ctx.beginPath();
-      ctx.moveTo(x, y); ctx.lineTo(x + width, y + height);
-      ctx.moveTo(x + width, y); ctx.lineTo(x, y + height);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + width, y + height);
+      ctx.moveTo(x + width, y);
+      ctx.lineTo(x, y + height);
       ctx.stroke();
       ctx.restore();
       return;
@@ -406,8 +547,22 @@ class Painter {
     const widths = tableColumnWidths(table.columns, columnCount, width);
     const flexWidth = columnCount > 0 ? width / columnCount : width;
     const showHeader = table.header && table.columns.some((column) => column.header);
-    const rows: { cells: { text: string; align?: string | undefined; bold?: boolean; fill?: string; color?: string }[]; header: boolean }[] = [
-      ...(showHeader ? [{ header: true, cells: table.columns.map((column) => ({ text: column.header ?? "", ...(column.align ? { align: column.align } : {}), bold: true })) }] : []),
+    const rows: {
+      cells: { text: string; align?: string | undefined; bold?: boolean; fill?: string; color?: string }[];
+      header: boolean;
+    }[] = [
+      ...(showHeader
+        ? [
+            {
+              header: true,
+              cells: table.columns.map((column) => ({
+                text: column.header ?? "",
+                ...(column.align ? { align: column.align } : {}),
+                bold: true,
+              })),
+            },
+          ]
+        : []),
       ...table.rows.map((row) => ({
         header: false,
         cells: row.map((cell, index) => ({
@@ -430,7 +585,13 @@ class Painter {
       const cellY = y + rowIndex * rowHeight;
       row.cells.forEach((cell, columnIndex) => {
         const cellWidth = widths[columnIndex] ?? flexWidth;
-        const fill = row.header ? headerFill : cell.fill ? hex(cell.fill) : table.striped && (rowIndex - (showHeader ? 1 : 0)) % 2 === 1 ? stripeFill : undefined;
+        const fill = row.header
+          ? headerFill
+          : cell.fill
+            ? hex(cell.fill)
+            : table.striped && (rowIndex - (showHeader ? 1 : 0)) % 2 === 1
+              ? stripeFill
+              : undefined;
         if (fill) {
           ctx.fillStyle = fill;
           ctx.fillRect(cellX, cellY, cellWidth, rowHeight);
@@ -442,7 +603,12 @@ class Painter {
         ctx.font = font(cell.bold ? 700 : 400, fontSize, family);
         ctx.fillStyle = row.header ? headerColor : cell.color ? hex(cell.color) : foreground;
         ctx.textAlign = cell.align === "center" ? "center" : cell.align === "right" ? "right" : "left";
-        const textX = ctx.textAlign === "center" ? cellX + cellWidth / 2 : ctx.textAlign === "right" ? cellX + cellWidth - 12 : cellX + 12;
+        const textX =
+          ctx.textAlign === "center"
+            ? cellX + cellWidth / 2
+            : ctx.textAlign === "right"
+              ? cellX + cellWidth - 12
+              : cellX + 12;
         ctx.fillText(cell.text, textX, cellY + rowHeight / 2);
         ctx.restore();
         cellX += cellWidth;
@@ -492,7 +658,8 @@ export async function renderSlideImage(
   options: RenderSlideImageOptions = {},
 ): Promise<SlideImage> {
   const slide = deck.slides.find((candidate) => candidate.id === slideId);
-  if (!slide) throw new Error(`Slide not found: ${slideId}. Available slides: ${deck.slides.map((item) => item.id).join(", ")}`);
+  if (!slide)
+    throw new Error(`Slide not found: ${slideId}. Available slides: ${deck.slides.map((item) => item.id).join(", ")}`);
   const requestedScale = options.scale ?? 1.5;
   if (!Number.isFinite(requestedScale) || requestedScale <= 0) throw new Error("scale must be a positive number.");
   const maxScale = Math.sqrt(MAX_PIXELS / Math.max(1, slide.size.width * slide.size.height));

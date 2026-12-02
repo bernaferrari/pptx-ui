@@ -48,31 +48,40 @@ function summarize(samples) {
 function cloneSlide(element, fromId, toId) {
   const props = { ...element.props };
   if (typeof props.id === "string") {
-    props.id = props.id === fromId
-      ? toId
-      : props.id.startsWith(`${fromId}--`)
-        ? `${toId}${props.id.slice(fromId.length)}`
-        : `${toId}--${props.id}`;
+    props.id =
+      props.id === fromId
+        ? toId
+        : props.id.startsWith(`${fromId}--`)
+          ? `${toId}${props.id.slice(fromId.length)}`
+          : `${toId}--${props.id}`;
   }
   return Object.freeze({
     ...element,
     props: Object.freeze(props),
-    children: Object.freeze(element.children.map((child) => (
-      child && typeof child === "object" && !Array.isArray(child) && "type" in child
-        ? cloneSlide(child, fromId, toId)
-        : child
-    ))),
+    children: Object.freeze(
+      element.children.map((child) =>
+        child && typeof child === "object" && !Array.isArray(child) && "type" in child
+          ? cloneSlide(child, fromId, toId)
+          : child,
+      ),
+    ),
   });
 }
 
 function documentWithSlides(count) {
   const starter = fromDeckSpec(studioStarterDeckSpec);
-  const sourceSlide = starter.children.find((child) => child && typeof child === "object" && !Array.isArray(child) && child.type === "slide");
+  const sourceSlide = starter.children.find(
+    (child) => child && typeof child === "object" && !Array.isArray(child) && child.type === "slide",
+  );
   invariant(sourceSlide, "Studio benchmark fixture has no slide to clone.");
   const sourceId = sourceSlide.props.id;
   invariant(typeof sourceId === "string", "Studio benchmark fixture slide has no explicit id.");
-  const children = Array.from({ length: count }, (_, index) => cloneSlide(sourceSlide, sourceId, `benchmark-slide-${index + 1}`));
-  return toDeckSpec(Object.freeze({ ...starter, children: Object.freeze(children) }), { source: `studio-benchmark-${count}` });
+  const children = Array.from({ length: count }, (_, index) =>
+    cloneSlide(sourceSlide, sourceId, `benchmark-slide-${index + 1}`),
+  );
+  return toDeckSpec(Object.freeze({ ...starter, children: Object.freeze(children) }), {
+    source: `studio-benchmark-${count}`,
+  });
 }
 
 async function authenticatedFetch(server, path, init = {}) {
@@ -85,8 +94,14 @@ async function authenticatedFetch(server, path, init = {}) {
 async function compile(server, document, target, documentKey) {
   const started = performance.now();
   const { response, payload } = await submitCompile(server, document, target, documentKey);
-  invariant(response.status === 201 && payload.ok === true, `Studio benchmark compile failed with HTTP ${response.status}.`);
-  invariant(!payload.diagnostics.some((item) => item.severity === "error"), "Studio benchmark compile produced a blocking diagnostic.");
+  invariant(
+    response.status === 201 && payload.ok === true,
+    `Studio benchmark compile failed with HTTP ${response.status}.`,
+  );
+  invariant(
+    !payload.diagnostics.some((item) => item.severity === "error"),
+    "Studio benchmark compile produced a blocking diagnostic.",
+  );
   return performance.now() - started;
 }
 
@@ -116,7 +131,9 @@ async function websiteTransferSizes() {
     throw new Error("Build the website before running the Studio benchmark (pnpm website:build).");
   }
   const html = await readFile(resolve("website/dist/index.html"), "utf8");
-  const initialAssets = new Set([...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/gu)].map((match) => match[1]));
+  const initialAssets = new Set(
+    [...html.matchAll(/(?:src|href)="\/?(assets\/[^"]+\.(?:js|css))"/gu)].map((match) => match[1]),
+  );
   let totalJavaScriptBytes = 0;
   let totalCssBytes = 0;
   let initialJavaScriptBytes = 0;
@@ -189,11 +206,15 @@ try {
     await compile(server, boundedDocument, "wide", "bounded-session");
   }
 
-  const saturated = await Promise.all(Array.from({ length: 6 }, (_, index) => (
-    submitCompile(server, threeSlides, "wide", `saturation-${index}`)
-  )));
-  const saturationAccepted = saturated.filter(({ response, payload }) => response.status === 201 && payload.ok === true).length;
-  const saturationRejected = saturated.filter(({ response, payload }) => response.status === 413 && payload.code === "LIMIT_EXCEEDED").length;
+  const saturated = await Promise.all(
+    Array.from({ length: 6 }, (_, index) => submitCompile(server, threeSlides, "wide", `saturation-${index}`)),
+  );
+  const saturationAccepted = saturated.filter(
+    ({ response, payload }) => response.status === 201 && payload.ok === true,
+  ).length;
+  const saturationRejected = saturated.filter(
+    ({ response, payload }) => response.status === 413 && payload.code === "LIMIT_EXCEEDED",
+  ).length;
 
   const supersededSecond = applyDeckPatch(studioStarterDeckSpec, {
     schemaVersion: 1,
@@ -214,14 +235,19 @@ try {
     submitCompile(server, supersededSecond, "wide", "supersession"),
     submitCompile(server, supersededThird, "wide", "supersession"),
   ]);
-  const supersessionSuccesses = supersessionResults.filter(({ response, payload }) => response.status === 201 && payload.ok === true);
-  const supersessionNewestPublished = supersessionSuccesses.length === 1
-    && supersessionSuccesses[0]?.payload.sourceRevision === supersededThird.provenance.revision;
+  const supersessionSuccesses = supersessionResults.filter(
+    ({ response, payload }) => response.status === 201 && payload.ok === true,
+  );
+  const supersessionNewestPublished =
+    supersessionSuccesses.length === 1 &&
+    supersessionSuccesses[0]?.payload.sourceRevision === supersededThird.provenance.revision;
   // A compile response can reach the client just before its post-publish eviction
   // finishes. A subsequent authenticated request crosses the same deterministic
   // eviction boundary that the next real editor action would cross.
   await authenticatedFetch(server, "/api/studio/runs/benchmark-eviction-probe");
-  const runEntries = (await readdir(server.sessionDirectory, { withFileTypes: true })).filter((entry) => entry.isDirectory()).length;
+  const runEntries = (await readdir(server.sessionDirectory, { withFileTypes: true })).filter((entry) =>
+    entry.isDirectory(),
+  ).length;
   const transfer = await websiteTransferSizes();
 
   const measurements = {
@@ -261,7 +287,10 @@ try {
       logicalCpuCount: cpus().length,
       memoryBytes: totalmem(),
     },
-    fixture: { threeSlideNodes: Object.keys(threeSlides.structure.nodes).length, twentySlideNodes: Object.keys(twentySlides.structure.nodes).length },
+    fixture: {
+      threeSlideNodes: Object.keys(threeSlides.structure.nodes).length,
+      twentySlideNodes: Object.keys(twentySlides.structure.nodes).length,
+    },
     budgets,
     measurements,
     checks,
@@ -269,11 +298,18 @@ try {
   await mkdir(resolve("artifacts"), { recursive: true });
   const output = resolve("artifacts/studio-benchmark.json");
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-  console.log(`Studio benchmark: startup ${measurements.serviceStartupMs}ms · first p95 ${measurements.firstCompile.p95Ms}ms · incremental p95 ${measurements.incrementalCompile.p95Ms}ms · 20-slide p95 ${measurements.twentySlideCompile.p95Ms}ms.`);
-  console.log(`Bounded session: ${editCount} edits retained ${runEntries} run directories. Initial website assets: ${transfer.initialJavaScriptBytes} JS bytes, ${transfer.initialCssBytes} CSS bytes.`);
+  console.log(
+    `Studio benchmark: startup ${measurements.serviceStartupMs}ms · first p95 ${measurements.firstCompile.p95Ms}ms · incremental p95 ${measurements.incrementalCompile.p95Ms}ms · 20-slide p95 ${measurements.twentySlideCompile.p95Ms}ms.`,
+  );
+  console.log(
+    `Bounded session: ${editCount} edits retained ${runEntries} run directories. Initial website assets: ${transfer.initialJavaScriptBytes} JS bytes, ${transfer.initialCssBytes} CSS bytes.`,
+  );
   console.log(`Evidence: ${output}`);
   if (!report.ok) {
-    const failed = Object.entries(checks).filter(([, value]) => !value).map(([key]) => key).join(", ");
+    const failed = Object.entries(checks)
+      .filter(([, value]) => !value)
+      .map(([key]) => key)
+      .join(", ");
     throw new Error(`Studio performance budget failed: ${failed}.`);
   }
 } finally {

@@ -14,7 +14,13 @@ export { computeDeckRevision } from "./revision.js";
 
 export const DECK_PATCH_SCHEMA_VERSION = 1 as const;
 
-export type SerializedRawChild = SerializedRawElement | string | number | boolean | null | readonly SerializedRawChild[];
+export type SerializedRawChild =
+  | SerializedRawElement
+  | string
+  | number
+  | boolean
+  | null
+  | readonly SerializedRawChild[];
 
 /** JSON-safe semantic node used by cross-process agent patches. */
 export interface SerializedRawElement {
@@ -100,10 +106,12 @@ export interface ApplyDeckPatchOptions {
 }
 
 function isRawElement(value: unknown): value is RawElement {
-  return typeof value === "object"
-    && value !== null
-    && !Array.isArray(value)
-    && (value as RawElement).$$typeof === PPTX_UI_ELEMENT;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    (value as RawElement).$$typeof === PPTX_UI_ELEMENT
+  );
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -115,30 +123,36 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function isSourceLocation(value: unknown): value is SourceLocation | undefined {
   if (value === undefined) return true;
   if (!isPlainObject(value)) return false;
-  return (value.file === undefined || typeof value.file === "string")
-    && (value.line === undefined || typeof value.line === "number")
-    && (value.column === undefined || typeof value.column === "number")
-    && (value.endLine === undefined || typeof value.endLine === "number")
-    && (value.endColumn === undefined || typeof value.endColumn === "number")
-    && (value.fileHash === undefined || typeof value.fileHash === "string");
+  return (
+    (value.file === undefined || typeof value.file === "string") &&
+    (value.line === undefined || typeof value.line === "number") &&
+    (value.column === undefined || typeof value.column === "number") &&
+    (value.endLine === undefined || typeof value.endLine === "number") &&
+    (value.endColumn === undefined || typeof value.endColumn === "number") &&
+    (value.fileHash === undefined || typeof value.fileHash === "string")
+  );
 }
 
 function isSourceInvocation(value: unknown): value is SourceInvocation | undefined {
   if (value === undefined) return true;
-  return isPlainObject(value)
-    && typeof value.component === "string"
-    && value.source !== undefined
-    && isSourceLocation(value.source);
+  return (
+    isPlainObject(value) &&
+    typeof value.component === "string" &&
+    value.source !== undefined &&
+    isSourceLocation(value.source)
+  );
 }
 
 function isSerializedRawElement(value: unknown): value is SerializedRawElement {
   if (!isPlainObject(value)) return false;
-  return isPrimitiveType(value.type)
-    && isPlainObject(value.props)
-    && Array.isArray(value.children)
-    && (value.key === undefined || typeof value.key === "string")
-    && isSourceLocation(value.source)
-    && isSourceInvocation(value.invocation);
+  return (
+    isPrimitiveType(value.type) &&
+    isPlainObject(value.props) &&
+    Array.isArray(value.children) &&
+    (value.key === undefined || typeof value.key === "string") &&
+    isSourceLocation(value.source) &&
+    isSourceInvocation(value.invocation)
+  );
 }
 
 function jsonSafe(value: unknown, path: string, seen: Set<object>): unknown {
@@ -189,9 +203,11 @@ export function serializeRawElement(element: RawElement): SerializedRawElement {
   return Object.freeze({
     type: element.type,
     props: Object.freeze(props),
-    children: Object.freeze(element.children
-      .map((child) => serializeChild(child))
-      .filter((child): child is SerializedRawChild => child !== undefined)),
+    children: Object.freeze(
+      element.children
+        .map((child) => serializeChild(child))
+        .filter((child): child is SerializedRawChild => child !== undefined),
+    ),
     ...(element.key === undefined ? {} : { key: element.key }),
     ...(element.source === undefined ? {} : { source: element.source }),
     ...(element.invocation === undefined ? {} : { invocation: element.invocation }),
@@ -201,7 +217,8 @@ export function serializeRawElement(element: RawElement): SerializedRawElement {
 function deserializeChild(child: SerializedRawChild, path: string): RawChild {
   if (Array.isArray(child)) return child.map((entry, index) => deserializeChild(entry, `${path}[${index}]`));
   if (isSerializedRawElement(child)) return deserializeRawElement(child);
-  if (child === null || typeof child === "string" || typeof child === "number" || typeof child === "boolean") return child;
+  if (child === null || typeof child === "string" || typeof child === "number" || typeof child === "boolean")
+    return child;
   throw new Error(`${path} is not a valid serialized semantic child.`);
 }
 
@@ -396,7 +413,7 @@ function applyOne(
       throw new Error(`set-text requires a <Text> target; ${operation.targetId} is <${location.element.type}>.`);
     }
     const previous = flattenChildren(location.element.children)
-      .map((child) => typeof child === "string" || typeof child === "number" ? String(child) : "")
+      .map((child) => (typeof child === "string" || typeof child === "number" ? String(child) : ""))
       .join("");
     const replacement = cloneElement(location.element, { children: [operation.text] });
     return {
@@ -408,11 +425,9 @@ function applyOne(
 
   if (operation.type === "set-props") {
     const props = { ...location.element.props } as Record<string, unknown>;
-    const keys = new Set([...
-      Object.keys(operation.props ?? {}),
-      ...(operation.unset ?? []),
-    ]);
-    if (keys.has("id")) throw new Error("set-props cannot change or unset an element id. Use replace-node with the same id.");
+    const keys = new Set([...Object.keys(operation.props ?? {}), ...(operation.unset ?? [])]);
+    if (keys.has("id"))
+      throw new Error("set-props cannot change or unset an element id. Use replace-node with the same id.");
     if (keys.has("children")) throw new Error("children are structural and cannot be changed through set-props.");
     const inverseProps: Record<string, unknown> = {};
     const inverseUnset: string[] = [];
@@ -489,7 +504,9 @@ export function applyDeckPatch(
   collectExplicitIds(root);
   const previousRevision = computeDeckRevision(root);
   if ((options.enforceBaseRevision ?? true) && patch.baseRevision && patch.baseRevision !== previousRevision) {
-    throw new Error(`Deck revision conflict: patch expects ${patch.baseRevision}, current revision is ${previousRevision}.`);
+    throw new Error(
+      `Deck revision conflict: patch expects ${patch.baseRevision}, current revision is ${previousRevision}.`,
+    );
   }
 
   const inverseOperations: DeckOperation[] = [];

@@ -29,7 +29,7 @@ test("dev server rebuild retranspiles only changed files with byte-stable untouc
     });
     const bundleDirectory = resolve(handle.outputDirectory, "bundle");
     const themePath = resolve(projectDirectory, "theme.ts");
-    const original = "export const accentColor = \"2563EB\";\nexport const themeLabel = \"theme\";\n";
+    const original = 'export const accentColor = "2563EB";\nexport const themeLabel = "theme";\n';
     // Baseline: one full graph transpile.
     const afterBuild = getTranspileCount();
 
@@ -87,13 +87,19 @@ test("one-shot buildDeck output stays byte-identical across repeated runs", asyn
     await rm(projectDirectory, { recursive: true, force: true });
   }
   for (const artifact of Object.keys(outputs[0])) {
-    assert.deepEqual(outputs[1][artifact], outputs[0][artifact], `${artifact} must be byte-identical across repeated runs`);
+    assert.deepEqual(
+      outputs[1][artifact],
+      outputs[0][artifact],
+      `${artifact} must be byte-identical across repeated runs`,
+    );
   }
 });
 
 async function readBundle(directory, prefix = "") {
   const contents = {};
-  for (const entryName of (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entryName of (await readdir(directory, { withFileTypes: true })).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     const path = resolve(directory, entryName.name);
     const key = `${prefix}${entryName.name}`;
     if (entryName.isDirectory()) Object.assign(contents, await readBundle(path, `${key}/`));

@@ -30,7 +30,9 @@ const componentNames = Object.freeze({
 } as const);
 
 function quote(value: string): string {
-  return JSON.stringify(value).replace(/\u2028/gu, "\\u2028").replace(/\u2029/gu, "\\u2029");
+  return JSON.stringify(value)
+    .replace(/\u2028/gu, "\\u2028")
+    .replace(/\u2029/gu, "\\u2029");
 }
 
 function expression(
@@ -57,7 +59,12 @@ function expression(
   }
   if (Array.isArray(value)) {
     if (seen.has(value)) {
-      diagnostics.push({ code: "tsx-codegen/unrepresentable-value", message: `${path} contains a cycle.`, nodeId, path });
+      diagnostics.push({
+        code: "tsx-codegen/unrepresentable-value",
+        message: `${path} contains a cycle.`,
+        nodeId,
+        path,
+      });
       return undefined;
     }
     seen.add(value);
@@ -67,7 +74,12 @@ function expression(
   }
   if (typeof value === "object" && value !== null) {
     if (seen.has(value)) {
-      diagnostics.push({ code: "tsx-codegen/unrepresentable-value", message: `${path} contains a cycle.`, nodeId, path });
+      diagnostics.push({
+        code: "tsx-codegen/unrepresentable-value",
+        message: `${path} contains a cycle.`,
+        nodeId,
+        path,
+      });
       return undefined;
     }
     const prototype = Object.getPrototypeOf(value);
@@ -117,10 +129,12 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
   if (!isDeckSpec(document)) {
     return Object.freeze({
       code: "",
-      diagnostics: Object.freeze([{
-        code: "tsx-codegen/invalid-document" as const,
-        message: "Generated TSX requires a valid DeckSpec document.",
-      }]),
+      diagnostics: Object.freeze([
+        {
+          code: "tsx-codegen/invalid-document" as const,
+          message: "Generated TSX requires a valid DeckSpec document.",
+        },
+      ]),
       ok: false,
     });
   }
@@ -132,18 +146,28 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
     const indent = "  ".repeat(depth);
     const node = document.structure.nodes[id];
     if (!node) {
-      diagnostics.push({ code: "tsx-codegen/missing-node", message: `DeckSpec is missing child node ${id}.`, nodeId: id });
+      diagnostics.push({
+        code: "tsx-codegen/missing-node",
+        message: `DeckSpec is missing child node ${id}.`,
+        nodeId: id,
+      });
       return `${indent}{/* missing node ${id} */}`;
     }
     if (visiting.has(id)) {
-      diagnostics.push({ code: "tsx-codegen/invalid-document", message: `DeckSpec contains a cycle at ${id}.`, nodeId: id });
+      diagnostics.push({
+        code: "tsx-codegen/invalid-document",
+        message: `DeckSpec contains a cycle at ${id}.`,
+        nodeId: id,
+      });
       return `${indent}{/* cyclic node ${id} */}`;
     }
     visiting.add(id);
     const component = componentNames[node.type];
     imports.add(component);
     const attributes: string[] = [];
-    for (const [key, value] of Object.entries(propsFor(document, node)).sort(([left], [right]) => left.localeCompare(right))) {
+    for (const [key, value] of Object.entries(propsFor(document, node)).sort(([left], [right]) =>
+      left.localeCompare(right),
+    )) {
       if (!/^[$A-Z_a-z][$\w]*$/u.test(key)) {
         diagnostics.push({
           code: "tsx-codegen/unrepresentable-value",
@@ -185,7 +209,10 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
     `import { ${importList} } from "@pptx-ui/jsx";`,
     "",
     "export const deck = (",
-    body.split("\n").map((line) => `  ${line}`).join("\n"),
+    body
+      .split("\n")
+      .map((line) => `  ${line}`)
+      .join("\n"),
     ");",
     "",
     "export default deck;",

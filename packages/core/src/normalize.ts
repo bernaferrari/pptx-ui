@@ -21,8 +21,8 @@ import {
   type ShapeProps,
   type SlideProps,
   type SourceLocation,
-  type TableCell,
   type TableCellObject,
+  type TableColumn,
   type TableProps,
   type TextProps,
   type TextRole,
@@ -42,6 +42,9 @@ import { AuthoringError, pascalType } from "./diagnostics.js";
  * on the line end (as PowerPoint draws it), so it gets its radius on top of the
  * usual 4 pt, which leaves it sitting just off the node instead of on the border.
  */
+/** Readable from the back of a room; set `fontSize` for a denser table. */
+const TABLE_FONT_SIZE = 16;
+
 function connectorEndGap(arrow: ConnectorArrow, size: ConnectorArrowSize, width: number): number {
   return arrow === "oval" ? 4 + arrowHeadDimensions(arrow, size, width).width / 2 : 4;
 }
@@ -49,9 +52,7 @@ function connectorEndGap(arrow: ConnectorArrow, size: ConnectorArrowSize, width:
 function located(element: RawElement, type = element.type) {
   return {
     element: pascalType(type),
-    ...(typeof (element.props as { id?: unknown }).id === "string"
-      ? { id: (element.props as { id: string }).id }
-      : {}),
+    ...(typeof (element.props as { id?: unknown }).id === "string" ? { id: (element.props as { id: string }).id } : {}),
     ...(element.source === undefined ? {} : { source: element.source }),
   };
 }
@@ -59,13 +60,9 @@ function located(element: RawElement, type = element.type) {
 function assertElement(value: RawChild, expected?: string, source?: SourceLocation): asserts value is RawElement {
   const candidate = value as unknown as RawElement;
   if (typeof value !== "object" || value === null || Array.isArray(value) || candidate.$$typeof !== PPTX_UI_ELEMENT) {
-    throw new AuthoringError(
-      `Expected ${expected ?? "a PPTX UI element"}.`,
-      source === undefined ? {} : { source },
-    );
+    throw new AuthoringError(`Expected ${expected ?? "a PPTX UI element"}.`, source === undefined ? {} : { source });
   }
 }
-
 
 function validateSpacing(element: RawElement): void {
   const { style } = element.props as { style?: BaseStyle };
@@ -73,7 +70,8 @@ function validateSpacing(element: RawElement): void {
   for (const property of ["margin", "padding"] as const) {
     const value = style[property];
     if (value === undefined || Number.isFinite(value)) continue;
-    if (Array.isArray(value) && (value.length === 2 || value.length === 4) && [...value].every(Number.isFinite)) continue;
+    if (Array.isArray(value) && (value.length === 2 || value.length === 4) && [...value].every(Number.isFinite))
+      continue;
     throw new AuthoringError(
       `style.${property} expects a finite point value, [vertical, horizontal], or [top, right, bottom, left].`,
       located(element),
@@ -81,11 +79,15 @@ function validateSpacing(element: RawElement): void {
   }
 }
 
-function assertClassNameResolved(type: string, props: { className?: string; id?: string }, source?: SourceLocation): void {
+function assertClassNameResolved(
+  type: string,
+  props: { className?: string; id?: string },
+  source?: SourceLocation,
+): void {
   if (typeof props.className === "string" && props.className.trim().length > 0) {
     throw new AuthoringError(
-      `<${type}> received className="${props.className}" but no utility-style adapter resolved it. `
-      + `Wrap the deck in <Tailwind> from @pptx-ui/tailwind or remove className.`,
+      `<${type}> received className="${props.className}" but no utility-style adapter resolved it. ` +
+        `Wrap the deck in <Tailwind> from @pptx-ui/tailwind or remove className.`,
       {
         element: type,
         ...(props.id === undefined ? {} : { id: props.id }),
@@ -111,7 +113,10 @@ function flattenChildren(children: readonly RawChild[]): RawChild[] {
   return output;
 }
 
-function collectText(children: readonly RawChild[], context?: { element?: string; id?: string; source?: SourceLocation }): string {
+function collectText(
+  children: readonly RawChild[],
+  context?: { element?: string; id?: string; source?: SourceLocation },
+): string {
   return flattenChildren(children)
     .map((child) => {
       if (typeof child === "string" || typeof child === "number") return String(child);
@@ -161,15 +166,11 @@ function textStyleFor(theme: Theme, role: TextRoleName, override?: TextStyle): T
     ...(token.letterSpacing === undefined ? {} : { letterSpacing: token.letterSpacing }),
     ...(token.maxLines === undefined ? {} : { maxLines: token.maxLines }),
     ...(token.overflow === undefined ? {} : { overflow: token.overflow }),
-    ...(override ?? {}),
+    ...override,
   };
 }
 
-function normalizeNodes(
-  children: readonly RawChild[],
-  theme: Theme,
-  nextId: IdFactory,
-): NormalizedNode[] {
+function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdFactory): NormalizedNode[] {
   const output: NormalizedNode[] = [];
   for (const child of flattenChildren(children)) {
     if (typeof child === "string" || typeof child === "number") {
@@ -212,7 +213,10 @@ function normalizeNodes(
       assertClassNameResolved("Text", props, child.source);
       const role = props.role ?? "body";
       if (!Object.hasOwn(theme.typography, role)) {
-        throw new AuthoringError(`Unknown Text role "${role}". Choose a typography role from this theme: ${Object.keys(theme.typography).join(", ")}.`, located(child));
+        throw new AuthoringError(
+          `Unknown Text role "${role}". Choose a typography role from this theme: ${Object.keys(theme.typography).join(", ")}.`,
+          located(child),
+        );
       }
       const style = textStyleFor(theme, role, props.style);
       if (style.textWrap !== undefined && style.textWrap !== "wrap" && style.textWrap !== "balance") {
@@ -235,7 +239,10 @@ function normalizeNodes(
       const props = child.props as ShapeProps;
       assertClassNameResolved("Shape", props, child.source);
       if (props.kind !== undefined && !SHAPE_KINDS.includes(props.kind)) {
-        throw new AuthoringError(`Unknown Shape kind "${props.kind}". Supported kinds: ${SHAPE_KINDS.join(", ")}.`, located(child));
+        throw new AuthoringError(
+          `Unknown Shape kind "${props.kind}". Supported kinds: ${SHAPE_KINDS.join(", ")}.`,
+          located(child),
+        );
       }
       output.push({
         id: nextId("shape", props.id),
@@ -308,11 +315,11 @@ function normalizeNodes(
         ...sourceOf(child),
         style: tableStyle(props),
         table: {
-          columns: props.columns ? [...props.columns] : [],
+          columns: normalizeTableColumns(props),
           ...(props.pagination === undefined ? {} : { pagination: props.pagination }),
-          rows: normalizeTableRows(props.rows, props.columns),
+          rows: normalizeTableRows(props.rows, normalizeTableColumns(props)),
           header: props.header ?? Boolean(props.columns?.some((column) => column.header)),
-          ...(props.fontSize === undefined ? {} : { fontSize: props.fontSize }),
+          fontSize: props.fontSize ?? TABLE_FONT_SIZE,
           ...(props.headerFill === undefined ? {} : { headerFill: props.headerFill }),
           ...(props.headerColor === undefined ? {} : { headerColor: props.headerColor }),
           ...(props.borderColor === undefined ? {} : { borderColor: props.borderColor }),
@@ -335,9 +342,10 @@ function normalizeNodes(
         type: "chart",
         ...sourceOf(child),
         style: {
-          flexGrow: props.style?.flexGrow ?? (props.style?.height === undefined && props.style?.width === undefined ? 1 : 0),
+          flexGrow:
+            props.style?.flexGrow ?? (props.style?.height === undefined && props.style?.width === undefined ? 1 : 0),
           minHeight: props.style?.minHeight ?? 160,
-          ...(props.style ?? {}),
+          ...props.style,
         },
         chart: {
           kind: props.kind ?? "bar",
@@ -375,8 +383,18 @@ function normalizeNodes(
           beginArrow: props.beginArrow ?? "none",
           endArrow: props.endArrow ?? "arrow",
           arrowSize: props.arrowSize ?? "lg",
-          fromGap: Math.max(0, props.from.gap ?? props.gap ?? connectorEndGap(props.beginArrow ?? "none", props.arrowSize ?? "lg", props.width ?? 2)),
-          toGap: Math.max(0, props.to.gap ?? props.gap ?? connectorEndGap(props.endArrow ?? "arrow", props.arrowSize ?? "lg", props.width ?? 2)),
+          fromGap: Math.max(
+            0,
+            props.from.gap ??
+              props.gap ??
+              connectorEndGap(props.beginArrow ?? "none", props.arrowSize ?? "lg", props.width ?? 2),
+          ),
+          toGap: Math.max(
+            0,
+            props.to.gap ??
+              props.gap ??
+              connectorEndGap(props.endArrow ?? "arrow", props.arrowSize ?? "lg", props.width ?? 2),
+          ),
           radius: Math.max(0, props.radius ?? 10),
           ...(props.label === undefined ? {} : { label: props.label }),
         },
@@ -398,19 +416,39 @@ function normalizeNodes(
 function tableStyle(props: TableProps): BaseStyle {
   const style = props.style ?? {};
   if (style.height !== undefined || style.flexGrow !== undefined) return { ...style };
-  const fontSize = props.fontSize ?? 12;
+  const fontSize = props.fontSize ?? TABLE_FONT_SIZE;
   const visibleRows = props.pagination ? Math.min(props.rows.length, props.pagination.rowsPerPage) : props.rows.length;
   const header = (props.header ?? Boolean(props.columns?.some((column) => column.header))) ? 1 : 0;
   const rowHeight = Math.max(26, Math.round(fontSize * 2.5));
   return { flexShrink: 0, ...style, height: Math.max(1, visibleRows + header) * rowHeight };
 }
 
-function normalizeTableRows(rows: TableProps["rows"], columns: TableProps["columns"]): TableCellObject[][] {
-  return rows.map((row) => row.map((value, index) => {
-    const cell = typeof value === "string" ? { text: value } : value;
-    const align = cell.align ?? columns?.[index]?.align;
-    return align === undefined ? cell : { ...cell, align };
-  }));
+const NUMERIC_CELL = /^[\s(]*[+\-\u2212]?[$€£¥]?\s*\d[\d,.\s]*\s*(%|pt|[kKmMbB]|x|×)?[\s)]*$/u;
+
+/**
+ * Columns without an `align` right-align when every body cell is a number
+ * (`1,412`, `-2%`, `$4.58M`), so figures line up by their last digit the way a
+ * well-set table does. An explicit `align` always wins.
+ */
+function normalizeTableColumns(props: TableProps): TableColumn[] {
+  const columns = props.columns ? [...props.columns] : [];
+  return columns.map((column, index) => {
+    if (column.align !== undefined) return column;
+    const cells = props.rows.map((row) => row[index]).filter((cell) => cell !== undefined);
+    const numeric =
+      cells.length > 0 && cells.every((cell) => NUMERIC_CELL.test(typeof cell === "string" ? cell : cell.text));
+    return numeric ? { ...column, align: "right" } : column;
+  });
+}
+
+function normalizeTableRows(rows: TableProps["rows"], columns: readonly TableColumn[]): TableCellObject[][] {
+  return rows.map((row) =>
+    row.map((value, index) => {
+      const cell = typeof value === "string" ? { text: value } : value;
+      const align = cell.align ?? columns?.[index]?.align;
+      return align === undefined ? cell : { ...cell, align };
+    }),
+  );
 }
 
 function validateTable(props: TableProps, element: RawElement): void {
@@ -433,7 +471,10 @@ function validateChart(props: ChartProps, element: RawElement): void {
   const where = located(element, "chart");
   const kind = props.kind ?? "bar";
   if (Object.hasOwn(props, "type")) {
-    throw new AuthoringError(`<Chart> uses the kind prop to select a chart. Supported kinds: ${CHART_KINDS.join(", ")}.`, where);
+    throw new AuthoringError(
+      `<Chart> uses the kind prop to select a chart. Supported kinds: ${CHART_KINDS.join(", ")}.`,
+      where,
+    );
   }
   if (!CHART_KINDS.includes(kind)) {
     throw new AuthoringError(`Unknown Chart kind "${kind}". Supported kinds: ${CHART_KINDS.join(", ")}.`, where);
@@ -441,10 +482,7 @@ function validateChart(props: ChartProps, element: RawElement): void {
   if (props.stacked !== undefined && kind !== "bar" && kind !== "area") {
     // There is no diagnostic accumulator during normalization. Failing here
     // keeps an unsupported semantic option from being silently discarded.
-    throw new AuthoringError(
-      `CHA001: <Chart> stacked is only supported for bar and area kinds; got ${kind}.`,
-      where,
-    );
+    throw new AuthoringError(`CHA001: <Chart> stacked is only supported for bar and area kinds; got ${kind}.`, where);
   }
   if (!Array.isArray(props.categories) || props.categories.length === 0) {
     throw new AuthoringError("<Chart> requires a non-empty categories array.", where);
@@ -499,36 +537,44 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
     const slideId = nextId("slide", slideProps.id);
     const master = resolveSlideMaster(slideProps.master, masters, child);
     const slideTheme = extendTheme(theme, slideProps.theme);
-    const notesNode = child.children.find(
-      (candidate) => {
-        const elementCandidate = candidate as unknown as RawElement;
-        return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate)
-          && elementCandidate.$$typeof === PPTX_UI_ELEMENT && elementCandidate.type === "notes";
-      },
-    ) as RawElement | undefined;
+    const notesNode = child.children.find((candidate) => {
+      const elementCandidate = candidate as unknown as RawElement;
+      return (
+        typeof candidate === "object" &&
+        candidate !== null &&
+        !Array.isArray(candidate) &&
+        elementCandidate.$$typeof === PPTX_UI_ELEMENT &&
+        elementCandidate.type === "notes"
+      );
+    }) as RawElement | undefined;
     const contentChildren = child.children.filter((candidate) => candidate !== notesNode);
     // Master source is intentionally reusable. Give each slide's expansion a
     // fresh allocator and namespace its ids by slide + master.
     const masterIdFactory = master ? createIdFactory() : undefined;
-    const chromeNodes = master && masterIdFactory
-      ? normalizeMasterChrome(master, slideId, slideTheme, masterIdFactory)
-      : [];
+    const chromeNodes =
+      master && masterIdFactory ? normalizeMasterChrome(master, slideId, slideTheme, masterIdFactory) : [];
     const contentNodes = normalizeNodes(contentChildren, slideTheme, nextId);
-    const placeholderNodes = master && masterIdFactory && slideProps.placeholderContent
-      ? placeholderNodesFor(master, slideId, slideProps.placeholderContent, slideTheme, masterIdFactory)
-      : [];
+    const placeholderNodes =
+      master && masterIdFactory && slideProps.placeholderContent
+        ? placeholderNodesFor(master, slideId, slideProps.placeholderContent, slideTheme, masterIdFactory)
+        : [];
     slides.push({
       id: slideId,
       ...(slideProps.title === undefined ? {} : { title: slideProps.title }),
       ...(slideProps.section === undefined ? {} : { section: slideProps.section }),
-      background: resolveColorToken(slideTheme, slideProps.background ?? slideTheme.slide.background, slideTheme.colors.background),
+      background: resolveColorToken(
+        slideTheme,
+        slideProps.background ?? slideTheme.slide.background,
+        slideTheme.colors.background,
+      ),
       hidden: slideProps.hidden ?? false,
       style: {
         width: size.width,
         height: size.height,
         padding: slideTheme.slide.padding,
+        gap: slideTheme.slide.gap ?? 24,
         flexDirection: "column",
-        ...(slideProps.style ?? {}),
+        ...slideProps.style,
       },
       theme: slideTheme,
       ...sourceOf(child),
@@ -539,7 +585,6 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
   }
   const paginatedSlides = slides.flatMap((slide) => paginateTables(slide, nextId));
   validateConnectorEndpoints(paginatedSlides);
-
 
   return {
     id: nextId("deck", props.id),
@@ -582,15 +627,12 @@ function resolveSlideMaster(
   return master;
 }
 
-function normalizeMasterChrome(
-  master: MasterSpec,
-  slideId: string,
-  theme: Theme,
-  nextId: IdFactory,
-): NormalizedNode[] {
-  return normalizeNodes(flattenChildren(master.children), theme, (prefix, explicit) => (
-    `${slideId}:${master.id}:${nextId(prefix, explicit)}`
-  ));
+function normalizeMasterChrome(master: MasterSpec, slideId: string, theme: Theme, nextId: IdFactory): NormalizedNode[] {
+  return normalizeNodes(
+    flattenChildren(master.children),
+    theme,
+    (prefix, explicit) => `${slideId}:${master.id}:${nextId(prefix, explicit)}`,
+  );
 }
 
 function placeholderNodesFor(
@@ -621,9 +663,11 @@ function placeholderNodesFor(
         height: placeholder.height,
       },
       theme,
-      children: normalizeNodes(flattenChildren(Array.isArray(children) ? children : [children]), theme, (prefix, explicit) => (
-        `${slideId}:${master.id}:${nextId(prefix, explicit)}`
-      )),
+      children: normalizeNodes(
+        flattenChildren(Array.isArray(children) ? children : [children]),
+        theme,
+        (prefix, explicit) => `${slideId}:${master.id}:${nextId(prefix, explicit)}`,
+      ),
     });
   }
   return nodes;
@@ -646,10 +690,11 @@ function validateConnectorEndpoints(slides: NormalizedSlide[]): void {
       if (node.connector) {
         for (const endpoint of [node.connector.fromNodeId, node.connector.toNodeId]) {
           if (!ids.has(endpoint)) {
-            throw new AuthoringError(
-              `<Connector> references unknown endpoint "${endpoint}".`,
-              { element: "Connector", id: node.id, ...(node.source === undefined ? {} : { source: node.source }) },
-            );
+            throw new AuthoringError(`<Connector> references unknown endpoint "${endpoint}".`, {
+              element: "Connector",
+              id: node.id,
+              ...(node.source === undefined ? {} : { source: node.source }),
+            });
           }
         }
       }
@@ -679,7 +724,10 @@ function paginateTables(slide: NormalizedSlide, nextId: IdFactory): NormalizedSl
     }
     if (table.rows.length <= rowsPerPage) return;
     if (policy.splitPolicy === "error") {
-      throw new AuthoringError(`TAB001: <Table id="${node.id}"> has ${table.rows.length} rows; exceeds rowsPerPage ${rowsPerPage}.`, context);
+      throw new AuthoringError(
+        `TAB001: <Table id="${node.id}"> has ${table.rows.length} rows; exceeds rowsPerPage ${rowsPerPage}.`,
+        context,
+      );
     }
 
     node.table = { ...table, rows: table.rows.slice(0, rowsPerPage) };

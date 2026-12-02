@@ -19,7 +19,9 @@ Meaningful nodes need explicit IDs:
 
 ```tsx
 <Slide id="results">
-  <Text id="results-title" role="title">Results</Text>
+  <Text id="results-title" role="title">
+    Results
+  </Text>
   <Box id="results-metrics">…</Box>
 </Slide>
 ```

@@ -41,11 +41,11 @@ algorithm that normalization should match.
 
 ## Commands you will need
 
-| Purpose | Command | Expected on success |
-|---|---|---|
-| Focused tests | `node --test tests/theme-and-jsx.test.mjs tests/lint-and-patch.test.mjs` | all pass |
-| Typecheck | `pnpm exec tsc -b --pretty false --noEmit` | exit 0 |
-| Full gate | `npm run bootstrap:local && npm run verify` | exit 0 |
+| Purpose       | Command                                                                  | Expected on success |
+| ------------- | ------------------------------------------------------------------------ | ------------------- |
+| Focused tests | `node --test tests/theme-and-jsx.test.mjs tests/lint-and-patch.test.mjs` | all pass            |
+| Typecheck     | `pnpm exec tsc -b --pretty false --noEmit`                               | exit 0              |
+| Full gate     | `npm run bootstrap:local && npm run verify`                              | exit 0              |
 
 ## Scope
 

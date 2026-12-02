@@ -8,21 +8,24 @@ import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import { renderPresentationRun } from "@pptx-ui/node/studio";
 
 function sourceDocument() {
-  return toDeckSpec(Deck({
-    id: "studio-run-deck",
-    layout: { width: 960, height: 540 },
-    theme: { slide: { padding: 0 } },
-    children: Slide({
-      id: "studio-run-slide",
-      style: { padding: 0 },
-      children: Text({
-        id: "studio-run-title",
-        role: "title",
-        style: { width: 700, height: 80 },
-        children: "One canonical source",
+  return toDeckSpec(
+    Deck({
+      id: "studio-run-deck",
+      layout: { width: 960, height: 540 },
+      theme: { slide: { padding: 0 } },
+      children: Slide({
+        id: "studio-run-slide",
+        style: { padding: 0 },
+        children: Text({
+          id: "studio-run-title",
+          role: "title",
+          style: { width: 700, height: 80 },
+          children: "One canonical source",
+        }),
       }),
     }),
-  }), { source: "studio-artifact-test" });
+    { source: "studio-artifact-test" },
+  );
 }
 
 test("renderPresentationRun writes a fixed artifact set while preserving canonical source", async () => {
@@ -33,11 +36,13 @@ test("renderPresentationRun writes a fixed artifact set while preserving canonic
     baseRevision: source.provenance.revision,
     actor: "target-composer",
     reason: "Compile the standard target",
-    operations: [{
-      type: "set-props",
-      targetId: "studio-run-deck",
-      props: { layout: { width: 720, height: 540 } },
-    }],
+    operations: [
+      {
+        type: "set-props",
+        targetId: "studio-run-deck",
+        props: { layout: { width: 720, height: 540 } },
+      },
+    ],
   }).document;
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-studio-artifacts-"));
 
@@ -51,10 +56,14 @@ test("renderPresentationRun writes a fixed artifact set while preserving canonic
 
   assert.equal(result.sourceRevision, source.provenance.revision);
   assert.equal(result.compiledRevision, derived.provenance.revision);
-  assert.deepEqual(
-    result.artifacts.map((artifact) => artifact.kind).sort(),
-    ["deckspec", "diagnostics", "html", "layout", "manifest", "pptx"],
-  );
+  assert.deepEqual(result.artifacts.map((artifact) => artifact.kind).sort(), [
+    "deckspec",
+    "diagnostics",
+    "html",
+    "layout",
+    "manifest",
+    "pptx",
+  ]);
   for (const artifact of result.artifacts) {
     assert.equal(dirname(artifact.path), directory);
     assert.ok(artifact.bytes > 0);

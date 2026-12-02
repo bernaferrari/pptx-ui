@@ -2,15 +2,15 @@
 
 Start with the job the text does. A role chooses its family, size, weight, line height and fit policy together. Use a deck theme for a recurring choice. Use `Text.style` for an exception in one passage.
 
-| Role | Use it for | Default size | Fit |
-| --- | --- | ---: | --- |
-| `display` | Opening statement or lead number | 42 pt | Up to two lines, down to 34 pt |
-| `title` | Main thought on a slide | 30 pt | Up to two lines, down to 25 pt |
-| `heading` | A section within a slide | 20 pt | Up to three lines, down to 17 pt |
-| `body` | Reading text | 16 pt | Report overflow |
-| `caption` | Source or attribution | 11 pt | Report overflow |
-| `label` | A short category or eyebrow | 10 pt | One line, down to 9 pt |
-| `mono` | Code or a literal identifier | 13 pt | Report overflow |
+| Role      | Use it for                       | Default size | Fit                              |
+| --------- | -------------------------------- | -----------: | -------------------------------- |
+| `display` | Opening statement or lead number |        42 pt | Up to two lines, down to 34 pt   |
+| `title`   | Main thought on a slide          |        30 pt | Up to two lines, down to 25 pt   |
+| `heading` | A section within a slide         |        20 pt | Up to three lines, down to 17 pt |
+| `body`    | Reading text                     |        16 pt | Report overflow                  |
+| `caption` | Source or attribution            |        11 pt | Report overflow                  |
+| `label`   | A short category or eyebrow      |        10 pt | One line, down to 9 pt           |
+| `mono`    | Code or a literal identifier     |        13 pt | Report overflow                  |
 
 ## Theme a slide
 
@@ -34,8 +34,12 @@ const press = defineTheme({
 export const deck = (
   <Deck id="press" theme={press}>
     <Slide id="first-proof" style={{ padding: 58, gap: 20 }}>
-      <Text id="section" role="label">Letterpress workshop</Text>
-      <Text id="title" role="title">Reading the first proof</Text>
+      <Text id="section" role="label">
+        Letterpress workshop
+      </Text>
+      <Text id="title" role="title">
+        Reading the first proof
+      </Text>
       <Text id="instruction" role="body" style={{ width: 560 }}>
         Pull one sheet before inking the run. Study the print at reading distance.
       </Text>

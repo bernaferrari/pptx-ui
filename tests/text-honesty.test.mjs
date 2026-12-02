@@ -52,7 +52,10 @@ test("Skia honors custom aliases and keeps horizontal safety in its width cache 
   });
   assert.equal(base.fontFamilyUsed, "Liberation Serif");
   assert.equal(base.fontMissing, false);
-  assert.ok(wider.width > base.width * 1.9, `expected safety multiplier to affect cached width (${base.width} -> ${wider.width})`);
+  assert.ok(
+    wider.width > base.width * 1.9,
+    `expected safety multiplier to affect cached width (${base.width} -> ${wider.width})`,
+  );
 });
 
 test("truncate still sets truncated and does not treat ellipsis as overflow:error", () => {
@@ -129,10 +132,7 @@ test("strict compilation rejects impossible-height truncate and clip text", () =
     const result = compile(source, options);
 
     assert.ok(result.diagnostics.some((item) => item.code === "text/overflow"));
-    assert.throws(
-      () => compile(source, { ...options, strict: true }),
-      /text\/overflow/u,
-    );
+    assert.throws(() => compile(source, { ...options, strict: true }), /text\/overflow/u);
   }
 });
 
@@ -197,17 +197,39 @@ test("an intrinsic text width rounded down by Yoga still fits the same word", ()
 });
 
 test("custom text roles inherit scoped body typography and accept local overrides", () => {
-  const source = Deck({ id: "press", theme: { typography: {
-    body: { fontWeight: 500 }, quote: { italic: true, fontSize: 26 },
-  } }, children: Slide({ id: "proof", theme: { typography: {
-    body: { fontFamily: "Liberation Serif", lineHeight: 1.5, minFontSize: 18, textTransform: "uppercase" },
-  } }, children: [
-    Text({ id: "quote", role: "quote", children: "Readable" }),
-    Text({ id: "aside", role: "quote", style: { italic: false, fontSize: 21, textTransform: "none" }, children: "Local" }),
-    Text({ id: "title", role: "title", children: "Proof" }),
-  ] }) });
-  const compiled = compile(source, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer(), strict: true });
-  const [quote, aside, title] = compiled.deck.slides[0].nodes.map(node => node.text);
+  const source = Deck({
+    id: "press",
+    theme: {
+      typography: {
+        body: { fontWeight: 500 },
+        quote: { italic: true, fontSize: 26 },
+      },
+    },
+    children: Slide({
+      id: "proof",
+      theme: {
+        typography: {
+          body: { fontFamily: "Liberation Serif", lineHeight: 1.5, minFontSize: 18, textTransform: "uppercase" },
+        },
+      },
+      children: [
+        Text({ id: "quote", role: "quote", children: "Readable" }),
+        Text({
+          id: "aside",
+          role: "quote",
+          style: { italic: false, fontSize: 21, textTransform: "none" },
+          children: "Local",
+        }),
+        Text({ id: "title", role: "title", children: "Proof" }),
+      ],
+    }),
+  });
+  const compiled = compile(source, {
+    layoutEngine: new StaticLayoutEngine(),
+    textMeasurer: new HeuristicTextMeasurer(),
+    strict: true,
+  });
+  const [quote, aside, title] = compiled.deck.slides[0].nodes.map((node) => node.text);
   assert.equal(quote.fontFamily, "Liberation Serif");
   assert.equal(quote.fontWeight, 500);
   assert.equal(quote.lineHeight, 1.5);
@@ -224,7 +246,7 @@ test("custom text roles inherit scoped body typography and accept local override
 test("Skia measures an installed family directly and gives an explicit alias precedence", async () => {
   const { createRequire } = await import("node:module");
   const { Canvas, FontLibrary } = createRequire(import.meta.resolve("@pptx-ui/text"))("skia-canvas");
-  const family = FontLibrary.families.find(name => !name.startsWith("Liberation ")) ?? FontLibrary.families[0];
+  const family = FontLibrary.families.find((name) => !name.startsWith("Liberation ")) ?? FontLibrary.families[0];
   assert.ok(family, "Skia needs at least one installed family for native text measurement");
   const sample = "Proof 104";
   const request = { text: sample, style: { ...baseStyle, fontFamily: family } };
@@ -242,15 +264,25 @@ test("Skia measures an installed family directly and gives an explicit alias pre
 });
 
 test("balanced paragraphs keep the greedy line count, explicit breaks and nonbreaking phrases", () => {
-  const measure = text => text.length;
+  const measure = (text) => text.length;
   const wrap = (text, width, mode) => wrapText(text, width, baseStyle, measure, mode);
   const sentence = "Plan for 10\u00a0am today again";
   assert.deepEqual(wrap(sentence, 22, "wrap"), ["Plan for 10\u00a0am today", "again"]);
-  assert.deepEqual(wrap(sentence + "\r\n\nAfter lunch", 22, "balance"), ["Plan for 10\u00a0am", "today again", "", "After lunch"]);
+  assert.deepEqual(wrap(sentence + "\r\n\nAfter lunch", 22, "balance"), [
+    "Plan for 10\u00a0am",
+    "today again",
+    "",
+    "After lunch",
+  ]);
   for (const width of [0, 1, 8, 12, 30, Infinity]) {
     const text = "A verylongword at 10\u202fam";
     assert.equal(wrap(text, width, "balance").length, wrap(text, width).length);
   }
-  const source = Deck({ children: Slide({ children: Text({ id: "unknown-wrap", style: { textWrap: "pretty" }, children: "Unknown" }) }) });
-  assert.throws(() => compile(source, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }), /unknown-wrap.*textWrap|textWrap.*unknown-wrap/u);
+  const source = Deck({
+    children: Slide({ children: Text({ id: "unknown-wrap", style: { textWrap: "pretty" }, children: "Unknown" }) }),
+  });
+  assert.throws(
+    () => compile(source, { layoutEngine: new StaticLayoutEngine(), textMeasurer: new HeuristicTextMeasurer() }),
+    /unknown-wrap.*textWrap|textWrap.*unknown-wrap/u,
+  );
 });

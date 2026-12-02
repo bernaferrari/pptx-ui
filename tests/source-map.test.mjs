@@ -46,21 +46,17 @@ test("SourceMapSpec is a portable revision-keyed sidecar and does not affect sem
 
 test("component invocation and expanded primitive locations remain distinct", () => {
   function Card({ id }) {
-    return jsxDEV(
-      "text",
-      { id, children: "Inside component" },
-      undefined,
-      false,
-      { fileName: "src/card.tsx", lineNumber: 4, columnNumber: 3 },
-    );
+    return jsxDEV("text", { id, children: "Inside component" }, undefined, false, {
+      fileName: "src/card.tsx",
+      lineNumber: 4,
+      columnNumber: 3,
+    });
   }
-  const expanded = jsxDEV(
-    Card,
-    { id: "component-title" },
-    undefined,
-    false,
-    { fileName: "src/deck.tsx", lineNumber: 12, columnNumber: 7 },
-  );
+  const expanded = jsxDEV(Card, { id: "component-title" }, undefined, false, {
+    fileName: "src/deck.tsx",
+    lineNumber: 12,
+    columnNumber: 7,
+  });
   const root = Deck({ id: "component-deck", children: Slide({ id: "component-slide", children: expanded }) });
   const document = toDeckSpec(root);
   const map = createSourceMapSpec(root, document.provenance.revision, {
@@ -115,15 +111,17 @@ test("real React component calls keep invocation provenance separate", () => {
     return createElement(ReactText, { id }, "React component");
   }
   const invocationSource = { file: "src/react-components.tsx", line: 17, column: 6, fileHash };
-  const root = renderReactTree(createElement(
-    ReactDeck,
-    { id: "real-react-deck" },
+  const root = renderReactTree(
     createElement(
-      ReactSlide,
-      { id: "real-react-slide" },
-      createElement(ReactCard, { id: "real-react-title", source: invocationSource }),
+      ReactDeck,
+      { id: "real-react-deck" },
+      createElement(
+        ReactSlide,
+        { id: "real-react-slide" },
+        createElement(ReactCard, { id: "real-react-title", source: invocationSource }),
+      ),
     ),
-  ));
+  );
   const document = toDeckSpec(root);
   const map = createSourceMapSpec(root, document.provenance.revision);
   assert.equal(map.sources["real-react-title"].authored, undefined);
@@ -140,7 +138,10 @@ test("real React component calls keep invocation provenance separate", () => {
 test("source maps reject absolute portable paths, invalid hashes and missing nodes", () => {
   const root = directDeck("/outside/deck.tsx");
   const document = toDeckSpec(root);
-  assert.throws(() => createSourceMapSpec(root, document.provenance.revision, { projectRoot: "/project" }), /outside projectRoot/u);
+  assert.throws(
+    () => createSourceMapSpec(root, document.provenance.revision, { projectRoot: "/project" }),
+    /outside projectRoot/u,
+  );
   const bad = JSON.parse(JSON.stringify(createSourceMapSpec(directDeck(), document.provenance.revision)));
   bad.sources["mapped-title"].authored.fileHash = "not-a-hash";
   assert.equal(isSourceMapSpec(bad), false);

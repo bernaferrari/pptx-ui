@@ -10,9 +10,19 @@
       "description": "Source-owned surfaces, headers, footers, marks and content-budget helpers."
     },
     {
+      "name": "zinc-theme",
+      "path": "items/zinc-theme.json",
+      "description": "A neutral theme after shadcn/ui's zinc palette, copied into themes/zinc.ts."
+    },
+    {
       "name": "research-theme",
       "path": "items/research-theme.json",
-      "description": "The brand-theme factory plus the Research Teal, Midnight and neutral Zinc themes."
+      "description": "Light gray paper, navy ink and a teal primary, copied into themes/research.ts."
+    },
+    {
+      "name": "midnight-theme",
+      "path": "items/midnight-theme.json",
+      "description": "Dark navy slides with light ink, copied into themes/midnight.ts."
     },
     {
       "name": "card",

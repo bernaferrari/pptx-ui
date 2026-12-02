@@ -26,7 +26,9 @@ function readFileText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(String(reader.result ?? "")), { once: true });
-    reader.addEventListener("error", () => reject(reader.error ?? new Error("DeckSpec file could not be read.")), { once: true });
+    reader.addEventListener("error", () => reject(reader.error ?? new Error("DeckSpec file could not be read.")), {
+      once: true,
+    });
     reader.readAsText(file);
   });
 }
@@ -49,5 +51,10 @@ export async function inspectDeckSpecFile(file: File, target: StudioTarget): Pro
 }
 
 export function importDraftName(fileName: string): string {
-  return fileName.replace(/\.pptx-ui\.json$/iu, "").replace(/\.json$/iu, "").trim() || "Imported DeckSpec";
+  return (
+    fileName
+      .replace(/\.pptx-ui\.json$/iu, "")
+      .replace(/\.json$/iu, "")
+      .trim() || "Imported DeckSpec"
+  );
 }

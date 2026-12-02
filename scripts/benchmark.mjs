@@ -70,6 +70,8 @@ const output = resolve("artifacts/pptx-ui-alpha-benchmark.json");
 await mkdir(resolve("artifacts"), { recursive: true });
 await writeFile(output, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 for (const item of report.cases) {
-  console.log(`${item.name}: median ${item.milliseconds.median}ms · p95 ${item.milliseconds.p95}ms · ${item.nodeCount} nodes`);
+  console.log(
+    `${item.name}: median ${item.milliseconds.median}ms · p95 ${item.milliseconds.p95}ms · ${item.nodeCount} nodes`,
+  );
 }
 console.log(`Benchmark report: ${output}`);

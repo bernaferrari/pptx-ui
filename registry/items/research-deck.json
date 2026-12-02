@@ -5,12 +5,7 @@
   "title": "Research deck starter",
   "description": "Copies the complete eight-slide alpha showcase, optional Tailwind authoring example and compatibility asset as an editable starter.",
   "type": "registry:example",
-  "registryDependencies": [
-    "base-primitives",
-    "research-theme",
-    "evidence-gap-contribution",
-    "agent-rules"
-  ],
+  "registryDependencies": ["base-primitives", "evidence-gap-contribution", "agent-rules"],
   "dependencies": [
     "@pptx-ui/core",
     "@pptx-ui/jsx",
@@ -25,6 +20,16 @@
     {
       "path": "../../examples/research-deck/src/deck.tsx",
       "target": "src/presentation/deck.tsx",
+      "type": "registry:example"
+    },
+    {
+      "path": "../../examples/research-deck/src/theme.ts",
+      "target": "src/presentation/theme.ts",
+      "type": "registry:example"
+    },
+    {
+      "path": "../../examples/research-deck/src/showcase.tsx",
+      "target": "src/presentation/showcase.tsx",
       "type": "registry:example"
     },
     {

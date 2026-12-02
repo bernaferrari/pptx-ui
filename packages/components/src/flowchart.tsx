@@ -52,13 +52,19 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 
 function toneColors(tone: FlowchartTone): { stroke: ColorValue; ink: ColorValue; fill: ColorValue } {
   switch (tone) {
-    case "primary": return { stroke: token("colors.primary"), ink: token("colors.primaryInk"), fill: token("colors.card") };
-    case "accent": return { stroke: token("colors.accent"), ink: token("colors.accentInk"), fill: token("colors.card") };
-    case "info": return { stroke: token("colors.info"), ink: token("colors.infoInk"), fill: token("colors.card") };
-    case "warning": return { stroke: token("colors.warning"), ink: token("colors.warningInk"), fill: token("colors.card") };
-    case "danger": return { stroke: token("colors.destructive"), ink: token("colors.destructiveInk"), fill: token("colors.card") };
+    case "primary":
+      return { stroke: token("colors.primary"), ink: token("colors.primaryInk"), fill: token("colors.card") };
+    case "accent":
+      return { stroke: token("colors.accent"), ink: token("colors.accentInk"), fill: token("colors.card") };
+    case "info":
+      return { stroke: token("colors.info"), ink: token("colors.infoInk"), fill: token("colors.card") };
+    case "warning":
+      return { stroke: token("colors.warning"), ink: token("colors.warningInk"), fill: token("colors.card") };
+    case "danger":
+      return { stroke: token("colors.destructive"), ink: token("colors.destructiveInk"), fill: token("colors.card") };
     case "neutral":
-    default: return { stroke: token("colors.border"), ink: token("colors.foreground"), fill: token("colors.card") };
+    default:
+      return { stroke: token("colors.border"), ink: token("colors.foreground"), fill: token("colors.card") };
   }
 }
 
@@ -83,13 +89,19 @@ export function Flowchart({
 }: FlowchartProps): RawElement {
   const known = new Set<string>();
   for (const node of nodes) {
-    if (!SEGMENT.test(node.id)) throw new Error(`Flowchart ${id}: node id must use letters, numbers, "_" or "-"; received ${JSON.stringify(node.id)}.`);
+    if (!SEGMENT.test(node.id))
+      throw new Error(
+        `Flowchart ${id}: node id must use letters, numbers, "_" or "-"; received ${JSON.stringify(node.id)}.`,
+      );
     if (known.has(node.id)) throw new Error(`Flowchart ${id}: duplicate node id ${JSON.stringify(node.id)}.`);
     known.add(node.id);
   }
   for (const edge of edges) {
     for (const end of [edge.from, edge.to]) {
-      if (!known.has(end)) throw new Error(`Flowchart ${id}: edge ${edge.from} → ${edge.to} names an unknown node ${JSON.stringify(end)}.`);
+      if (!known.has(end))
+        throw new Error(
+          `Flowchart ${id}: edge ${edge.from} → ${edge.to} names an unknown node ${JSON.stringify(end)}.`,
+        );
     }
   }
 
@@ -101,14 +113,19 @@ export function Flowchart({
   graph.setDefaultEdgeLabel(() => ({}));
   for (const node of nodes) {
     const decision = node.shape === "decision";
-    graph.setNode(node.id, { width: decision ? nodeWidth * 1.05 : nodeWidth, height: decision ? baseHeight * 1.35 : baseHeight });
+    graph.setNode(node.id, {
+      width: decision ? nodeWidth * 1.05 : nodeWidth,
+      height: decision ? baseHeight * 1.35 : baseHeight,
+    });
   }
   // Labelled edges reserve room for their pill (plus the arrowhead) in the
   // rank they cross, so only those gaps widen.
   for (const edge of edges) {
-    graph.setEdge(edge.from, edge.to, edge.label
-      ? { width: edge.label.length * 5.6 + 16 + 24, height: 18 + 12, labelpos: "c" }
-      : {});
+    graph.setEdge(
+      edge.from,
+      edge.to,
+      edge.label ? { width: edge.label.length * 5.6 + 16 + 24, height: 18 + 12, labelpos: "c" } : {},
+    );
   }
   dagreLayout(graph);
 
@@ -122,7 +139,14 @@ export function Flowchart({
     const laid = graph.node(nodeId);
     const w = laid.width * scale;
     const h = laid.height * scale;
-    return { left: offsetX + laid.x * scale - w / 2, top: offsetY + laid.y * scale - h / 2, width: w, height: h, cx: laid.x, cy: laid.y };
+    return {
+      left: offsetX + laid.x * scale - w / 2,
+      top: offsetY + laid.y * scale - h / 2,
+      width: w,
+      height: h,
+      cx: laid.x,
+      cy: laid.y,
+    };
   };
   // Text shrinks with the chart but never below the lint floor for its role.
   const labelSize = Math.max(11, Math.round(14 * scale));
@@ -134,28 +158,88 @@ export function Flowchart({
     const nodeId = `${id}--${node.id}`;
     const position = { position: "absolute" as const, left: f.left, top: f.top, width: f.width, height: f.height };
     const text = (
-      <Box style={{ width: "100%", height: "100%", padding: [6, 12], gap: 3, justifyContent: "center", alignItems: "center" }}>
-        <Text id={`${nodeId}--label`} role="body" style={{ width: "100%", color: colors.ink, fontSize: labelSize, fontWeight: 700, minFontSize: 11, textAlign: "center", maxLines: 2, overflow: "shrink", lineHeight: 1.15 }}>{node.label}</Text>
-        {node.detail ? <Text id={`${nodeId}--detail`} role="caption" style={{ width: "100%", fontSize: detailSize, minFontSize: 8, textAlign: "center", maxLines: 2, overflow: "shrink" }}>{node.detail}</Text> : null}
+      <Box
+        style={{
+          width: "100%",
+          height: "100%",
+          padding: [6, 12],
+          gap: 3,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text
+          id={`${nodeId}--label`}
+          role="body"
+          style={{
+            width: "100%",
+            color: colors.ink,
+            fontSize: labelSize,
+            fontWeight: 700,
+            minFontSize: 11,
+            textAlign: "center",
+            maxLines: 2,
+            overflow: "shrink",
+            lineHeight: 1.15,
+          }}
+        >
+          {node.label}
+        </Text>
+        {node.detail ? (
+          <Text
+            id={`${nodeId}--detail`}
+            role="caption"
+            style={{
+              width: "100%",
+              fontSize: detailSize,
+              minFontSize: 8,
+              textAlign: "center",
+              maxLines: 2,
+              overflow: "shrink",
+            }}
+          >
+            {node.detail}
+          </Text>
+        ) : null}
       </Box>
     );
     if (node.shape === "decision") {
       return (
         <Box id={nodeId} style={{ ...position, allowOverlap: true }}>
-          <Shape id={`${nodeId}--shape`} kind="diamond" fill={colors.fill} stroke={colors.stroke} strokeWidth={1.25} style={{ position: "absolute", left: 0, top: 0, width: f.width, height: f.height }} />
-          <Box style={{ position: "absolute", left: f.width * 0.14, top: f.height * 0.2, width: f.width * 0.72, height: f.height * 0.6 }}>{text}</Box>
+          <Shape
+            id={`${nodeId}--shape`}
+            kind="diamond"
+            fill={colors.fill}
+            stroke={colors.stroke}
+            strokeWidth={1.25}
+            style={{ position: "absolute", left: 0, top: 0, width: f.width, height: f.height }}
+          />
+          <Box
+            style={{
+              position: "absolute",
+              left: f.width * 0.14,
+              top: f.height * 0.2,
+              width: f.width * 0.72,
+              height: f.height * 0.6,
+            }}
+          >
+            {text}
+          </Box>
         </Box>
       );
     }
     return (
-      <Box id={nodeId} style={{
-        ...position,
-        backgroundColor: colors.fill,
-        borderColor: colors.stroke,
-        borderWidth: node.tone && node.tone !== "neutral" ? 1.5 : 1,
-        borderRadius: node.shape === "pill" ? token("radii.full") : token("radii.md"),
-        shadow: token("shadows.sm"),
-      }}>
+      <Box
+        id={nodeId}
+        style={{
+          ...position,
+          backgroundColor: colors.fill,
+          borderColor: colors.stroke,
+          borderWidth: node.tone && node.tone !== "neutral" ? 1.5 : 1,
+          borderRadius: node.shape === "pill" ? token("radii.full") : token("radii.md"),
+          shadow: token("shadows.sm"),
+        }}
+      >
         {text}
       </Box>
     );
@@ -169,7 +253,10 @@ export function Flowchart({
   // leaves from the top (left) vertex, one below (right) from the bottom (right).
   const outgoing = new Map<string, FlowchartEdge[]>();
   for (const edge of edges) outgoing.set(edge.from, [...(outgoing.get(edge.from) ?? []), edge]);
-  const fanSides = new Map<FlowchartEdge, { from: "top" | "bottom" | "left" | "right"; to: "top" | "bottom" | "left" | "right" }>();
+  const fanSides = new Map<
+    FlowchartEdge,
+    { from: "top" | "bottom" | "left" | "right"; to: "top" | "bottom" | "left" | "right" }
+  >();
   for (const [source, branches] of outgoing) {
     if (branches.length < 2) continue;
     const origin = graph.node(source);
@@ -179,14 +266,16 @@ export function Flowchart({
       const target = graph.node(edge.to);
       return Math.abs(horizontal ? target.y - origin.y : target.x - origin.x);
     };
-    const main = [...branches].sort((a, b) => offAxis(a) - offAxis(b) || Number(a.dashed ?? false) - Number(b.dashed ?? false))[0];
+    const main = [...branches].sort(
+      (a, b) => offAxis(a) - offAxis(b) || Number(a.dashed ?? false) - Number(b.dashed ?? false),
+    )[0];
     for (const edge of branches) {
       if (edge === main) continue;
       const target = graph.node(edge.to);
       const along = horizontal ? target.x - origin.x : target.y - origin.y;
       const across = horizontal ? target.y - origin.y : target.x - origin.x;
       if (along <= 0 || Math.abs(across) < 1) continue;
-      const side = horizontal ? (across < 0 ? "top" : "bottom") : (across < 0 ? "left" : "right");
+      const side = horizontal ? (across < 0 ? "top" : "bottom") : across < 0 ? "left" : "right";
       // A clean L needs the target's centre well clear of the vertex it
       // leaves from; otherwise the branch bridges over into the target's
       // near edge instead of jogging just before it.

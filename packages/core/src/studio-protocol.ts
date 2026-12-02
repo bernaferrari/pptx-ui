@@ -19,13 +19,7 @@ import {
  */
 export type StudioTarget = "wide" | "standard" | "portrait";
 
-export type StudioArtifactKind =
-  | "pptx"
-  | "html"
-  | "manifest"
-  | "diagnostics"
-  | "layout"
-  | "deckspec";
+export type StudioArtifactKind = "pptx" | "html" | "manifest" | "diagnostics" | "layout" | "deckspec";
 
 export interface StudioCompileRequest {
   readonly schemaVersion: 1;
@@ -64,12 +58,7 @@ export interface StudioCompileSuccess {
 export interface StudioCompileFailure {
   readonly ok: false;
   readonly sourceRevision?: string;
-  readonly code:
-    | "INVALID_REQUEST"
-    | "REVISION_MISMATCH"
-    | "COMPILE_FAILED"
-    | "LIMIT_EXCEEDED"
-    | "UNAUTHORIZED";
+  readonly code: "INVALID_REQUEST" | "REVISION_MISMATCH" | "COMPILE_FAILED" | "LIMIT_EXCEEDED" | "UNAUTHORIZED";
   readonly message: string;
   readonly diagnostics?: readonly Diagnostic[];
 }
@@ -136,20 +125,14 @@ export interface StudioTemplateExportSuccess {
 export type StudioTemplateExportResponse = StudioTemplateExportSuccess | StudioTemplateFailure;
 
 const targets = new Set<StudioTarget>(["wide", "standard", "portrait"]);
-const artifactKinds = new Set<StudioArtifactKind>([
-  "pptx",
-  "html",
-  "manifest",
-  "diagnostics",
-  "layout",
-  "deckspec",
-]);
+const artifactKinds = new Set<StudioArtifactKind>(["pptx", "html", "manifest", "diagnostics", "layout", "deckspec"]);
 const connectorPoints = new Set(["top", "bottom", "left", "right", "center"]);
 const connectorRoutings = new Set(["straight", "elbow", "curved"]);
 const connectorDashes = new Set(["solid", "dash", "dot"]);
 const connectorArrows = new Set(["none", "triangle", "stealth", "arrow", "diamond", "oval"]);
 const connectorArrowSizes = new Set(["sm", "md", "lg"]);
-const isNonNegative = (value: unknown): boolean => value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+const isNonNegative = (value: unknown): boolean =>
+  value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= 0);
 const placeholderKinds = new Set(["body", "title", "media"]);
 const compileRequestKeys = new Set(["schemaVersion", "document", "target", "sourceRevision", "documentKey", "strict"]);
 const deckSpecKeys = new Set(["schemaVersion", "format", "structure", "data", "assets", "provenance"]);
@@ -204,25 +187,31 @@ function isStableId(value: unknown): value is string {
 }
 
 function isConnectorEndpoint(value: unknown): boolean {
-  return isRecord(value)
-    && typeof value.node === "string"
-    && value.node.length > 0
-    && (value.point === undefined || (typeof value.point === "string" && connectorPoints.has(value.point)))
-    && isNonNegative(value.gap);
+  return (
+    isRecord(value) &&
+    typeof value.node === "string" &&
+    value.node.length > 0 &&
+    (value.point === undefined || (typeof value.point === "string" && connectorPoints.has(value.point))) &&
+    isNonNegative(value.gap)
+  );
 }
 
 function isValidConnectorProps(props: Record<string, unknown>): boolean {
-  return isConnectorEndpoint(props.from)
-    && isConnectorEndpoint(props.to)
-    && (props.routing === undefined || (typeof props.routing === "string" && connectorRoutings.has(props.routing)))
-    && (props.dash === undefined || (typeof props.dash === "string" && connectorDashes.has(props.dash)))
-    && (props.beginArrow === undefined || (typeof props.beginArrow === "string" && connectorArrows.has(props.beginArrow)))
-    && (props.endArrow === undefined || (typeof props.endArrow === "string" && connectorArrows.has(props.endArrow)))
-    && (props.arrowSize === undefined || (typeof props.arrowSize === "string" && connectorArrowSizes.has(props.arrowSize)))
-    && isNonNegative(props.gap)
-    && isNonNegative(props.radius)
-    && (props.width === undefined || typeof props.width === "number")
-    && (props.label === undefined || typeof props.label === "string");
+  return (
+    isConnectorEndpoint(props.from) &&
+    isConnectorEndpoint(props.to) &&
+    (props.routing === undefined || (typeof props.routing === "string" && connectorRoutings.has(props.routing))) &&
+    (props.dash === undefined || (typeof props.dash === "string" && connectorDashes.has(props.dash))) &&
+    (props.beginArrow === undefined ||
+      (typeof props.beginArrow === "string" && connectorArrows.has(props.beginArrow))) &&
+    (props.endArrow === undefined || (typeof props.endArrow === "string" && connectorArrows.has(props.endArrow))) &&
+    (props.arrowSize === undefined ||
+      (typeof props.arrowSize === "string" && connectorArrowSizes.has(props.arrowSize))) &&
+    isNonNegative(props.gap) &&
+    isNonNegative(props.radius) &&
+    (props.width === undefined || typeof props.width === "number") &&
+    (props.label === undefined || typeof props.label === "string")
+  );
 }
 
 function isValidChartExtras(props: Record<string, unknown>): boolean {
@@ -233,12 +222,14 @@ function isValidChartExtras(props: Record<string, unknown>): boolean {
 }
 
 function isValidPagination(value: unknown): boolean {
-  return isRecord(value)
-    && typeof value.rowsPerPage === "number"
-    && Number.isInteger(value.rowsPerPage)
-    && value.rowsPerPage > 0
-    && (value.splitPolicy === "split" || value.splitPolicy === "error")
-    && (value.continueHeader === undefined || typeof value.continueHeader === "boolean");
+  return (
+    isRecord(value) &&
+    typeof value.rowsPerPage === "number" &&
+    Number.isInteger(value.rowsPerPage) &&
+    value.rowsPerPage > 0 &&
+    (value.splitPolicy === "split" || value.splitPolicy === "error") &&
+    (value.continueHeader === undefined || typeof value.continueHeader === "boolean")
+  );
 }
 
 function isValidPlaceholderSpec(value: unknown): boolean {
@@ -279,7 +270,8 @@ function isNodePropsValid(type: PrimitiveType, props: Record<string, unknown>): 
     if (props.placeholderContent !== undefined) {
       if (!isRecord(props.placeholderContent)) return false;
       return Object.values(props.placeholderContent).every((entry) =>
-        Array.isArray(entry) ? entry.every((item) => isJsonValue(item)) : isJsonValue(entry));
+        Array.isArray(entry) ? entry.every((item) => isJsonValue(item)) : isJsonValue(entry),
+      );
     }
   }
   return true;
@@ -290,7 +282,12 @@ function validateDeckSpec(value: unknown): value is DeckSpec {
   if (!hasKeys(value, ["schemaVersion", "format", "structure", "data", "assets", "provenance"])) return false;
   if (value.schemaVersion !== DECK_SPEC_SCHEMA_VERSION || value.format !== DECK_SPEC_FORMAT) return false;
   if (!isRecord(value.structure) || !hasOnlyKeys(value.structure, structureKeys)) return false;
-  if (!hasKeys(value.structure, ["rootId", "nodes"]) || !isStableId(value.structure.rootId) || !isRecord(value.structure.nodes)) return false;
+  if (
+    !hasKeys(value.structure, ["rootId", "nodes"]) ||
+    !isStableId(value.structure.rootId) ||
+    !isRecord(value.structure.nodes)
+  )
+    return false;
   if (!isRecord(value.data) || !isRecord(value.assets) || !isRecord(value.provenance)) return false;
   if (!hasOnlyKeys(value.provenance, provenanceKeys) || !hasKeys(value.provenance, ["revision"])) return false;
   if (typeof value.provenance.revision !== "string" || value.provenance.revision.length === 0) return false;
@@ -336,7 +333,13 @@ function validateDeckSpec(value: unknown): value is DeckSpec {
 
   for (const [id, data] of Object.entries(value.data)) {
     const node = nodes[id];
-    if (!isStableId(id) || !isRecord(node) || (node.type !== "text" && node.type !== "notes") || typeof data !== "string") return false;
+    if (
+      !isStableId(id) ||
+      !isRecord(node) ||
+      (node.type !== "text" && node.type !== "notes") ||
+      typeof data !== "string"
+    )
+      return false;
   }
   for (const [id, asset] of Object.entries(value.assets)) {
     const node = nodes[id];
@@ -355,9 +358,11 @@ function isDeckSpecAsset(value: unknown): value is DeckSpecAsset {
     if (/^(?:[A-Za-z]:[\\/]|[\\/]{1,2})/u.test(value.src)) return false;
     if (value.src.split(/[\\/]+/u).some((segment) => segment === "..")) return false;
   }
-  return (value.fit === undefined || (typeof value.fit === "string" && imageFits.has(value.fit)))
-    && (value.exportAs === undefined || (typeof value.exportAs === "string" && imageExports.has(value.exportAs)))
-    && (value.alt === undefined || typeof value.alt === "string");
+  return (
+    (value.fit === undefined || (typeof value.fit === "string" && imageFits.has(value.fit))) &&
+    (value.exportAs === undefined || (typeof value.exportAs === "string" && imageExports.has(value.exportAs))) &&
+    (value.alt === undefined || typeof value.alt === "string")
+  );
 }
 
 /** Throws a safe validation error when a value is not a Studio compile request. */
@@ -371,23 +376,26 @@ export function parseStudioCompileRequest(value: unknown): StudioCompileRequest 
   if (!isJsonValue(value)) {
     throw new StudioProtocolValidationError("Studio compile request must contain JSON-safe values.");
   }
-  if (value.schemaVersion !== 1) throw new StudioProtocolValidationError("Unsupported Studio compile request schema version.");
-  if (!targets.has(value.target as StudioTarget)) throw new StudioProtocolValidationError("Studio compile request target is invalid.");
+  if (value.schemaVersion !== 1)
+    throw new StudioProtocolValidationError("Unsupported Studio compile request schema version.");
+  if (!targets.has(value.target as StudioTarget))
+    throw new StudioProtocolValidationError("Studio compile request target is invalid.");
   if (typeof value.sourceRevision !== "string" || value.sourceRevision.length === 0) {
     throw new StudioProtocolValidationError("Studio compile request sourceRevision is invalid.");
   }
   if (value.strict !== undefined && typeof value.strict !== "boolean") {
     throw new StudioProtocolValidationError("Studio compile request strict must be a boolean.");
   }
-  if (value.documentKey !== undefined
-    && (typeof value.documentKey !== "string" || !runId.test(value.documentKey))) {
+  if (value.documentKey !== undefined && (typeof value.documentKey !== "string" || !runId.test(value.documentKey))) {
     throw new StudioProtocolValidationError("Studio compile request documentKey is invalid.");
   }
   if (!validateDeckSpec(value.document)) {
     throw new StudioProtocolValidationError("Studio compile request document is not a valid DeckSpec graph.");
   }
   if (value.sourceRevision !== value.document.provenance.revision) {
-    throw new StudioProtocolValidationError("Studio compile request sourceRevision does not match document provenance.");
+    throw new StudioProtocolValidationError(
+      "Studio compile request sourceRevision does not match document provenance.",
+    );
   }
   return value as unknown as StudioCompileRequest;
 }
@@ -404,134 +412,210 @@ export function isStudioCompileRequest(value: unknown): value is StudioCompileRe
 /** Returns true only for fixed, root-relative artifact URLs owned by a run. */
 export function isStudioArtifactUrl(value: unknown, kind?: StudioArtifactKind): value is string {
   if (typeof value !== "string" || value.includes("..")) return false;
-  const match = /^\/api\/studio\/runs\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/artifacts\/(pptx|html|manifest|diagnostics|layout|deckspec)$/u.exec(value);
+  const match =
+    /^\/api\/studio\/runs\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})\/artifacts\/(pptx|html|manifest|diagnostics|layout|deckspec)$/u.exec(
+      value,
+    );
   const matchedRunId = match?.[1];
   const matchedKind = match?.[2];
-  return matchedRunId !== undefined
-    && matchedKind !== undefined
-    && runId.test(matchedRunId)
-    && (kind === undefined || matchedKind === kind);
+  return (
+    matchedRunId !== undefined &&
+    matchedKind !== undefined &&
+    runId.test(matchedRunId) &&
+    (kind === undefined || matchedKind === kind)
+  );
 }
 
 export function isStudioArtifactDescriptor(value: unknown): value is StudioArtifactDescriptor {
   if (!isRecord(value) || !hasKeys(value, ["kind", "url", "mediaType"])) return false;
   if (!hasOnlyKeys(value, new Set(["kind", "url", "mediaType", "bytes"]))) return false;
-  if (!artifactKinds.has(value.kind as StudioArtifactKind) || !isStudioArtifactUrl(value.url, value.kind as StudioArtifactKind)) return false;
-  return typeof value.mediaType === "string"
-    && value.mediaType.length > 0
-    && (value.bytes === undefined || (typeof value.bytes === "number" && Number.isSafeInteger(value.bytes) && value.bytes >= 0));
+  if (
+    !artifactKinds.has(value.kind as StudioArtifactKind) ||
+    !isStudioArtifactUrl(value.url, value.kind as StudioArtifactKind)
+  )
+    return false;
+  return (
+    typeof value.mediaType === "string" &&
+    value.mediaType.length > 0 &&
+    (value.bytes === undefined ||
+      (typeof value.bytes === "number" && Number.isSafeInteger(value.bytes) && value.bytes >= 0))
+  );
 }
 
 export function isStudioCompileResponse(value: unknown): value is StudioCompileResponse {
   if (!isRecord(value) || typeof value.ok !== "boolean") return false;
   if (value.ok === false) {
     const failureCodes = new Set<StudioCompileFailure["code"]>([
-      "INVALID_REQUEST", "REVISION_MISMATCH", "COMPILE_FAILED", "LIMIT_EXCEEDED", "UNAUTHORIZED",
+      "INVALID_REQUEST",
+      "REVISION_MISMATCH",
+      "COMPILE_FAILED",
+      "LIMIT_EXCEEDED",
+      "UNAUTHORIZED",
     ]);
-    return hasOnlyKeys(value, new Set(["ok", "sourceRevision", "code", "message", "diagnostics"]))
-      && typeof value.code === "string"
-      && failureCodes.has(value.code as StudioCompileFailure["code"])
-      && typeof value.message === "string"
-      && (value.sourceRevision === undefined || typeof value.sourceRevision === "string")
-      && (value.diagnostics === undefined || Array.isArray(value.diagnostics));
+    return (
+      hasOnlyKeys(value, new Set(["ok", "sourceRevision", "code", "message", "diagnostics"])) &&
+      typeof value.code === "string" &&
+      failureCodes.has(value.code as StudioCompileFailure["code"]) &&
+      typeof value.message === "string" &&
+      (value.sourceRevision === undefined || typeof value.sourceRevision === "string") &&
+      (value.diagnostics === undefined || Array.isArray(value.diagnostics))
+    );
   }
-  if (!hasOnlyKeys(value, new Set(["ok", "runId", "sourceRevision", "compiledRevision", "target", "artifacts", "diagnostics", "stats"]))) return false;
-  if (!hasKeys(value, ["runId", "sourceRevision", "compiledRevision", "target", "artifacts", "diagnostics", "stats"])) return false;
-  if (typeof value.runId !== "string" || !runId.test(value.runId) || typeof value.sourceRevision !== "string" || typeof value.compiledRevision !== "string") return false;
-  if (!targets.has(value.target as StudioTarget) || !Array.isArray(value.artifacts) || !value.artifacts.every(isStudioArtifactDescriptor)) return false;
+  if (
+    !hasOnlyKeys(
+      value,
+      new Set(["ok", "runId", "sourceRevision", "compiledRevision", "target", "artifacts", "diagnostics", "stats"]),
+    )
+  )
+    return false;
+  if (!hasKeys(value, ["runId", "sourceRevision", "compiledRevision", "target", "artifacts", "diagnostics", "stats"]))
+    return false;
+  if (
+    typeof value.runId !== "string" ||
+    !runId.test(value.runId) ||
+    typeof value.sourceRevision !== "string" ||
+    typeof value.compiledRevision !== "string"
+  )
+    return false;
+  if (
+    !targets.has(value.target as StudioTarget) ||
+    !Array.isArray(value.artifacts) ||
+    !value.artifacts.every(isStudioArtifactDescriptor)
+  )
+    return false;
   if (!Array.isArray(value.diagnostics) || !isRecord(value.stats)) return false;
   const stats = value.stats;
   const statNames = ["slideCount", "nodeCount", "textNodeCount", "overflowCount"] as const;
-  return hasOnlyKeys(stats, new Set(statNames))
-    && statNames.every((name) => typeof stats[name] === "number" && Number.isSafeInteger(stats[name]) && stats[name] >= 0);
+  return (
+    hasOnlyKeys(stats, new Set(statNames)) &&
+    statNames.every((name) => typeof stats[name] === "number" && Number.isSafeInteger(stats[name]) && stats[name] >= 0)
+  );
 }
 
 export function isStudioOwnedPptxImportResponse(value: unknown): value is StudioOwnedPptxImportResponse {
   if (!isRecord(value) || typeof value.ok !== "boolean") return false;
   if (value.ok === false) {
-    return hasOnlyKeys(value, new Set(["ok", "tier", "code", "message"]))
-      && (value.tier === "no-source" || value.tier === "invalid")
-      && typeof value.code === "string"
-      && typeof value.message === "string";
+    return (
+      hasOnlyKeys(value, new Set(["ok", "tier", "code", "message"])) &&
+      (value.tier === "no-source" || value.tier === "invalid") &&
+      typeof value.code === "string" &&
+      typeof value.message === "string"
+    );
   }
-  if (!hasOnlyKeys(value, new Set(["ok", "tier", "message", "document", "target", "revision", "generator", "slideCount"]))) return false;
+  if (
+    !hasOnlyKeys(value, new Set(["ok", "tier", "message", "document", "target", "revision", "generator", "slideCount"]))
+  )
+    return false;
   if (value.tier !== "owned-pptx" || value.message !== "PPTX UI-owned PPTX — lossless source round trip") return false;
   if (!validateDeckSpec(value.document) || !targets.has(value.target as StudioTarget)) return false;
   if (value.revision !== value.document.provenance.revision || !isRecord(value.generator)) return false;
-  return hasOnlyKeys(value.generator, new Set(["package", "version"]))
-    && typeof value.generator.package === "string"
-    && typeof value.generator.version === "string"
-    && typeof value.slideCount === "number"
-    && Number.isSafeInteger(value.slideCount)
-    && value.slideCount >= 0;
+  return (
+    hasOnlyKeys(value.generator, new Set(["package", "version"])) &&
+    typeof value.generator.package === "string" &&
+    typeof value.generator.version === "string" &&
+    typeof value.slideCount === "number" &&
+    Number.isSafeInteger(value.slideCount) &&
+    value.slideCount >= 0
+  );
 }
 
 function isTemplateDiagnostic(value: unknown): value is TemplateDiagnostic {
-  return isRecord(value)
-    && typeof value.code === "string"
-    && (value.severity === "info" || value.severity === "warning" || value.severity === "error")
-    && typeof value.message === "string"
-    && (value.targetId === undefined || typeof value.targetId === "string");
+  return (
+    isRecord(value) &&
+    typeof value.code === "string" &&
+    (value.severity === "info" || value.severity === "warning" || value.severity === "error") &&
+    typeof value.message === "string" &&
+    (value.targetId === undefined || typeof value.targetId === "string")
+  );
 }
 
 function isTemplateFailure(value: Record<string, unknown>): boolean {
-  return value.ok === false
-    && value.tier === "template-bridge"
-    && typeof value.code === "string"
-    && typeof value.message === "string"
-    && Array.isArray(value.diagnostics)
-    && value.diagnostics.every(isTemplateDiagnostic);
+  return (
+    value.ok === false &&
+    value.tier === "template-bridge" &&
+    typeof value.code === "string" &&
+    typeof value.message === "string" &&
+    Array.isArray(value.diagnostics) &&
+    value.diagnostics.every(isTemplateDiagnostic)
+  );
 }
 
 /** Returns true only for fixed, root-relative template-session artifact URLs. */
 export function isStudioTemplateArtifactUrl(value: unknown, artifact?: "original" | "artifact"): value is string {
-  return typeof value === "string"
-    && /^\/api\/studio\/templates\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\/(original|artifact)$/u.test(value)
-    && (artifact === undefined || value.endsWith(`/${artifact}`))
-    && !value.includes("..");
+  return (
+    typeof value === "string" &&
+    /^\/api\/studio\/templates\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}\/(original|artifact)$/u.test(value) &&
+    (artifact === undefined || value.endsWith(`/${artifact}`)) &&
+    !value.includes("..")
+  );
 }
 
 export function isStudioTemplateInspectResponse(value: unknown): value is StudioTemplateInspectResponse {
   if (!isRecord(value) || typeof value.ok !== "boolean") return false;
   if (value.ok === false) return isTemplateFailure(value);
-  return value.tier === "template-bridge"
-    && value.message === "PowerPoint template bridge — themes, layouts, and placeholders"
-    && typeof value.templateId === "string" && runId.test(value.templateId)
-    && isTemplateSpec(value.spec)
-    && typeof value.previewSvg === "string" && value.previewSvg.startsWith("<svg") && !/<script/iu.test(value.previewSvg)
-    && isStudioTemplateArtifactUrl(value.originalUrl, "original")
-    && isRecord(value.adapter) && value.adapter.package === "@office-kit/pptx" && typeof value.adapter.version === "string";
+  return (
+    value.tier === "template-bridge" &&
+    value.message === "PowerPoint template bridge — themes, layouts, and placeholders" &&
+    typeof value.templateId === "string" &&
+    runId.test(value.templateId) &&
+    isTemplateSpec(value.spec) &&
+    typeof value.previewSvg === "string" &&
+    value.previewSvg.startsWith("<svg") &&
+    !/<script/iu.test(value.previewSvg) &&
+    isStudioTemplateArtifactUrl(value.originalUrl, "original") &&
+    isRecord(value.adapter) &&
+    value.adapter.package === "@office-kit/pptx" &&
+    typeof value.adapter.version === "string"
+  );
 }
 
 export function isStudioTemplateExportRequest(value: unknown): value is StudioTemplateExportRequest {
-  return isRecord(value)
-    && Object.keys(value).every((key) => key === "document" || key === "binding")
-    && validateDeckSpec(value.document)
-    && isTemplateBindingSpec(value.binding);
+  return (
+    isRecord(value) &&
+    Object.keys(value).every((key) => key === "document" || key === "binding") &&
+    validateDeckSpec(value.document) &&
+    isTemplateBindingSpec(value.binding)
+  );
 }
 
 function isPreservationEntry(value: unknown): boolean {
-  return isRecord(value)
-    && typeof value.name === "string" && value.name.length > 0 && !value.name.includes("..")
-    && (value.beforeSha256 === undefined || (typeof value.beforeSha256 === "string" && /^[a-f0-9]{64}$/u.test(value.beforeSha256)))
-    && (value.afterSha256 === undefined || (typeof value.afterSha256 === "string" && /^[a-f0-9]{64}$/u.test(value.afterSha256)));
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    value.name.length > 0 &&
+    !value.name.includes("..") &&
+    (value.beforeSha256 === undefined ||
+      (typeof value.beforeSha256 === "string" && /^[a-f0-9]{64}$/u.test(value.beforeSha256))) &&
+    (value.afterSha256 === undefined ||
+      (typeof value.afterSha256 === "string" && /^[a-f0-9]{64}$/u.test(value.afterSha256)))
+  );
 }
 
 function isPreservationReport(value: unknown): value is TemplatePreservationReport {
-  return isRecord(value)
-    && typeof value.sourceHash === "string" && /^sha256:[a-f0-9]{64}$/u.test(value.sourceHash)
-    && typeof value.outputHash === "string" && /^sha256:[a-f0-9]{64}$/u.test(value.outputHash)
-    && [value.changed, value.added, value.removed, value.untouched].every((items) => Array.isArray(items) && items.every(isPreservationEntry));
+  return (
+    isRecord(value) &&
+    typeof value.sourceHash === "string" &&
+    /^sha256:[a-f0-9]{64}$/u.test(value.sourceHash) &&
+    typeof value.outputHash === "string" &&
+    /^sha256:[a-f0-9]{64}$/u.test(value.outputHash) &&
+    [value.changed, value.added, value.removed, value.untouched].every(
+      (items) => Array.isArray(items) && items.every(isPreservationEntry),
+    )
+  );
 }
 
 export function isStudioTemplateExportResponse(value: unknown): value is StudioTemplateExportResponse {
   if (!isRecord(value) || typeof value.ok !== "boolean") return false;
   if (value.ok === false) return isTemplateFailure(value);
-  return value.tier === "template-bridge"
-    && value.message === "Template bridge export — preserved copy"
-    && typeof value.templateId === "string" && runId.test(value.templateId)
-    && isStudioTemplateArtifactUrl(value.artifactUrl, "artifact")
-    && isStudioTemplateArtifactUrl(value.originalUrl, "original")
-    && isPreservationReport(value.report)
-    && Array.isArray(value.diagnostics) && value.diagnostics.every(isTemplateDiagnostic);
+  return (
+    value.tier === "template-bridge" &&
+    value.message === "Template bridge export — preserved copy" &&
+    typeof value.templateId === "string" &&
+    runId.test(value.templateId) &&
+    isStudioTemplateArtifactUrl(value.artifactUrl, "artifact") &&
+    isStudioTemplateArtifactUrl(value.originalUrl, "original") &&
+    isPreservationReport(value.report) &&
+    Array.isArray(value.diagnostics) &&
+    value.diagnostics.every(isTemplateDiagnostic)
+  );
 }

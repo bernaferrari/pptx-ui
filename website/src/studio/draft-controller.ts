@@ -80,19 +80,24 @@ function defaultChannel(name: string): BroadcastChannelLike | undefined {
 
 function isDraftBroadcastMessage(value: unknown): value is DraftBroadcastMessage {
   if (typeof value !== "object" || value === null) return false;
-  return Reflect.get(value, "type") === "draft-saved"
-    && typeof Reflect.get(value, "senderId") === "string"
-    && typeof Reflect.get(value, "draftId") === "string"
-    && typeof Reflect.get(value, "revision") === "string"
-    && ["wide", "standard", "portrait"].includes(String(Reflect.get(value, "target")))
-    && typeof Reflect.get(value, "updatedAt") === "string";
+  return (
+    Reflect.get(value, "type") === "draft-saved" &&
+    typeof Reflect.get(value, "senderId") === "string" &&
+    typeof Reflect.get(value, "draftId") === "string" &&
+    typeof Reflect.get(value, "revision") === "string" &&
+    ["wide", "standard", "portrait"].includes(String(Reflect.get(value, "target"))) &&
+    typeof Reflect.get(value, "updatedAt") === "string"
+  );
 }
 
 export function useStudioDraftController(options: UseStudioDraftControllerOptions): StudioDraftController {
   const [repository] = useState(() => options.repository ?? defaultRepository());
   const [drafts, setDrafts] = useState<readonly StoredStudioDraftV1[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<string>();
-  const [saveState, setSaveState] = useState<DraftSaveState>({ status: repository ? "loading" : "error", ...(repository ? {} : { message: "Local drafts are unavailable in this browser." }) } as DraftSaveState);
+  const [saveState, setSaveState] = useState<DraftSaveState>({
+    status: repository ? "loading" : "error",
+    ...(repository ? {} : { message: "Local drafts are unavailable in this browser." }),
+  } as DraftSaveState);
   const [conflict, setConflict] = useState<DraftConflict>();
   const [sessionId] = useState(nextDraftId);
   const persisted = useRef(new Map<string, { revision: string; target: StudioTarget; updatedAt: string }>());
@@ -120,42 +125,64 @@ export function useStudioDraftController(options: UseStudioDraftControllerOption
     if (!repository) return;
     try {
       setDrafts(await repository.list());
-      setSaveState((state) => state.status === "loading" ? { status: "idle" } : state);
+      setSaveState((state) => (state.status === "loading" ? { status: "idle" } : state));
     } catch (error) {
-      setSaveState({ status: "error", message: error instanceof Error ? error.message : "Local drafts could not be read." });
+      setSaveState({
+        status: "error",
+        message: error instanceof Error ? error.message : "Local drafts could not be read.",
+      });
     }
   }, [repository]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   const flushPlacementMemory = useCallback(() => {
     setPlacementEpoch((value) => value + 1);
     if (!repository || !activeDraftId) return;
-    void repository.putPlacementMemory({
-      draftId: activeDraftId,
-      snapshots: placementMemoryRef.current.toRecord(),
-    }).catch(() => undefined);
+    void repository
+      .putPlacementMemory({
+        draftId: activeDraftId,
+        snapshots: placementMemoryRef.current.toRecord(),
+      })
+      .catch(() => undefined);
   }, [activeDraftId, repository]);
 
   useEffect(() => {
     if (!repository || !activeDraftId) return;
-    void repository.putPlacementMemory({
-      draftId: activeDraftId,
-      snapshots: placementMemoryRef.current.toRecord(),
-    }).catch(() => undefined);
+    void repository
+      .putPlacementMemory({
+        draftId: activeDraftId,
+        snapshots: placementMemoryRef.current.toRecord(),
+      })
+      .catch(() => undefined);
   }, [activeDraftId, placementEpoch, repository]);
 
   useEffect(() => {
     const channel = options.channelFactory?.("pptx-ui-studio-drafts") ?? defaultChannel("pptx-ui-studio-drafts");
     if (!channel) return undefined;
     const onMessage = (event: MessageEvent<unknown>) => {
-      if (!isDraftBroadcastMessage(event.data) || event.data.senderId === sessionId || event.data.draftId !== activeDraftId) return;
+      if (
+        !isDraftBroadcastMessage(event.data) ||
+        event.data.senderId === sessionId ||
+        event.data.draftId !== activeDraftId
+      )
+        return;
       if (event.data.revision === documentRef.current.provenance.revision && event.data.target === targetRef.current) {
-        persisted.current.set(event.data.draftId, { revision: event.data.revision, target: event.data.target, updatedAt: event.data.updatedAt });
+        persisted.current.set(event.data.draftId, {
+          revision: event.data.revision,
+          target: event.data.target,
+          updatedAt: event.data.updatedAt,
+        });
         void refresh();
         return;
       }
-      setConflict({ draftId: event.data.draftId, remoteRevision: event.data.revision, remoteUpdatedAt: event.data.updatedAt });
+      setConflict({
+        draftId: event.data.draftId,
+        remoteRevision: event.data.revision,
+        remoteUpdatedAt: event.data.updatedAt,
+      });
     };
     channel.addEventListener("message", onMessage);
     return () => {
@@ -177,8 +204,13 @@ export function useStudioDraftController(options: UseStudioDraftControllerOption
     const saved = persisted.current.get(draftId);
     const initial = creating.current;
     // Import queues its initial save immediately. Subsequent edits use the same queue.
-    if (!options.hasLocalHistory && initial?.id === draftId
-      && initial.document.provenance.revision === revision && initial.target === options.target) return;
+    if (
+      !options.hasLocalHistory &&
+      initial?.id === draftId &&
+      initial.document.provenance.revision === revision &&
+      initial.target === options.target
+    )
+      return;
     if (!options.hasLocalHistory && saved && revision !== saved.revision) return;
     const intent = ++saveIntent.current;
     if (saved?.revision === revision && saved.target === options.target && writing.current !== draftId) {
@@ -187,91 +219,145 @@ export function useStudioDraftController(options: UseStudioDraftControllerOption
     }
     setSaveState({ status: "saving" });
     const timeout = globalThis.setTimeout(() => {
-      saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
-        if (!mounted.current || intent !== saveIntent.current) return;
-        try {
-          const existing = await repository.get(draftId);
+      saveQueue.current = saveQueue.current
+        .catch(() => undefined)
+        .then(async () => {
           if (!mounted.current || intent !== saveIntent.current) return;
-          const expected = persisted.current.get(draftId);
-          const updatedAt = new Date().toISOString();
-          const name = existing?.name ?? "Board update";
-          const draft = createStudioDraft({ id: draftId, name, updatedAt, target: options.target, document: options.document });
-          writing.current = draftId;
-          const result = await repository.compareAndSwap(draft, expected);
-          if (result.status === "conflict") {
+          try {
+            const existing = await repository.get(draftId);
             if (!mounted.current || intent !== saveIntent.current) return;
-            const remote = result.current;
-            if (remote) setConflict({ draftId, remoteRevision: remote.document.provenance.revision, remoteUpdatedAt: remote.updatedAt });
-            else setSaveState({ status: "error", message: "This local draft was removed in another Studio tab." });
-            if (remote) setSaveState({ status: "idle" });
-            return;
+            const expected = persisted.current.get(draftId);
+            const updatedAt = new Date().toISOString();
+            const name = existing?.name ?? "Board update";
+            const draft = createStudioDraft({
+              id: draftId,
+              name,
+              updatedAt,
+              target: options.target,
+              document: options.document,
+            });
+            writing.current = draftId;
+            const result = await repository.compareAndSwap(draft, expected);
+            if (result.status === "conflict") {
+              if (!mounted.current || intent !== saveIntent.current) return;
+              const remote = result.current;
+              if (remote)
+                setConflict({
+                  draftId,
+                  remoteRevision: remote.document.provenance.revision,
+                  remoteUpdatedAt: remote.updatedAt,
+                });
+              else setSaveState({ status: "error", message: "This local draft was removed in another Studio tab." });
+              if (remote) setSaveState({ status: "idle" });
+              return;
+            }
+            persisted.current.set(draftId, { revision, target: draft.target, updatedAt });
+            if (!mounted.current || intent !== saveIntent.current) return;
+            setSaveState({ status: "saved", updatedAt });
+            await refresh();
+            const channel =
+              options.channelFactory?.("pptx-ui-studio-drafts") ?? defaultChannel("pptx-ui-studio-drafts");
+            channel?.postMessage({
+              type: "draft-saved",
+              senderId: sessionId,
+              draftId,
+              revision: draft.document.provenance.revision,
+              target: draft.target,
+              updatedAt,
+            } satisfies DraftBroadcastMessage);
+            channel?.close();
+          } catch (error) {
+            if (mounted.current && intent === saveIntent.current)
+              setSaveState({
+                status: "error",
+                message: error instanceof Error ? error.message : "Local draft could not be saved.",
+              });
+          } finally {
+            writing.current = undefined;
           }
-          persisted.current.set(draftId, { revision, target: draft.target, updatedAt });
-          if (!mounted.current || intent !== saveIntent.current) return;
-          setSaveState({ status: "saved", updatedAt });
-          await refresh();
-          const channel = options.channelFactory?.("pptx-ui-studio-drafts") ?? defaultChannel("pptx-ui-studio-drafts");
-          channel?.postMessage({ type: "draft-saved", senderId: sessionId, draftId, revision: draft.document.provenance.revision, target: draft.target, updatedAt } satisfies DraftBroadcastMessage);
-          channel?.close();
-        } catch (error) {
-          if (mounted.current && intent === saveIntent.current) setSaveState({ status: "error", message: error instanceof Error ? error.message : "Local draft could not be saved." });
-        } finally {
-          writing.current = undefined;
-        }
-      });
+        });
     }, options.autosaveDelayMs ?? 500);
     return () => {
       globalThis.clearTimeout(timeout);
     };
-  }, [activeDraftId, conflict, options.autosaveDelayMs, options.channelFactory, options.document, options.hasLocalHistory, options.target, refresh, repository, sessionId]);
+  }, [
+    activeDraftId,
+    conflict,
+    options.autosaveDelayMs,
+    options.channelFactory,
+    options.document,
+    options.hasLocalHistory,
+    options.target,
+    refresh,
+    repository,
+    sessionId,
+  ]);
 
-  const createDraftFromDocument = useCallback((document: DeckSpec, target: StudioTarget, name: string) => {
-    const id = nextDraftId();
-    const intent = ++saveIntent.current;
-    placementMemoryRef.current.replaceAll({});
-    setPlacementEpoch((value) => value + 1);
-    setConflict(undefined);
-    setActiveDraftId(id);
-    options.openDocument(document, target);
-    if (repository) {
-      const draft = createStudioDraft({ id, name, target, document });
-      creating.current = draft;
-      setSaveState({ status: "saving" });
-      saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
-        const result = await repository.compareAndSwap(draft, undefined);
-        if (result.status === "conflict") throw new Error("A local draft with this identifier already exists.");
-        persisted.current.set(id, { revision: document.provenance.revision, target, updatedAt: draft.updatedAt });
-        if (!mounted.current || intent !== saveIntent.current) return;
-        setSaveState({ status: "saved", updatedAt: draft.updatedAt });
-        await refresh();
-      }).catch((error: unknown) => {
-        if (mounted.current && intent === saveIntent.current) setSaveState({ status: "error", message: error instanceof Error ? error.message : "Local draft could not be saved." });
-      }).finally(() => {
-        if (creating.current?.id === id) creating.current = undefined;
+  const createDraftFromDocument = useCallback(
+    (document: DeckSpec, target: StudioTarget, name: string) => {
+      const id = nextDraftId();
+      const intent = ++saveIntent.current;
+      placementMemoryRef.current.replaceAll({});
+      setPlacementEpoch((value) => value + 1);
+      setConflict(undefined);
+      setActiveDraftId(id);
+      options.openDocument(document, target);
+      if (repository) {
+        const draft = createStudioDraft({ id, name, target, document });
+        creating.current = draft;
+        setSaveState({ status: "saving" });
+        saveQueue.current = saveQueue.current
+          .catch(() => undefined)
+          .then(async () => {
+            const result = await repository.compareAndSwap(draft, undefined);
+            if (result.status === "conflict") throw new Error("A local draft with this identifier already exists.");
+            persisted.current.set(id, { revision: document.provenance.revision, target, updatedAt: draft.updatedAt });
+            if (!mounted.current || intent !== saveIntent.current) return;
+            setSaveState({ status: "saved", updatedAt: draft.updatedAt });
+            await refresh();
+          })
+          .catch((error: unknown) => {
+            if (mounted.current && intent === saveIntent.current)
+              setSaveState({
+                status: "error",
+                message: error instanceof Error ? error.message : "Local draft could not be saved.",
+              });
+          })
+          .finally(() => {
+            if (creating.current?.id === id) creating.current = undefined;
+          });
+      }
+    },
+    [options.openDocument, refresh, repository],
+  );
+
+  const restoreDraft = useCallback(
+    async (id: string) => {
+      if (!repository) return;
+      saveIntent.current += 1;
+      await saveQueue.current.catch(() => undefined);
+      const draft = await repository.get(id);
+      if (!draft) return;
+      let memory: Awaited<ReturnType<StudioDraftRepository["getPlacementMemory"]>>;
+      try {
+        memory = await repository.getPlacementMemory(id);
+      } catch {
+        memory = undefined;
+      }
+      placementMemoryRef.current.replaceAll(memory?.snapshots ?? {});
+      setPlacementEpoch((value) => value + 1);
+      persisted.current.set(id, {
+        revision: draft.document.provenance.revision,
+        target: draft.target,
+        updatedAt: draft.updatedAt,
       });
-    }
-  }, [options.openDocument, refresh, repository]);
-
-  const restoreDraft = useCallback(async (id: string) => {
-    if (!repository) return;
-    saveIntent.current += 1;
-    await saveQueue.current.catch(() => undefined);
-    const draft = await repository.get(id);
-    if (!draft) return;
-    let memory: Awaited<ReturnType<StudioDraftRepository["getPlacementMemory"]>>;
-    try {
-      memory = await repository.getPlacementMemory(id);
-    } catch {
-      memory = undefined;
-    }
-    placementMemoryRef.current.replaceAll(memory?.snapshots ?? {});
-    setPlacementEpoch((value) => value + 1);
-    persisted.current.set(id, { revision: draft.document.provenance.revision, target: draft.target, updatedAt: draft.updatedAt });
-    setConflict(undefined);
-    setActiveDraftId(draft.id);
-    setSaveState({ status: "saved", updatedAt: draft.updatedAt });
-    options.openDocument(draft.document, draft.target);
-  }, [options.openDocument, repository]);
+      setConflict(undefined);
+      setActiveDraftId(draft.id);
+      setSaveState({ status: "saved", updatedAt: draft.updatedAt });
+      options.openDocument(draft.document, draft.target);
+    },
+    [options.openDocument, repository],
+  );
 
   const reloadConflict = useCallback(async () => {
     if (!conflict) return;
@@ -283,15 +369,26 @@ export function useStudioDraftController(options: UseStudioDraftControllerOption
     const id = nextDraftId();
     const intent = ++saveIntent.current;
     const snapshots = placementMemoryRef.current.toRecord();
-    const draft = createStudioDraft({ id, name: "Board update (conflict copy)", target: targetRef.current, document: documentRef.current });
-    saveQueue.current = saveQueue.current.catch(() => undefined).then(async () => {
-      const result = await repository.compareAndSwap(draft, undefined);
-      if (result.status === "conflict") throw new Error("A local draft with this identifier already exists.");
+    const draft = createStudioDraft({
+      id,
+      name: "Board update (conflict copy)",
+      target: targetRef.current,
+      document: documentRef.current,
     });
+    saveQueue.current = saveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        const result = await repository.compareAndSwap(draft, undefined);
+        if (result.status === "conflict") throw new Error("A local draft with this identifier already exists.");
+      });
     await saveQueue.current;
     if (!mounted.current || intent !== saveIntent.current) return;
     await repository.putPlacementMemory({ draftId: id, snapshots });
-    persisted.current.set(id, { revision: draft.document.provenance.revision, target: draft.target, updatedAt: draft.updatedAt });
+    persisted.current.set(id, {
+      revision: draft.document.provenance.revision,
+      target: draft.target,
+      updatedAt: draft.updatedAt,
+    });
     setActiveDraftId(id);
     setConflict(undefined);
     setSaveState({ status: "saved", updatedAt: draft.updatedAt });

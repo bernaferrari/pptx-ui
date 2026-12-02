@@ -32,6 +32,9 @@
       "path": "packages/tailwind"
     },
     {
+      "path": "packages/shadcn"
+    },
+    {
       "path": "packages/react"
     },
     {

@@ -21,11 +21,7 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
           <h3>{deck.name}</h3>
           <p>{deck.blurb}</p>
         </div>
-        <a
-          className="button button-secondary button-small"
-          href={deck.downloadUrl}
-          download={`${deck.id}.pptx`}
-        >
+        <a className="button button-secondary button-small" href={deck.downloadUrl} download={`${deck.id}.pptx`}>
           <Download aria-hidden="true" />
           .pptx
         </a>
@@ -82,14 +78,12 @@ export function GallerySection(): ReactNode {
     <section id="gallery" className="gallery-section section-frame" aria-labelledby="gallery-title">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">
-            Gallery
-          </p>
+          <p className="eyebrow">Gallery</p>
           <h2 id="gallery-title">More examples</h2>
         </div>
         <p>
-          Each preview is the HTML the compiler wrote for that deck. Download the PowerPoint to edit it, or
-          open the source to see the TSX that produced it.
+          Each preview is the HTML the compiler wrote for that deck. Download the PowerPoint to edit it, or open the
+          source to see the TSX that produced it.
         </p>
       </div>
       <div className="gallery-grid">

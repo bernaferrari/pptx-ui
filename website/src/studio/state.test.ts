@@ -14,11 +14,13 @@ function success(sourceRevision: string, target: StudioCompileSuccess["target"])
     sourceRevision,
     compiledRevision: `${sourceRevision}:compiled`,
     target,
-    artifacts: [{
-      kind: "html",
-      url: "/api/studio/runs/run-1/artifacts/html",
-      mediaType: "text/html",
-    }],
+    artifacts: [
+      {
+        kind: "html",
+        url: "/api/studio/runs/run-1/artifacts/html",
+        mediaType: "text/html",
+      },
+    ],
     diagnostics: [],
     stats: { slideCount: 2, nodeCount: 11, textNodeCount: 5, overflowCount: 0 },
   };
@@ -27,18 +29,34 @@ function success(sourceRevision: string, target: StudioCompileSuccess["target"])
 describe("Studio reducer", () => {
   it("remaps connector endpoints on duplicate and preserves arbitrary descendant IDs on reorder", () => {
     const original = studioTestDocument();
-    const state = studioReducer(createStudioState(original), { type: "apply-patch", patch: createInsertChildPatch(original, "slide-one", {
-      type: "group", props: { id: "diagram" }, children: [
-        { type: "box", props: { id: "start" }, children: [] },
-        { type: "connector", props: { id: "edge", from: { node: "start", point: "right" }, to: { node: "slide-one--header" } }, children: [] },
-      ],
-    }) });
-    const copy = serializeDeckSpecSubtree(state.document, "diagram", { rootId: "copy" });
-    const duplicated = studioReducer(state, { type: "apply-patch", patch: createInsertChildPatch(state.document, "slide-one", copy) });
-    expect(duplicated.document.structure.nodes["copy--edge"]?.props).toMatchObject({
-      from: { node: "copy--start", point: "right" }, to: { node: "slide-one--header" },
+    const state = studioReducer(createStudioState(original), {
+      type: "apply-patch",
+      patch: createInsertChildPatch(original, "slide-one", {
+        type: "group",
+        props: { id: "diagram" },
+        children: [
+          { type: "box", props: { id: "start" }, children: [] },
+          {
+            type: "connector",
+            props: { id: "edge", from: { node: "start", point: "right" }, to: { node: "slide-one--header" } },
+            children: [],
+          },
+        ],
+      }),
     });
-    const reordered = studioReducer(state, { type: "apply-patch", patch: createReorderPatch(state.document, "diagram", "slide-one--header") });
+    const copy = serializeDeckSpecSubtree(state.document, "diagram", { rootId: "copy" });
+    const duplicated = studioReducer(state, {
+      type: "apply-patch",
+      patch: createInsertChildPatch(state.document, "slide-one", copy),
+    });
+    expect(duplicated.document.structure.nodes["copy--edge"]?.props).toMatchObject({
+      from: { node: "copy--start", point: "right" },
+      to: { node: "slide-one--header" },
+    });
+    const reordered = studioReducer(state, {
+      type: "apply-patch",
+      patch: createReorderPatch(state.document, "diagram", "slide-one--header"),
+    });
     expect(reordered.document.structure.nodes.diagram?.childIds).toEqual(["start", "edge"]);
     expect(reordered.document.structure.nodes.edge?.props).toEqual(state.document.structure.nodes.edge?.props);
   });
@@ -125,11 +143,13 @@ describe("Studio reducer", () => {
       target: "wide",
     });
     const running = studioReducer(queued, { type: "compile-started", requestId: "request-1" });
-    expect(studioReducer(running, {
-      type: "compile-succeeded",
-      requestId: "older-request",
-      response: success(document.provenance.revision, "wide"),
-    })).toBe(running);
+    expect(
+      studioReducer(running, {
+        type: "compile-succeeded",
+        requestId: "older-request",
+        response: success(document.provenance.revision, "wide"),
+      }),
+    ).toBe(running);
     const ready = studioReducer(running, {
       type: "compile-succeeded",
       requestId: "request-1",

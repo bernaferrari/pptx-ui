@@ -1,13 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeDeck, token } from "@pptx-ui/core";
-import {
-  Box,
-  Deck,
-  Image,
-  Slide,
-  Text,
-} from "@pptx-ui/jsx";
+import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
 import {
   Box as ReactBox,
   Deck as ReactDeck,
@@ -49,13 +43,15 @@ test("Tailwind utilities use a deterministic 4pt presentation rhythm", () => {
 });
 
 test("later utilities win and explicit JSX style wins over className", () => {
-  const transformed = rawElement(transformTailwindTree(
-    Box({
-      id: "precedence",
-      className: "p-2 p-4 bg-muted bg-card",
-      style: { padding: 99 },
-    }),
-  ));
+  const transformed = rawElement(
+    transformTailwindTree(
+      Box({
+        id: "precedence",
+        className: "p-2 p-4 bg-muted bg-card",
+        style: { padding: 99 },
+      }),
+    ),
+  );
 
   assert.equal(transformed.props.style.padding, 99);
   assert.deepEqual(transformed.props.style.backgroundColor, token("colors.card"));
@@ -63,11 +59,7 @@ test("later utilities win and explicit JSX style wins over className", () => {
 });
 
 test("arbitrary dimensions convert browser units to canonical points", () => {
-  const result = compileClassName(
-    "w-[1in] h-[2.54cm] max-w-[320px] -left-1/2 text-[28pt]",
-    {},
-    { nodeType: "text" },
-  );
+  const result = compileClassName("w-[1in] h-[2.54cm] max-w-[320px] -left-1/2 text-[28pt]", {}, { nodeType: "text" });
 
   assert.equal(result.style.width, 72);
   assert.ok(Math.abs(result.style.height - 72) < 0.0001);
@@ -77,11 +69,15 @@ test("arbitrary dimensions convert browser units to canonical points", () => {
 });
 
 test("theme extensions, aliases and source-owned custom utilities compose", () => {
-  const result = compileClassName("callout brand-copy", {
-    theme: { extend: { colors: { brand: "123456" } } },
-    aliases: { callout: "bg-brand rounded-xl p-5" },
-    utilities: { "brand-copy": { color: "123456", fontWeight: 700 } },
-  }, { nodeType: "text" });
+  const result = compileClassName(
+    "callout brand-copy",
+    {
+      theme: { extend: { colors: { brand: "123456" } } },
+      aliases: { callout: "bg-brand rounded-xl p-5" },
+      utilities: { "brand-copy": { color: "123456", fontWeight: 700 } },
+    },
+    { nodeType: "text" },
+  );
 
   assert.equal(result.style.backgroundColor, "123456");
   assert.equal(result.style.color, "123456");
@@ -105,10 +101,14 @@ test("unsupported browser variants fail loudly by default", () => {
 
 test("unsupported utilities can be collected without failing in exploratory mode", () => {
   const diagnostics = [];
-  const result = compileClassName("flex magical-browser-filter", {
-    unsupported: "ignore",
-    onDiagnostic: (item) => diagnostics.push(item),
-  }, { nodeType: "box" });
+  const result = compileClassName(
+    "flex magical-browser-filter",
+    {
+      unsupported: "ignore",
+      onDiagnostic: (item) => diagnostics.push(item),
+    },
+    { nodeType: "box" },
+  );
 
   assert.equal(result.diagnostics.length, 1);
   assert.equal(diagnostics.length, 1);
@@ -124,10 +124,7 @@ test("className without the Tailwind wrapper is rejected instead of silently ign
     }),
   });
 
-  assert.throws(
-    () => normalizeDeck(source),
-    /Wrap the deck in <Tailwind> from @pptx-ui\/tailwind/iu,
-  );
+  assert.throws(() => normalizeDeck(source), /Wrap the deck in <Tailwind> from @pptx-ui\/tailwind/iu);
 });
 
 test("the zero-dependency JSX runtime resolves a whole Tailwind subtree", () => {
@@ -219,12 +216,16 @@ test("the React adapter expands user components before applying Tailwind", () =>
 });
 
 test("non-style utilities patch native primitive props", () => {
-  const source = rawElement(transformTailwindTree(Image({
-    id: "cover-image",
-    src: "cover.png",
-    alt: "Cover",
-    className: "object-cover w-full h-full",
-  })));
+  const source = rawElement(
+    transformTailwindTree(
+      Image({
+        id: "cover-image",
+        src: "cover.png",
+        alt: "Cover",
+        className: "object-cover w-full h-full",
+      }),
+    ),
+  );
 
   assert.equal(source.props.fit, "cover");
   assert.equal(source.props.style.width, "100%");
@@ -232,9 +233,11 @@ test("non-style utilities patch native primitive props", () => {
 });
 
 test("cn provides a tiny zero-dependency class combiner", () => {
-  assert.equal(cn("p-4", false, null, undefined, ["bg-card", ["rounded-lg"]], { shadow: true, hidden: false }), "p-4 bg-card rounded-lg shadow");
+  assert.equal(
+    cn("p-4", false, null, undefined, ["bg-card", ["rounded-lg"]], { shadow: true, hidden: false }),
+    "p-4 bg-card rounded-lg shadow",
+  );
 });
-
 
 test("agents can inspect capabilities and invalid class lists without throwing", () => {
   assert.equal(tailwindCapabilities.canonicalUnit, "pt");
@@ -244,12 +247,18 @@ test("agents can inspect capabilities and invalid class lists without throwing",
   const result = inspectClassName("p-4 hover:bg-primary unknown-filter", {}, { nodeType: "box", path: "agent-probe" });
   assert.deepEqual(result.style.padding, [16, 16, 16, 16]);
   assert.equal(result.diagnostics.length, 2);
-  assert.deepEqual(result.diagnostics.map((item) => item.code), ["unsupported-variant", "unknown-utility"]);
+  assert.deepEqual(
+    result.diagnostics.map((item) => item.code),
+    ["unsupported-variant", "unknown-utility"],
+  );
 });
 
 test("text wrapping utilities select the same semantic policy as Text.style", () => {
   const text = { nodeType: "text", path: "headline" };
-  for (const [classes, expected] of [["text-balance", "balance"], ["text-balance text-wrap", "wrap"]]) {
+  for (const [classes, expected] of [
+    ["text-balance", "balance"],
+    ["text-balance text-wrap", "wrap"],
+  ]) {
     const result = compileClassName(classes, {}, text);
     assert.deepEqual(result.diagnostics, []);
     assert.equal(result.style.textWrap, expected);

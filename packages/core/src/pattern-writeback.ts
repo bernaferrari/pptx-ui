@@ -5,31 +5,31 @@ export type PatternLiteralValue = string | number | boolean;
 
 export type PatternSourceEdit =
   | {
-    readonly kind: "prop";
-    readonly prop: string;
-    readonly current: PatternLiteralValue;
-    readonly next: PatternLiteralValue;
-  }
+      readonly kind: "prop";
+      readonly prop: string;
+      readonly current: PatternLiteralValue;
+      readonly next: PatternLiteralValue;
+    }
   | {
-    readonly kind: "array-item-field";
-    readonly prop: string;
-    readonly itemId: string;
-    readonly field: string;
-    readonly current: PatternLiteralValue | undefined;
-    readonly next: PatternLiteralValue;
-  }
+      readonly kind: "array-item-field";
+      readonly prop: string;
+      readonly itemId: string;
+      readonly field: string;
+      readonly current: PatternLiteralValue | undefined;
+      readonly next: PatternLiteralValue;
+    }
   | {
-    readonly kind: "array-item-remove";
-    readonly prop: string;
-    readonly itemId: string;
-    readonly current: Readonly<Record<string, PatternLiteralValue>>;
-  }
+      readonly kind: "array-item-remove";
+      readonly prop: string;
+      readonly itemId: string;
+      readonly current: Readonly<Record<string, PatternLiteralValue>>;
+    }
   | {
-    readonly kind: "array-item-insert";
-    readonly prop: string;
-    readonly item: Readonly<Record<string, PatternLiteralValue>>;
-    readonly index?: number;
-  };
+      readonly kind: "array-item-insert";
+      readonly prop: string;
+      readonly item: Readonly<Record<string, PatternLiteralValue>>;
+      readonly index?: number;
+    };
 
 export interface PatternSourceEditPlan {
   readonly invocationId: string;

@@ -92,7 +92,9 @@ async function readJson<T>(location: string): Promise<T> {
   try {
     return JSON.parse(new TextDecoder().decode(bytes)) as T;
   } catch (error) {
-    throw new Error(`Invalid JSON in ${location}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`Invalid JSON in ${location}: ${error instanceof Error ? error.message : String(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -112,19 +114,22 @@ function validateFile(file: RegistryFile, index: number): void {
 export function validateRegistryItem(value: unknown): asserts value is RegistryItem {
   if (typeof value !== "object" || value === null) throw new Error("Registry item must be an object.");
   const item = value as Partial<RegistryItem>;
-  if (item.schemaVersion !== REGISTRY_SCHEMA_VERSION) throw new Error(`Unsupported registry item schemaVersion: ${String(item.schemaVersion)}`);
+  if (item.schemaVersion !== REGISTRY_SCHEMA_VERSION)
+    throw new Error(`Unsupported registry item schemaVersion: ${String(item.schemaVersion)}`);
   nonEmptyString(item.name, "name");
   nonEmptyString(item.title, "title");
   nonEmptyString(item.description, "description");
   nonEmptyString(item.type, "type");
-  if (!Array.isArray(item.files) || item.files.length === 0) throw new Error("files must contain at least one registry file.");
+  if (!Array.isArray(item.files) || item.files.length === 0)
+    throw new Error("files must contain at least one registry file.");
   item.files.forEach(validateFile);
 }
 
 export function validateRegistryIndex(value: unknown): asserts value is RegistryIndex {
   if (typeof value !== "object" || value === null) throw new Error("Registry index must be an object.");
   const registry = value as Partial<RegistryIndex>;
-  if (registry.schemaVersion !== REGISTRY_SCHEMA_VERSION) throw new Error(`Unsupported registry schemaVersion: ${String(registry.schemaVersion)}`);
+  if (registry.schemaVersion !== REGISTRY_SCHEMA_VERSION)
+    throw new Error(`Unsupported registry schemaVersion: ${String(registry.schemaVersion)}`);
   nonEmptyString(registry.name, "name");
   if (!Array.isArray(registry.items)) throw new Error("items must be an array.");
   const names = new Set<string>();
@@ -159,7 +164,8 @@ async function exists(path: string): Promise<boolean> {
 
 function assertInside(root: string, target: string): void {
   const difference = relative(root, target);
-  if (difference.startsWith("..") || isAbsolute(difference)) throw new Error(`Registry target escapes project root: ${target}`);
+  if (difference.startsWith("..") || isAbsolute(difference))
+    throw new Error(`Registry target escapes project root: ${target}`);
 }
 
 async function assertTargetInside(root: string, target: string): Promise<void> {
@@ -286,7 +292,6 @@ export async function installFromRegistry(
   };
 }
 
-
 /** Validates the complete registry graph, item files, dependency references and source paths. */
 export async function validateRegistryTree(location: string): Promise<RegistryValidationResult> {
   const registry = await loadRegistryIndex(location);
@@ -309,7 +314,8 @@ export async function validateRegistryTree(location: string): Promise<RegistryVa
 
   for (const { item } of items.values()) {
     for (const dependency of item.registryDependencies ?? []) {
-      if (!items.has(dependency)) throw new Error(`Registry item ${item.name} references missing dependency ${dependency}.`);
+      if (!items.has(dependency))
+        throw new Error(`Registry item ${item.name} references missing dependency ${dependency}.`);
     }
   }
 

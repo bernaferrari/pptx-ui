@@ -41,7 +41,9 @@ export function resolveColorToken(theme: Theme, value: unknown, fallback: string
     return normalizeHexColor(theme.colors[value]!);
   }
   if (literal) return normalizeHexColor(color);
-  throw new Error(`Unknown presentation color ${JSON.stringify(color)}. Use a hex color or a color defined in the deck theme.`);
+  throw new Error(
+    `Unknown presentation color ${JSON.stringify(color)}. Use a hex color or a color defined in the deck theme.`,
+  );
 }
 
 export function resolveNumberToken(theme: Theme, value: unknown, fallback: number): number {

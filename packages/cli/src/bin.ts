@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const CLI_VERSION = "0.0.0-alpha.3";
 
@@ -49,11 +50,7 @@ function stringFlag(args: ParsedArgs, name: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function enumFlag<T extends string>(
-  args: ParsedArgs,
-  name: string,
-  values: readonly T[],
-): T | undefined {
+function enumFlag<T extends string>(args: ParsedArgs, name: string, values: readonly T[]): T | undefined {
   const value = stringFlag(args, name);
   if (value === undefined) return undefined;
   if ((values as readonly string[]).includes(value)) return value as T;
@@ -79,7 +76,9 @@ function numberFlag(
 }
 
 function help(): void {
-  console.log(`PPTX UI ${CLI_VERSION}\n\nUsage:\n  pptx-ui preview <deck.tsx> [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]\n  pptx-ui dev <deck.tsx>     (alias of preview)\n  pptx-ui build <deck.tsx> --out <directory> [--name deck] [--layout static|yoga] [--text skia|heuristic] [--strict] [--frames] [--cwd <asset-root>]\n  pptx-ui lint <deck.tsx> [--layout static|yoga] [--text skia|heuristic]\n  pptx-ui inspect <deck.manifest.json>\n  pptx-ui source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec\n  pptx-ui patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON\n  pptx-ui guide [authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide\n  pptx-ui snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]\n  pptx-ui diff <before.layout.json> <after.layout.json> [--tolerance 0.5]\n  pptx-ui add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]\n  pptx-ui registry validate <registry.json>\n  pptx-ui init <directory> [--force]\n  pptx-ui mcp\n\nGlobal options:\n  -h, --help       Show this help\n  -v, --version    Print the CLI version\n`);
+  console.log(
+    `PPTX UI ${CLI_VERSION}\n\nUsage:\n  pptx-ui preview <deck.tsx> [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]\n  pptx-ui dev <deck.tsx>     (alias of preview)\n  pptx-ui build <deck.tsx> --out <directory> [--name deck] [--layout static|yoga] [--text skia|heuristic] [--strict] [--frames] [--cwd <asset-root>]\n  pptx-ui lint <deck.tsx> [--layout static|yoga] [--text skia|heuristic]\n  pptx-ui inspect <deck.manifest.json>\n  pptx-ui source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec\n  pptx-ui patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON\n  pptx-ui guide [authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide\n  pptx-ui snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]\n  pptx-ui diff <before.layout.json> <after.layout.json> [--tolerance 0.5]\n  pptx-ui add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]\n  pptx-ui registry validate <registry.json>\n  pptx-ui init <directory> [--force]\n  pptx-ui mcp\n\nGlobal options:\n  -h, --help       Show this help\n  -v, --version    Print the CLI version\n`,
+  );
 }
 
 async function main(): Promise<void> {
@@ -122,7 +121,8 @@ async function main(): Promise<void> {
 
   if (args.command === "source") {
     const [path] = args.positional;
-    if (!path || args.positional.length !== 1) throw new Error("Usage: pptx-ui source <deck.tsx> [--out deckspec.json]");
+    if (!path || args.positional.length !== 1)
+      throw new Error("Usage: pptx-ui source <deck.tsx> [--out deckspec.json]");
     const out = args.flags.get("out");
     if (out !== undefined && (typeof out !== "string" || !out.toLowerCase().endsWith(".json"))) {
       throw new Error("--out requires a .json output path.");
@@ -149,8 +149,15 @@ async function main(): Promise<void> {
   }
 
   const {
-    addRegistryItem, buildDeck, diffSnapshotFiles, inspectManifest, lintDeckModule,
-    printDiagnostics, snapshotDeckModule, startDevServer, validateRegistry,
+    addRegistryItem,
+    buildDeck,
+    diffSnapshotFiles,
+    inspectManifest,
+    lintDeckModule,
+    printDiagnostics,
+    snapshotDeckModule,
+    startDevServer,
+    validateRegistry,
   } = await import("./index.js");
   if (args.command === "preview" || args.command === "dev") {
     const modulePath = args.positional[0];
@@ -176,9 +183,11 @@ async function main(): Promise<void> {
       if (closing) return;
       closing = true;
       void handle.close().then(
-        () => { process.exitCode = 0; },
+        () => {
+          process.exitCode = 0;
+        },
         (error: unknown) => {
-          console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+          console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
           process.exitCode = 1;
         },
       );
@@ -207,7 +216,9 @@ async function main(): Promise<void> {
       ...(cwd === undefined ? {} : { cwd }),
     });
     printDiagnostics(result.compile);
-    console.log(`PPTX: ${result.pptxPath}\nHTML: ${result.htmlPath}\nDiagnostics: ${result.diagnosticsPath}\nLayout snapshot: ${result.layoutSnapshotPath}`);
+    console.log(
+      `PPTX: ${result.pptxPath}\nHTML: ${result.htmlPath}\nDiagnostics: ${result.diagnosticsPath}\nLayout snapshot: ${result.layoutSnapshotPath}`,
+    );
     return;
   }
 
@@ -254,7 +265,10 @@ async function main(): Promise<void> {
     if (!beforePath || !afterPath) throw new Error("diff requires <before.layout.json> <after.layout.json>.");
     const tolerance = numberFlag(args, "tolerance", 0.5, { minimum: 0 });
     const differences = await diffSnapshotFiles(beforePath, afterPath, tolerance);
-    for (const difference of differences) console.log(`${difference.kind.padEnd(20)} ${difference.slideId}${difference.nodeId ? `/${difference.nodeId}` : ""} · ${difference.message}`);
+    for (const difference of differences)
+      console.log(
+        `${difference.kind.padEnd(20)} ${difference.slideId}${difference.nodeId ? `/${difference.nodeId}` : ""} · ${difference.message}`,
+      );
     console.log(`${differences.length} semantic layout differences`);
     if (differences.length > 0) process.exitCode = 2;
     return;
@@ -265,7 +279,7 @@ async function main(): Promise<void> {
     if (!itemName) throw new Error("add requires a registry item name.");
     const result = await addRegistryItem({
       itemName,
-      registryPath: stringFlag(args, "registry") ?? "registry/registry.json",
+      registryPath: stringFlag(args, "registry") ?? (await defaultRegistryPath()),
       projectRoot: stringFlag(args, "root") ?? process.cwd(),
       overwrite: args.flags.has("overwrite"),
       dryRun: args.flags.has("dry-run"),
@@ -304,22 +318,24 @@ async function main(): Promise<void> {
 async function printFailure(error: unknown): Promise<void> {
   const verbose = process.env.NODE_PPTX_UI_DEBUG !== undefined || process.argv.includes("--verbose");
   if (verbose) {
-    console.error(error instanceof Error ? error.stack ?? error.message : String(error));
+    console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));
     return;
   }
   const preview = process.argv[2] === "preview" || process.argv[2] === "dev";
   if (preview) console.error("pptx-ui preview: the initial build failed.");
-  const diagnostics = typeof error === "object" && error !== null && ("diagnostics" in error || "source" in error)
-    ? (await import("./index.js")).previewErrorDiagnostics(error)
-    : undefined;
+  const diagnostics =
+    typeof error === "object" && error !== null && ("diagnostics" in error || "source" in error)
+      ? (await import("./index.js")).previewErrorDiagnostics(error)
+      : undefined;
   if (diagnostics === undefined) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(preview ? message.split("\n", 1)[0] : message);
   } else {
     for (const entry of diagnostics.slice(0, 10)) {
-      const where = entry.file === undefined && entry.line === undefined
-        ? ""
-        : `${[entry.file ?? "", entry.line === undefined ? "" : `:${String(entry.line)}`].filter(Boolean).join("")}  `;
+      const where =
+        entry.file === undefined && entry.line === undefined
+          ? ""
+          : `${[entry.file ?? "", entry.line === undefined ? "" : `:${String(entry.line)}`].filter(Boolean).join("")}  `;
       console.error(`  ${where}${entry.message}`);
     }
     if (diagnostics.length > 10) console.error(`  … and ${String(diagnostics.length - 10)} more`);
@@ -331,3 +347,18 @@ main().catch(async (error: unknown) => {
   await printFailure(error);
   process.exitCode = 1;
 });
+
+/**
+ * Like shadcn's CLI, `pptx-ui add <item>` needs no registry flag: a project's
+ * own `registry/registry.json` wins, otherwise the registry this CLI ships
+ * with is used.
+ */
+async function defaultRegistryPath(): Promise<string> {
+  const local = resolve("registry/registry.json");
+  try {
+    await access(local);
+    return local;
+  } catch {
+    return fileURLToPath(new URL("../../../registry/registry.json", import.meta.url));
+  }
+}
