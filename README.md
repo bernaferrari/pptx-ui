@@ -1,10 +1,6 @@
 <p align="center">
-  <img src="docs/images/readme/banner.png" alt="A wall of slides made with PPTX UI: tables, charts, flowcharts, quotes and title slides" width="100%">
+  <img src="docs/images/brand/og.png" alt="PPTX UI: write slides in React, get PowerPoint files people can edit" width="100%">
 </p>
-
-<h1 align="center">PPTX UI</h1>
-
-<p align="center">Write slides in React. Get PowerPoint files people can edit.</p>
 
 <p align="center">
   <a href="docs/GETTING_STARTED.md">Get started</a> ·
@@ -115,3 +111,9 @@ Each deck in [`examples/gallery`](examples/gallery) has its source and a `.pptx`
 ## License
 
 [MIT](LICENSE)
+
+<br>
+
+<p align="center">
+  <img src="docs/images/readme/banner.png" alt="A wall of slides made with PPTX UI: tables, charts, flowcharts, quotes and title slides" width="100%">
+</p>
