@@ -525,13 +525,15 @@ function hasSpread(target: TargetElement): boolean {
 
 /** Parses TSX without importing or executing it and returns exact, bounded literal edits. */
 export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackAnalysis {
+  return prepareAnalysis(input)(input.patch);
+}
+
+// Inspecting a slide evaluates independent edits against the same source snapshot.
+function prepareAnalysis(input: Omit<AnalyzeTsxWritebackInput, "patch">): (patch: DeckPatch) => WritebackAnalysis {
   try {
     validateSourceMapSpec(input.sourceMap, input.document);
   } catch (error) {
-    return unsupported("REVISION_MISMATCH", error instanceof Error ? error.message : String(error));
-  }
-  if (input.patch.baseRevision && input.patch.baseRevision !== input.document.provenance.revision) {
-    return unsupported("REVISION_MISMATCH", "DeckPatch baseRevision does not match the analyzed DeckSpec revision.");
+    return () => unsupported("REVISION_MISMATCH", error instanceof Error ? error.message : String(error));
   }
   const currentHash = sha256(input.sourceText);
   ts ??= require("@typescript/typescript6") as typeof TypeScript;
@@ -545,10 +547,23 @@ export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackA
   const parseDiagnostics =
     (sourceFile as TypeScript.SourceFile & { readonly parseDiagnostics?: readonly TypeScript.Diagnostic[] })
       .parseDiagnostics ?? [];
-  if (parseDiagnostics.length > 0) {
-    return unsupported("PARSE_ERROR", ts.flattenDiagnosticMessageText(parseDiagnostics[0]!.messageText, "\n"));
-  }
-  const targets = collectTargets(sourceFile);
+  const parseError = parseDiagnostics[0];
+  const targets = parseError ? [] : collectTargets(sourceFile);
+  return (patch) => {
+    if (patch.baseRevision && patch.baseRevision !== input.document.provenance.revision) {
+      return unsupported("REVISION_MISMATCH", "DeckPatch baseRevision does not match the analyzed DeckSpec revision.");
+    }
+    if (parseError) return unsupported("PARSE_ERROR", ts.flattenDiagnosticMessageText(parseError.messageText, "\n"));
+    return analyzePreparedPatch({ ...input, patch }, sourceFile, targets, currentHash);
+  };
+}
+
+function analyzePreparedPatch(
+  input: AnalyzeTsxWritebackInput,
+  sourceFile: TypeScript.SourceFile,
+  targets: readonly TargetElement[],
+  currentHash: string,
+): WritebackAnalysis {
   const edits: TsxTextEdit[] = [];
 
   const invocationEntries = input.patch.operations.map(
@@ -845,10 +860,13 @@ export class TsxWritebackService {
     return Object.freeze({ ...analysis, token, diff: unifiedDiff(input.relativeFile, sourceText, nextText) });
   }
 
-  async analyze(input: Omit<AnalyzeTsxWritebackInput, "sourceText">): Promise<WritebackAnalysis> {
+  async prepareAnalysis(input: Omit<AnalyzeTsxWritebackInput, "sourceText" | "patch">) {
     const file = await this.#resolveFile(input.relativeFile);
-    const sourceText = await readFile(file, "utf8");
-    return analyzeTsxWriteback({ ...input, sourceText });
+    return prepareAnalysis({ ...input, sourceText: await readFile(file, "utf8") });
+  }
+
+  async analyze(input: Omit<AnalyzeTsxWritebackInput, "sourceText">): Promise<WritebackAnalysis> {
+    return (await this.prepareAnalysis(input))(input.patch);
   }
 
   async apply(

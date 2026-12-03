@@ -19,7 +19,7 @@ For an application download, call `toPptx(deck)` from `pptx-ui` and return the b
 Run `pptx-ui mcp` from the deck project. The server can only read and write files inside that directory. Its tools work on open decks by handle, so you never resend the whole document:
 
 - `open_deck`: open `deck.tsx`, a DeckSpec `.json`, or a new deck given as a JSON tree. Returns the handle, revision and slide outline.
-- `inspect_deck`: get the node IDs, roles and text on one slide.
+- `inspect_deck`: get the node IDs, roles, text and per-text-node write-back capabilities on one slide.
 - `edit_deck`: apply typed operations against `baseRevision`. Returns diagnostics for the slides you touched.
 - `render_slide`: get a PNG of a slide (or `format: "html"` / `"layout"`).
 - `check_deck`: get every layout and lint diagnostic, measured the same way as `pptx-ui build`.

@@ -107,6 +107,8 @@ test("an agent can open, inspect, edit, see, check, undo and export a deck by ha
   );
   assert.equal(inspected.nodes[1].text, "Welcome to the workshop.");
   assert.equal(inspected.nodes[1].parentId, "welcome");
+  assert.equal(inspected.nodes[0].textEdit, undefined);
+  assert.deepEqual(inspected.nodes[1].textEdit, { operation: "set-text", writeback: { kind: "save-as-deckspec" } });
 
   const stale = await host.call("edit_deck", {
     deck: "deck:workshop",
@@ -213,6 +215,8 @@ test("export and save are confined to the workspace and never overwrite silently
   assert.match(error(await host.call("inspect_deck", { deck })), /No open deck "deck:workshop"/u);
 
   const reopened = data(await host.call("open_deck", { path: "decks/workshop.json" }));
+  const inspection = data(await host.call("inspect_deck", { deck: reopened.deck, slideId: "welcome" }));
+  assert.deepEqual(inspection.nodes[1].textEdit.writeback, { kind: "deckspec" });
   const edit = data(
     await host.call("edit_deck", {
       deck: "decks/workshop.json",
@@ -244,12 +248,15 @@ test("TSX decks round-trip literal edits into the source file and refuse structu
     const source = `/** @jsxImportSource @pptx-ui/jsx */
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 
+import { MetricGridSlide } from "@pptx-ui/components";
 export const deck = (
   <Deck id="plan" layout="wide">
     <Slide id="intro" style={{ padding: 48, gap: 16 }}>
       <Text id="title" role="title">Plan the spring trial</Text>
       <Text id="note" role="body">Sow on Monday.</Text>
+      <Text id="computed" role="body">{["Sow", "on", "Monday."].join(" ")}</Text>
     </Slide>
+    <MetricGridSlide id="metrics" eyebrow="BOARD" title="Metrics" metrics={[{ id: "a", value: "1", label: "Alpha" }, { id: "b", value: "2", label: "Beta" }]} />
   </Deck>
 );
 `;
@@ -258,6 +265,32 @@ export const deck = (
     const host = new McpToolHost({ root: dir, loadSource: (path, onSource) => loader.load(path, onSource) });
     const opened = data(await host.call("open_deck", { path: "deck.tsx" }));
     assert.deepEqual(opened.source, { kind: "tsx", path: "deck.tsx", saveable: true });
+
+    const metricSlide = data(await host.call("inspect_deck", { deck: opened.deck, slideId: "metrics" }));
+    assert.deepEqual(metricSlide.nodes.find((node) => node.id === "metrics--metric-a--value").textEdit.writeback, {
+      kind: "pattern-adapter",
+    });
+    const inspectText = async () => {
+      const snapshot = data(await host.call("inspect_deck", { deck: opened.deck, slideId: "intro" }));
+      return Object.fromEntries(snapshot.nodes.map((node) => [node.id, node.textEdit?.writeback]));
+    };
+    const capabilities = await inspectText();
+    assert.deepEqual(capabilities.note, { kind: "literal" });
+    assert.equal(capabilities.computed.kind, "unavailable");
+    assert.equal(capabilities.computed.reason, "NON_LITERAL");
+    const computedEdit = data(
+      await host.call("edit_deck", {
+        deck: opened.deck,
+        baseRevision: opened.revision,
+        operations: [{ type: "set-text", targetId: "computed", text: "Different" }],
+      }),
+    );
+    assert.equal(data(await host.call("save_deck", { deck: opened.deck })).reason, capabilities.computed.reason);
+    assert.notEqual(computedEdit.revision, opened.revision);
+    data(await host.call("undo_edit", { deck: opened.deck }));
+    await writeFile(join(dir, "deck.tsx"), source + "\n");
+    assert.equal((await inspectText()).note.reason, "STALE_SOURCE");
+    await writeFile(join(dir, "deck.tsx"), source);
 
     const edited = data(
       await host.call("edit_deck", {

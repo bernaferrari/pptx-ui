@@ -25,6 +25,7 @@
     "verify": "npm run clean && npm run bootstrap:local && npm run build && npm run typecheck:tools && npm test && npm run example",
     "gallery": "node examples/gallery/build.ts",
     "benchmark": "node scripts/benchmark.ts",
+    "benchmark:agent": "npm run build && node scripts/benchmark-agent.mjs",
     "benchmark:studio": "npm run build && npm run website:build && node scripts/studio-benchmark.ts",
     "security:audit": "node scripts/audit-production.ts",
     "package:smoke": "npm run build && node scripts/package-smoke.ts",

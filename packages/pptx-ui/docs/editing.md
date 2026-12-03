@@ -7,7 +7,7 @@ Every edit targets an explicit node ID and names the revision it was based on. A
 Start the server from the deck project with `pptx-ui mcp`. Every path is relative to that directory, and the server refuses paths outside it.
 
 1. `open_deck` with `{ "path": "deck.tsx" }` returns a handle (`deck.tsx`), the current `revision` and an outline of the slides.
-2. `inspect_deck` with `{ "deck": "deck.tsx", "slideId": "results" }` lists that slide's nodes in order with their IDs, roles, text and props.
+2. `inspect_deck` with `{ "deck": "deck.tsx", "slideId": "results" }` lists that slide's nodes in order with their IDs, roles, text and props. Read the text node’s write-back capability before choosing a target.
 3. `edit_deck` applies typed operations against the revision you just read:
 
 ```json
@@ -26,6 +26,20 @@ The response gives the new revision and the diagnostics for every slide the edit
 6. `export_deck` with `{ "outputPath": "dist/deck.pptx" }` writes the PowerPoint. It won't replace an existing file unless you pass `overwrite: true`.
 
 `undo_edit` reverts the most recent edits while the deck is open. `check_deck` reports layout and lint problems for the whole deck. It uses the same Skia text measurement and Yoga layout as `pptx-ui build`.
+
+### Text edit capabilities
+
+Each text node has a `textEdit.operation` of `set-text`. Its `textEdit.writeback.kind` describes how to persist an individual edit.
+
+| Kind               | Where the edit goes                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `literal`          | The mapped TSX literal.                                                                                  |
+| `pattern-adapter`  | The source component invocation, through its registered adapter.                                         |
+| `unavailable`      | The edit can be exported from memory. Read `reason` and `explanation` for the source write-back refusal. |
+| `deckspec`         | The opened DeckSpec JSON file.                                                                           |
+| `save-as-deckspec` | A new DeckSpec JSON file. Pass a `path` to `save_deck`.                                                  |
+
+Inspection checks each TSX target independently against the opened deck and current source file. Use `save_deck` with `dryRun: true` to check all pending edits together.
 
 ### Operations
 

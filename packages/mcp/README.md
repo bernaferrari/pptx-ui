@@ -10,7 +10,7 @@ Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui m
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `read_guide`   | Read the guide that ships with this installation. Start with topic `index`.                                                                        |
 | `open_deck`    | Open a `.tsx` deck, a DeckSpec `.json` file, a JSON tree or a DeckSpec object. Returns a handle, the slide outline and the current revision.       |
-| `inspect_deck` | List slides, or one slide's nodes with their IDs, roles, text and props.                                                                           |
+| `inspect_deck` | List slides, or inspect one slide’s nodes and discover which text edits can be saved to source.                                                    |
 | `check_deck`   | Compile exactly as `pptx-ui build` does and return diagnostics: overflow, overlap, contrast, undersized text and unsupported features.             |
 | `edit_deck`    | Apply typed operations against `baseRevision`. A stale revision is rejected. Returns the new revision and diagnostics for the touched slides.      |
 | `undo_edit`    | Revert the most recent edits made since the deck was opened.                                                                                       |
@@ -27,3 +27,7 @@ Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui m
 5. `save_deck`, or `undo_edit` if the result is wrong. `export_deck` when the user wants the file.
 
 Call `tools/list` for the input schemas. In a Node integration, `listMcpTools()` and `callMcpTool(name, args)` expose the same tools. See [Edit a slide](../pptx-ui/docs/editing.md) for the patch operations.
+
+## Agent benchmark
+
+From the repository root, run `npm run benchmark:agent` with an authenticated Codex CLI. Two fresh sessions receive the same revenue-edit task and separate copies of the same TSX. Only the second inspector exposes per-node write-back information. The benchmark counts MCP calls and refusals, then checks the original source and the named native text shapes in the exported slide. Each invocation produces one paired observation.

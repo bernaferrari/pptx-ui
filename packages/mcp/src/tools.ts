@@ -125,7 +125,7 @@ const TOOLS: readonly McpToolDefinition[] = Object.freeze([
     name: "inspect_deck",
     title: "Inspect a deck",
     description:
-      "Without slideId: list slides with their titles and text. With slideId: list that slide's nodes in order with id, type, role, parent, text and props. Use the IDs it returns as edit targets.",
+      "Without slideId: list slides with their titles and text. With slideId: list that slide's nodes in order with id, type, role, parent, text and props. Text nodes include textEdit with the set-text operation and its individual source write-back capability. Use the IDs it returns as edit targets.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -267,6 +267,20 @@ type DeckSource =
     }
   | { readonly kind: "deckspec"; readonly path: string; readonly fileHash: string }
   | { readonly kind: "memory" };
+
+async function tsxWriteback() {
+  const { TsxWritebackService } = await import("pptx-ui/studio");
+  const { metricGridSourceEditAdapter } = await import("@pptx-ui/components");
+  return {
+    service: new TsxWritebackService({ projectRoot: process.cwd() }),
+    patternAdapters: [metricGridSourceEditAdapter],
+  };
+}
+
+function mappedLocation(sourceMap: SourceMapSpec, id: string) {
+  const entry = sourceMap.sources[id];
+  return entry?.invocation ?? entry?.authored;
+}
 
 interface OpenDeck {
   readonly handle: string;
@@ -540,7 +554,7 @@ export class McpToolHost {
         case "open_deck":
           return await this.#open(args);
         case "inspect_deck":
-          return this.#inspect(args);
+          return await this.#inspect(args);
         case "check_deck":
           return await this.#check(args);
         case "edit_deck":
@@ -746,7 +760,7 @@ export class McpToolHost {
     }
   }
 
-  #inspect(args: Record<string, unknown>): McpToolResult {
+  async #inspect(args: Record<string, unknown>): Promise<McpToolResult> {
     rejectUnknownArguments(args, ["deck", "slideId"]);
     const deck = this.#deck(args);
     const { document } = deck;
@@ -757,7 +771,7 @@ export class McpToolHost {
     const slide = document.structure.nodes[slideId];
     if (slide?.type !== "slide")
       input(`No slide ${JSON.stringify(slideId)}. Slides: ${slideIds(document).join(", ")}.`);
-    const nodes: Record<string, unknown>[] = [];
+    const nodes: (Record<string, unknown> & { id: string; type: string })[] = [];
     const visit = (id: string, parentId: string | undefined, depth: number): void => {
       const node = document.structure.nodes[id];
       if (!node) return;
@@ -775,7 +789,78 @@ export class McpToolHost {
       node.childIds.forEach((child) => visit(child, id, depth + 1));
     };
     visit(slideId, undefined, 0);
+    const textNodes = nodes.filter((node) => node.type === "text");
+    const writebacks = await this.#textWritebacks(
+      deck,
+      textNodes.map((node) => node.id),
+    );
+    for (const node of textNodes) {
+      node.textEdit = { operation: "set-text", writeback: writebacks.get(node.id) };
+    }
     return ok({ deck: deck.handle, revision: document.provenance.revision, slideId, nodes });
+  }
+
+  async #textWritebacks(deck: OpenDeck, ids: readonly string[]) {
+    type Writeback =
+      | { kind: "literal" | "pattern-adapter" | "deckspec" | "save-as-deckspec" }
+      | { kind: "unavailable"; reason: string; explanation: string };
+    const result = new Map<string, Writeback>();
+    const source = deck.source;
+    if (source.kind !== "tsx") {
+      for (const id of ids) result.set(id, { kind: source.kind === "memory" ? "save-as-deckspec" : "deckspec" });
+      return result;
+    }
+
+    const { service, patternAdapters } = await tsxWriteback();
+    const byFile = new Map<string, string[]>();
+    for (const id of ids) {
+      const location = source.sourceMap && mappedLocation(source.sourceMap, id);
+      if (location) {
+        const group = byFile.get(location.file);
+        if (group) group.push(id);
+        else byFile.set(location.file, [id]);
+      } else {
+        result.set(id, {
+          kind: "unavailable",
+          reason: "NO_SOURCE_MAPPING",
+          explanation: source.sourceMapError ?? "This node has no mapped source location.",
+        });
+      }
+    }
+    if (!source.sourceMap) return result;
+    for (const [relativeFile, group] of byFile) {
+      try {
+        const analyze = await service.prepareAnalysis({
+          document: deck.baseline,
+          sourceMap: source.sourceMap,
+          relativeFile,
+          patternAdapters,
+        });
+        for (const id of group) {
+          const text = deck.document.data[id];
+          const analysis = analyze({
+            schemaVersion: DECK_PATCH_SCHEMA_VERSION,
+            id: "inspect-text",
+            baseRevision: deck.baseline.provenance.revision,
+            operations: [{ type: "set-text", targetId: id, text: typeof text === "string" ? text : "" }],
+          });
+          result.set(
+            id,
+            analysis.supported
+              ? { kind: source.sourceMap.sources[id]?.invocation ? "pattern-adapter" : "literal" }
+              : { kind: "unavailable", reason: analysis.reason, explanation: analysis.explanation },
+          );
+        }
+      } catch (error) {
+        for (const id of group)
+          result.set(id, {
+            kind: "unavailable",
+            reason: "SOURCE_READ_FAILED",
+            explanation: error instanceof Error ? error.message : String(error),
+          });
+      }
+    }
+    return result;
   }
 
   async #check(args: Record<string, unknown>): Promise<McpToolResult> {
@@ -983,14 +1068,11 @@ export class McpToolHost {
       deck.sinceSave = [];
       return ok({ ...this.#describe(deck), saved: false, reason: "No net changes since the last save." });
     }
-    const { TsxWritebackService } = await import("pptx-ui/studio");
-    const { metricGridSourceEditAdapter } = await import("@pptx-ui/components");
-    const service = new TsxWritebackService({ projectRoot: process.cwd() });
+    const { service, patternAdapters } = await tsxWriteback();
     const byFile = new Map<string, DeckOperation[]>();
     for (const operation of net.operations) {
       const targetId = operation.type === "insert-child" ? operation.parentId : operation.targetId;
-      const entry = source.sourceMap.sources[targetId];
-      const location = entry?.invocation ?? entry?.authored;
+      const location = mappedLocation(source.sourceMap, targetId);
       if (!location) {
         return ok({
           ...this.#describe(deck),
@@ -1015,7 +1097,7 @@ export class McpToolHost {
         document: deck.baseline,
         sourceMap: source.sourceMap,
         patch,
-        patternAdapters: [metricGridSourceEditAdapter],
+        patternAdapters,
       });
       if (!preview.supported) {
         return ok({
