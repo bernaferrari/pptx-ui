@@ -1,6 +1,6 @@
 # @pptx-ui/cli
 
-Build editable PowerPoint files, preview changes locally and apply revision-checked edits to a deck. Use Node.js 24.15 or newer. In a deck project with `@pptx-ui/node` and this CLI installed, run the following from the directory containing `deck.tsx`.
+Build editable PowerPoint files, preview changes locally and apply revision-checked edits to a deck. Use Node.js 24.15 or newer. In a deck project with `pptx-ui` and this CLI installed, run the following from the directory containing `deck.tsx`.
 
 ```sh
 npm exec -- pptx-ui preview deck.tsx

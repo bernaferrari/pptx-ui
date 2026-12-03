@@ -1,4 +1,4 @@
-import { Chart, Column, Deck, Row, Slide, Table, Text, token } from "@pptx-ui/node";
+import { Chart, Column, Deck, Row, Slide, Table, Text, token } from "pptx-ui";
 import { zincTheme } from "../../themes/zinc.ts";
 const mixes = ["Meadow mix", "Upland mix", "Coastal mix"];
 const open = [57, 52, 41];

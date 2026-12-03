@@ -13,7 +13,7 @@ import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { renderHtml } from "@pptx-ui/render-html";
 import { prepareImage, renderPptx } from "@pptx-ui/render-pptx";
 import { buildDeck, lintDeckModule, startDevServer, validateRegistry } from "@pptx-ui/cli";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 

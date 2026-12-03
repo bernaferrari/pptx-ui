@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { DeckSpec, Diagnostic } from "@pptx-ui/core";
 import type { StudioTarget } from "@pptx-ui/core/studio";
-import { renderPresentationRun, type PresentationRunArtifact } from "@pptx-ui/node/studio";
+import { renderPresentationRun, type PresentationRunArtifact } from "pptx-ui/studio";
 
 interface StudioRenderWorkerInput {
   readonly compiledDocument: DeckSpec;

@@ -21,7 +21,7 @@ import {
   exportTemplateCopy,
   inspectForeignPptxTemplate,
   templateBridgeRuntimeSupport,
-} from "@pptx-ui/node/studio";
+} from "pptx-ui/studio";
 import { startStudioServer } from "@pptx-ui/cli";
 
 const tinyPng =

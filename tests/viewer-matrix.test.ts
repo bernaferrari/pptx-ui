@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 import { createScratchDirectory } from "./helpers/scratch.mjs";
 
 const SCRATCH = await createScratchDirectory("viewer-evidence");

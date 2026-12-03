@@ -29,7 +29,8 @@ try {
     const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
     if (packageJson.private === true) continue;
     invariant(
-      typeof packageJson.name === "string" && packageJson.name.startsWith("@pptx-ui/"),
+      typeof packageJson.name === "string" &&
+        (packageJson.name === "pptx-ui" || packageJson.name.startsWith("@pptx-ui/")),
       `Unexpected package name in ${directory}.`,
     );
     invariant(
@@ -51,7 +52,7 @@ try {
     invariant(listing.includes("package/dist/index.d.ts"), `${packageJson.name} tarball has no dist/index.d.ts.`);
     invariant(listing.includes("package/LICENSE"), `${packageJson.name} tarball has no license.`);
     invariant(listing.includes("package/README.md"), `${packageJson.name} tarball has no README.`);
-    if (packageJson.name === "@pptx-ui/node") {
+    if (packageJson.name === "pptx-ui") {
       for (const file of [
         "llms.txt",
         "authoring.md",
@@ -103,7 +104,7 @@ try {
       seen.add(current);
       const manifest = packedByName.get(current)?.manifest;
       for (const dependency of Object.keys(manifest?.dependencies ?? {})) {
-        if (dependency.startsWith("@pptx-ui/")) visit(dependency);
+        if (dependency === "pptx-ui" || dependency.startsWith("@pptx-ui/")) visit(dependency);
       }
     };
     visit(name);
@@ -127,10 +128,10 @@ try {
     for (const dependency of closure) {
       const manifest = packedByName.get(dependency)?.manifest;
       for (const [name, range] of Object.entries(manifest?.dependencies ?? {})) {
-        if (!name.startsWith("@pptx-ui/")) isolatedDependencies[name] = range;
+        if (!(name === "pptx-ui" || name.startsWith("@pptx-ui/"))) isolatedDependencies[name] = range;
       }
       for (const [name, range] of Object.entries(manifest?.peerDependencies ?? {})) {
-        if (!name.startsWith("@pptx-ui/")) isolatedDependencies[name] = range;
+        if (!(name === "pptx-ui" || name.startsWith("@pptx-ui/"))) isolatedDependencies[name] = range;
       }
     }
     await writeFile(
@@ -155,7 +156,7 @@ try {
       cwd: isolatedDirectory,
       maxBuffer: 8 * 1024 * 1024,
     });
-    if (packageJson.name === "@pptx-ui/node") {
+    if (packageJson.name === "pptx-ui") {
       await run(
         process.execPath,
         [
@@ -164,8 +165,8 @@ try {
           `
         import assert from "node:assert/strict";
         import { createRequire } from "node:module";
-        await import("@pptx-ui/node");
-        const fromNode = createRequire(import.meta.resolve("@pptx-ui/node"));
+        await import("pptx-ui");
+        const fromNode = createRequire(import.meta.resolve("pptx-ui"));
         const fromRenderer = createRequire(import.meta.resolve("@pptx-ui/render-pptx"));
         assert.equal(fromNode.cache[fromNode.resolve("@typescript/typescript6")], undefined, "Eager TSX parser");
         assert.equal(fromRenderer.cache[fromRenderer.resolve("sharp")], undefined, "Eager image processor");
@@ -244,9 +245,9 @@ import {
   MetricCard as ReactMetricCard,
   Slide as ReactSlide,
   Text as ReactText,
-  renderPresentation,
   renderReactDeck,
-} from "@pptx-ui/node";
+} from "pptx-ui";
+import { renderPresentation } from "pptx-ui/node";
 import { createLayoutEngine } from "@pptx-ui/cli";
 import { createContext, createElement, forwardRef, memo, useContext, useMemo, useState } from "react";
 
@@ -270,7 +271,7 @@ const reactDocument = renderReactDeck(createElement(
   ),
 ));
 if (reactDocument.data["packed-react-title"] !== "React consumer works · stable") throw new Error("Packed React hooks/context evaluation changed.");
-if (reactDocument.data["packed-metric--value"] !== "42") throw new Error("Packed @pptx-ui/node React component facade did not render.");
+if (reactDocument.data["packed-metric--value"] !== "42") throw new Error("Packed pptx-ui React component facade did not render.");
 
 const deck = Deck({
   id: "clean-consumer",

@@ -4,7 +4,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Canvas, loadImage, type CanvasRenderingContext2D, type Image } from "skia-canvas";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { compilePresentation } from "@pptx-ui/node";
+import { compilePresentation } from "pptx-ui";
 import { renderSlideImage } from "@pptx-ui/render-image";
 
 const brand = "docs/images/brand";
@@ -112,7 +112,7 @@ ctx.fillText("Get PowerPoint files", left, 404);
 ctx.fillText("people can edit.", left, 448);
 
 // The install command, as a pill.
-const command = "npm install @pptx-ui/node";
+const command = "npm install pptx-ui";
 ctx.font = `500 22px ${mono}`;
 const pillWidth = ctx.measureText(command).width + 64;
 ctx.beginPath();

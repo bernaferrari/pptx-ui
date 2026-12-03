@@ -2,7 +2,7 @@ import type { ReactElement } from "@pptx-ui/react";
 import {
   CodeBlock, FeatureRow, Pill, Surface, TextBlock,
   type CodeBlockProps, type FeatureRowProps, type PillProps, type SurfaceProps, type TextBlockProps,
-} from "@pptx-ui/node";
+} from "pptx-ui";
 import type { SurfaceProps as AdapterSurfaceProps } from "@pptx-ui/components/react";
 
 declare const child: ReactElement;
@@ -14,7 +14,7 @@ CodeBlock({ id: "sample", children: "npm run build" } satisfies CodeBlockProps);
 TextBlock({ id: "headline", children: "Results" } satisfies TextBlockProps);
 FeatureRow({ id: "revenue", mark: "A", title: "Revenue", detail: "Up 12%" } satisfies FeatureRowProps);
 
-import { defineTheme, Text, type TextProps } from "@pptx-ui/node";
+import { defineTheme, Text, type TextProps } from "pptx-ui";
 import { Deck, Slide, Text as SemanticText, defineTheme as defineExportTheme } from "@pptx-ui/export";
 
 const press = defineTheme({ name: "Press", typography: { quote: { italic: true, fontSize: 28 } } });

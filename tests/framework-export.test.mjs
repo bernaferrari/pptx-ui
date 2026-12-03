@@ -7,7 +7,8 @@ import { createElement } from "react";
 import JSZip from "jszip";
 import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
 import { toDeckSpec } from "@pptx-ui/core";
-import * as react from "@pptx-ui/node";
+import * as react from "pptx-ui";
+import { renderPresentation } from "pptx-ui/node";
 import { GET } from "../packages/export/examples/weekly-report.mjs";
 
 test("React, plain functions, saved DeckSpec and file export produce the same editable slide", async (t) => {
@@ -26,11 +27,11 @@ test("React, plain functions, saved DeckSpec and file export produce the same ed
   const results = await Promise.all([
     renderToPptx(deck, options),
     renderToPptx(document, options),
-    react.renderToPptx(element, options),
+    renderToPptx(element, options),
   ]);
   assert.deepEqual(await readdir(cwd), []);
   const outputPath = join(cwd, "library.pptx");
-  const file = await react.renderPresentation(deck, { ...options, outputPath });
+  const file = await renderPresentation(deck, { ...options, outputPath });
   const expected = await readFile(outputPath);
   for (const result of results) {
     assert.deepEqual(Buffer.from(result.bytes), expected);

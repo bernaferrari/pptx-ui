@@ -56,4 +56,4 @@ return new Response(bytes, {
 });
 ```
 
-For React-authored slides, import `renderToPptx` and the slide components from `@pptx-ui/node`. It accepts JSX and returns the same result.
+For React-authored slides, import the components and `toPptx` from `pptx-ui`. `toPptx` returns only the bytes, and it also runs in the browser.

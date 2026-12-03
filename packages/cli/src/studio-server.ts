@@ -43,7 +43,7 @@ import {
   TsxWritebackService,
   type PresentationRunArtifact,
   type TsxWritebackServiceOptions,
-} from "@pptx-ui/node/studio";
+} from "pptx-ui/studio";
 import type { StudioRenderWorkerMessage, StudioRenderWorkerResult } from "./studio-render-worker.js";
 
 const MEBIBYTE = 1024 * 1024;

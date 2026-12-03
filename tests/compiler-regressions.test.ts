@@ -101,12 +101,12 @@ test("the installed React adapter maps a keyed component call and its primitive 
   try {
     await writeFile(
       join(directory, "label.tsx"),
-      'import {Text} from "@pptx-ui/node";\nexport function Label(){return <Text id="label">Result</Text>;}',
+      'import {Text} from "pptx-ui";\nexport function Label(){return <Text id="label">Result</Text>;}',
     );
     const entry = join(directory, "report.tsx");
     await writeFile(
       entry,
-      'import {Deck,Slide} from "@pptx-ui/node";\nimport {Label} from "./label.tsx";\nexport default <Deck id="deck"><Slide id="slide"><Label key="stable"/></Slide></Deck>;',
+      'import {Deck,Slide} from "pptx-ui";\nimport {Label} from "./label.tsx";\nexport default <Deck id="deck"><Slide id="slide"><Label key="stable"/></Slide></Deck>;',
     );
     const fileHashes: Record<string, string> = {};
     for (const file of ["label.tsx", "report.tsx"]) {

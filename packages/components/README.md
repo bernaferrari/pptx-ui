@@ -6,7 +6,7 @@ Slide parts, patterns and themes that export as native, editable PowerPoint obje
 
 | How you write the deck                     | Where to import components                                                                                |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| React 19.3 in a Node build                 | `@pptx-ui/node` exports deck primitives, components, their prop types and `renderPresentation`.           |
+| React 19.3 in a Node build                 | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`.                 |
 | React 19.3 with separate compiler packages | `@pptx-ui/react` for deck primitives and `@pptx-ui/components/react` for components and their prop types. |
 | Semantic JSX                               | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes.                   |
 
@@ -107,7 +107,7 @@ export const deck = (
 | Node `shape`              | `box`                     | `pill` for start and end points, `decision` for a diamond           |
 | Node `tone`               | `neutral`                 | `primary`, `accent`, `info`, `warning`, `danger`                    |
 
-A node named `check` in a chart named `flow` is `flow--check`, with its text at `flow--check--label`. For two or three boxes you place yourself, use `Connector` directly. See [Connect nodes with arrows](../node/docs/authoring.md#connect-nodes-with-arrows).
+A node named `check` in a chart named `flow` is `flow--check`, with its text at `flow--check--label`. For two or three boxes you place yourself, use `Connector` directly. See [Connect nodes with arrows](../pptx-ui/docs/authoring.md#connect-nodes-with-arrows).
 
 ## Use a slide pattern
 
@@ -164,7 +164,7 @@ That writes `themes/zinc.ts`. Import it and pass it to the deck: `<Deck theme={z
 | `research-theme` | Light gray paper with navy ink, for talks and briefings   |
 | `midnight-theme` | Dark navy slides with light ink                           |
 
-To start from your own colors, build a theme with `createBrandTheme({ primary, background, … })`. It derives readable text and border colors for you. Components read semantic tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To reuse your app's shadcn/ui palette, see [`@pptx-ui/shadcn`](../node/docs/theming.md).
+To start from your own colors, build a theme with `createBrandTheme({ primary, background, … })`. It derives readable text and border colors for you. Components read semantic tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To reuse your app's shadcn/ui palette, see [`@pptx-ui/shadcn`](../pptx-ui/docs/theming.md).
 
 ## Own the source
 
@@ -181,7 +181,7 @@ The registry includes `card`, `metric-grid`, `quote-layout`, `connector-flow`, `
 Import a component's props with it so your wrapper accepts the same children.
 
 ```tsx
-import { Surface, TextBlock, type SurfaceProps } from "@pptx-ui/node";
+import { Surface, TextBlock, type SurfaceProps } from "pptx-ui";
 
 function Callout(props: SurfaceProps) {
   return <Surface tone="muted" {...props} />;

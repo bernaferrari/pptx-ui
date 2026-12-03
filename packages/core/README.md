@@ -38,4 +38,4 @@ const { bytes } = await renderToPptx(document);
 await writeFile("results.pptx", bytes);
 ```
 
-For a download route and bindings for React, Vue, Angular and Solid, see the [app integration guide](../export/README.md). Use `@pptx-ui/jsx` for typed semantic JSX or `@pptx-ui/node` for React components and hooks. Each produces the same revisioned document and accepts the same semantic edits.
+For a download route and bindings for React, Vue, Angular and Solid, see the [app integration guide](../export/README.md). Use `@pptx-ui/jsx` for typed semantic JSX or `pptx-ui` for React components and hooks. Each produces the same revisioned document and accepts the same semantic edits.

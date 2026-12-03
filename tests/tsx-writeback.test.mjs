@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec, token } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/node/studio";
+import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "pptx-ui/studio";
 import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "@pptx-ui/components";
 
 const relativeFile = "src/deck.tsx";

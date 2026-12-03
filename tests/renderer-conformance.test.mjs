@@ -13,7 +13,7 @@ import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { rendererConformanceFixture } from "./fixtures/renderer-conformance.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const matrixPath = join(root, "packages/node/docs/renderer-conformance.v1.json");
+const matrixPath = join(root, "packages/pptx-ui/docs/renderer-conformance.v1.json");
 
 function interfaceFields(source, name) {
   const match = source.match(new RegExp(`export interface ${name}[^\\{]*\\{([\\s\\S]*?)\\n\\}`, "u"));

@@ -145,6 +145,17 @@ test("website package stays browser-safe", async () => {
   const packageUrl = new URL("../website/package.json", import.meta.url);
   const packageJson = JSON.parse(await (await import("node:fs/promises")).readFile(packageUrl, "utf8"));
   const dependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
-  assert.equal(dependencies["@pptx-ui/node"], undefined);
   assert.equal(dependencies["@pptx-ui/cli"], undefined);
+  // pptx-ui itself is browser-safe through its `browser` export; its Node-only subpaths are not.
+  const { execFileSync } = await import("node:child_process");
+  let nodeOnly = "";
+  try {
+    nodeOnly = execFileSync("git", ["grep", "-n", "-E", 'from "pptx-ui/(node|studio)"', "--", "website/src"], {
+      cwd: new URL("..", import.meta.url),
+      encoding: "utf8",
+    }).trim();
+  } catch (error) {
+    if (error.status !== 1) throw error; // 1 means no match
+  }
+  assert.equal(nodeOnly, "");
 });

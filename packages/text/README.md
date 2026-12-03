@@ -10,4 +10,4 @@ const text = new SkiaTextMeasurer({ fontAliases: { BrandSans: "Liberation Sans" 
 const { bytes, diagnostics } = await renderToPptx(deck, { text });
 ```
 
-An alias controls measurement. The exported PowerPoint retains the authored family name. Check font and overflow diagnostics when changing fonts. [Style slide text](../node/docs/typography.md).
+An alias controls measurement. The exported PowerPoint retains the authored family name. Check font and overflow diagnostics when changing fonts. [Style slide text](../pptx-ui/docs/typography.md).

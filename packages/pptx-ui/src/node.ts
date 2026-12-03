@@ -1,136 +1,13 @@
+// Node-only: write a deck and its sidecars to disk, and read the bundled guide.
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { CompileResult } from "@pptx-ui/core";
-
-export {
-  applyDeckPatch,
-  createDeckSpec,
-  compile,
-  computeDeckRevision,
-  defineTheme,
-  fromDeckSpec,
-  isDeckSpec,
-  toDeckSpec,
-  token,
-} from "@pptx-ui/core";
-export { CHART_KINDS, PRIMITIVE_TYPES, SHAPE_KINDS } from "@pptx-ui/core";
-export type {
-  BaseStyle,
-  ChartKind,
-  ChartProps,
-  CompileInput,
-  ConnectorArrow,
-  ConnectorArrowSize,
-  ConnectorEndpoint,
-  ConnectorPoint,
-  ConnectorProps,
-  ConnectorRouting,
-  DeckOperation,
-  DeckPatch,
-  DeckSpec,
-  LineProps,
-  SerializedRawElement,
-  ShapeKind,
-  ShapeProps,
-  TableBorders,
-  TableProps,
-  TextProps,
-  TextRole,
-  TextRoleName,
-  TextStyle,
-  TextWrap,
-  ThemeOverride,
-  TypographyToken,
-} from "@pptx-ui/core";
-export { readGuide, type GuideTopic } from "./guide.js";
-
-export {
-  Box,
-  Connector,
-  Column,
-  Deck,
-  Grid,
-  Group,
-  Image,
-  Line,
-  Notes,
-  Row,
-  Shape,
-  Slide,
-  Stack,
-  Table,
-  Chart,
-  Text,
-  ThemeProvider,
-  renderReactDeck,
-  renderReactTree,
-  semanticToReactNode,
-  useTheme,
-} from "@pptx-ui/react";
-export {
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  CodeBlock,
-  FeatureRow,
-  Flowchart,
-  HeroSlide,
-  Mark,
-  MetricCard,
-  MetricGridSlide,
-  Pill,
-  PipelineSlide,
-  SlideFooter,
-  SlideHeader,
-  Separator,
-  StepCard,
-  Surface,
-  TextBlock,
-} from "@pptx-ui/components/react";
-export { createBrandTheme, extendTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
-export type {
-  BadgeProps,
-  CardPartProps,
-  CardProps,
-  CardTextProps,
-  CodeBlockProps,
-  FeatureRowProps,
-  FlowchartEdge,
-  FlowchartNode,
-  FlowchartProps,
-  FlowchartTone,
-  HeroSlideProps,
-  MarkProps,
-  MetricCardProps,
-  MetricGridSlideProps,
-  PatternFooter,
-  PillProps,
-  PipelineSlideProps,
-  SeparatorProps,
-  SlideFooterProps,
-  SlideHeaderProps,
-  StepCardProps,
-  SurfaceProps,
-  TextBlockProps,
-} from "@pptx-ui/components/react";
 import { compilePresentation, type LayoutSelection, type PresentationInput, type TextSelection } from "@pptx-ui/export";
-export { compilePresentation, renderToPptx } from "@pptx-ui/export";
-export type {
-  LayoutSelection,
-  PresentationInput,
-  TextSelection,
-  PptxExportOptions,
-  PptxExportResult,
-} from "@pptx-ui/export";
 import { renderHtml } from "@pptx-ui/render-html";
 import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "@pptx-ui/render-pptx";
 import { createLayoutSnapshot } from "@pptx-ui/testing";
 
-export { renderHtmlDocument } from "@pptx-ui/render-html";
+export { readGuide, type GuideTopic } from "./guide.js";
 
 export interface RenderPresentationOptions {
   readonly outputPath: string;

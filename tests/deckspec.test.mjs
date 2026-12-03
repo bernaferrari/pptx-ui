@@ -21,7 +21,7 @@ import {
 } from "@pptx-ui/react";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

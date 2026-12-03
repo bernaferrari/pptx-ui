@@ -17,7 +17,7 @@ export interface ScaffoldResult {
   readonly files: readonly string[];
 }
 
-const PPTX_UI_DEPENDENCIES = ["@pptx-ui/cli", "@pptx-ui/node"] as const;
+const PPTX_UI_DEPENDENCIES = ["@pptx-ui/cli", "pptx-ui"] as const;
 
 function deckSource(name: string): string {
   const deckId =
@@ -30,7 +30,7 @@ function deckSource(name: string): string {
   // TSX string escapes are not processed there, so backslashes and quotes
   // in the name can neither terminate the attribute nor inject markup.
   const safeName = JSON.stringify(name);
-  return `import { Column, Deck, MetricCard, Row, Slide, Text } from "@pptx-ui/node";
+  return `import { Column, Deck, MetricCard, Row, Slide, Text } from "pptx-ui";
 
 export const deck = (
   <Deck id="${deckId}" title={${safeName}} layout="wide">

@@ -14,14 +14,15 @@
 ## Install
 
 ```sh
-npm install @pptx-ui/node @pptx-ui/cli
+npm install pptx-ui
+npm install -D @pptx-ui/cli
 npx pptx-ui add zinc-theme
 ```
 
 ## Example
 
 ```tsx
-import { Deck, Slide, Table, Text } from "@pptx-ui/node";
+import { Deck, Slide, Table, Text } from "pptx-ui";
 import { zincTheme } from "./themes/zinc.ts";
 
 export default (
@@ -51,6 +52,16 @@ npx pptx-ui build deck.tsx --out dist
 </p>
 
 `dist/deck.pptx` holds a real title and a real table. Open it in PowerPoint, click into a cell and type. Nothing is a screenshot.
+
+## In your app
+
+The same deck becomes a file anywhere: a server route, a script or a button in the browser.
+
+```ts
+import { toPptx } from "pptx-ui";
+
+const bytes = await toPptx(deck); // a .pptx, ready to send or download
+```
 
 ## Why PPTX UI
 
@@ -100,13 +111,13 @@ Each deck in [`examples/gallery`](examples/gallery) has its source and a `.pptx`
 
 ## Docs
 
-| Guide                                      | What it covers                                 |
-| ------------------------------------------ | ---------------------------------------------- |
-| [Getting started](docs/GETTING_STARTED.md) | Install, write a slide, build and preview      |
-| [Theming](packages/node/docs/theming.md)   | Bring your shadcn/ui palette, or write a theme |
-| [Server export](packages/export/README.md) | Generate decks from an API route               |
-| [Agents](packages/mcp/README.md)           | The MCP server and its edit loop               |
-| [Compatibility](docs/COMPATIBILITY.md)     | What survives export, viewer by viewer         |
+| Guide                                               | What it covers                                 |
+| --------------------------------------------------- | ---------------------------------------------- |
+| [Getting started](docs/GETTING_STARTED.md)          | Install, write a slide, build and preview      |
+| [Theming](packages/pptx-ui/docs/theming.md)         | Bring your shadcn/ui palette, or write a theme |
+| [The `pptx-ui` package](packages/pptx-ui/README.md) | `toPptx` in a server route or the browser      |
+| [Agents](packages/mcp/README.md)                    | The MCP server and its edit loop               |
+| [Compatibility](docs/COMPATIBILITY.md)              | What survives export, viewer by viewer         |
 
 ## License
 

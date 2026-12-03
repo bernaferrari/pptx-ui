@@ -4,7 +4,7 @@ import { access, copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 
 interface ViewerObservation {
   target: string;

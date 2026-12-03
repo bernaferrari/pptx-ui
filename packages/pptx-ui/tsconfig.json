@@ -30,6 +30,12 @@
     },
     {
       "path": "../testing"
+    },
+    {
+      "path": "../layout"
+    },
+    {
+      "path": "../text"
     }
   ]
 }

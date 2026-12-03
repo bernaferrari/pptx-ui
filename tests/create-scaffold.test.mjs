@@ -29,16 +29,16 @@ test("scaffoldDeckProject creates the full project surface outside the workspace
     assert.equal(packageJson.scripts.typecheck, "tsc --noEmit");
     assert.ok(packageJson.devDependencies.typescript);
     assert.ok(packageJson.devDependencies["@types/react"]);
-    for (const dependency of ["@pptx-ui/cli", "@pptx-ui/node"]) {
+    for (const dependency of ["@pptx-ui/cli", "pptx-ui"]) {
       assert.equal(packageJson.dependencies[dependency], "^0.0.0-alpha.3");
     }
     assert.equal(packageJson.dependencies.react, "^19.3.1");
-    assert.deepEqual(Object.keys(packageJson.dependencies).sort(), ["@pptx-ui/cli", "@pptx-ui/node", "react"]);
+    assert.deepEqual(Object.keys(packageJson.dependencies).sort(), ["@pptx-ui/cli", "pptx-ui", "react"]);
 
     const deckSource = await readFile(resolve(directory, "deck.tsx"), "utf8");
     assert.doesNotMatch(deckSource, /workspace:/u);
     assert.doesNotMatch(deckSource, /@jsxImportSource/u);
-    assert.match(deckSource, /from "@pptx-ui\/node"/u);
+    assert.match(deckSource, /from "pptx-ui"/u);
     assert.match(deckSource, /<MetricCard/u);
     for (const id of ["title-slide", "title-headline", "content-slide", "content-row", "overview-heading"]) {
       assert.match(deckSource, new RegExp(`id="${id}"`, "u"));
@@ -85,7 +85,7 @@ test("workspace flavor writes workspace:* dependency versions and README guidanc
     const result = await scaffoldDeckProject({ name: "ws-deck", directory, workspace: true });
     const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
     assert.equal(packageJson.dependencies["@pptx-ui/cli"], "workspace:*");
-    assert.equal(packageJson.dependencies["@pptx-ui/node"], "workspace:*");
+    assert.equal(packageJson.dependencies["pptx-ui"], "workspace:*");
     assert.equal(packageJson.dependencies.react, "^19.3.1");
     const readme = await readFile(resolve(directory, "README.md"), "utf8");
     assert.match(readme, /workspace:\*/u);
@@ -142,6 +142,6 @@ test("init chooses package versions from the destination and uses its directory 
     execFileSync(process.execPath, [resolve(root, "packages/cli/bin.mjs"), "init", dest], { cwd: root });
     const manifest = JSON.parse(await readFile(resolve(dest, "package.json"), "utf8"));
     assert.equal(manifest.name, "spring-review");
-    assert.equal(manifest.dependencies["@pptx-ui/node"], version);
+    assert.equal(manifest.dependencies["pptx-ui"], version);
   }
 });

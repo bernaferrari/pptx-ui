@@ -22,7 +22,7 @@ Keep the tarballs alongside the app's lockfile so CI and teammates can install
 the same build. Save this as `report.tsx`:
 
 ```tsx
-import { Deck, Slide, Text } from "@pptx-ui/node";
+import { Deck, Slide, Text } from "pptx-ui";
 
 export default (
   <Deck id="report">
@@ -41,8 +41,8 @@ npm exec -- pptx-ui preview report.tsx
 ```
 
 Open `dist/report.pptx` and edit the title. In an application server route,
-pass the same element to `await renderToPptx(report)` and return its bytes and
-media type. The renderer runs in Node.
+pass the same element to `await toPptx(report)` from `pptx-ui` and return the
+bytes. The same call works in a browser, where the bytes become a download.
 
 ## Export a slide
 
@@ -51,7 +51,7 @@ During the alpha, run these commands from a checkout of PPTX UI. Install the Nod
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-cp packages/node/docs/illustration.tsx rhythm.tsx
+cp packages/pptx-ui/docs/illustration.tsx rhythm.tsx
 pnpm exec pptx-ui build rhythm.tsx --out dist --name rhythm --strict
 ```
 
@@ -67,8 +67,8 @@ pnpm exec pptx-ui preview rhythm.tsx
 
 ## Choose your next task
 
-- [Compose a deck](../packages/node/docs/authoring.md) with rows, text and slides.
-- [Set up typography](../packages/node/docs/typography.md) and [bring a shadcn theme](../packages/node/docs/theming.md).
+- [Compose a deck](../packages/pptx-ui/docs/authoring.md) with rows, text and slides.
+- [Set up typography](../packages/pptx-ui/docs/typography.md) and [bring a shadcn theme](../packages/pptx-ui/docs/theming.md).
 - [Serve a PowerPoint download](../packages/export/README.md) from a React, Vue, Solid or Angular app.
-- [Edit one slide by ID](../packages/node/docs/editing.md) and keep the undo patch.
-- [Give an agent the installed guide](../packages/node/docs/llms.txt).
+- [Edit one slide by ID](../packages/pptx-ui/docs/editing.md) and keep the undo patch.
+- [Give an agent the installed guide](../packages/pptx-ui/docs/llms.txt).

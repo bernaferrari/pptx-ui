@@ -41,7 +41,7 @@
       "path": "packages/registry"
     },
     {
-      "path": "packages/node"
+      "path": "packages/pptx-ui"
     },
     {
       "path": "packages/testing"

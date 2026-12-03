@@ -24,10 +24,10 @@
     "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
     "@pptx-ui/layout": "workspace:*",
-    "@pptx-ui/node": "workspace:*",
     "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/render-image": "workspace:*",
-    "@pptx-ui/text": "workspace:*"
+    "@pptx-ui/text": "workspace:*",
+    "pptx-ui": "workspace:*"
   },
   "engines": {
     "node": ">=24.15"

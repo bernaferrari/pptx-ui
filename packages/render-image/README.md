@@ -4,7 +4,7 @@ Paint one compiled slide as a PNG. The image comes from the same layout the `.pp
 
 ```js
 import { writeFile } from "node:fs/promises";
-import { compilePresentation } from "@pptx-ui/node";
+import { compilePresentation } from "pptx-ui";
 import { renderSlideImage } from "@pptx-ui/render-image";
 import { deck } from "./deck.js";
 

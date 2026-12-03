@@ -18,6 +18,10 @@
     "./heuristic": {
       "types": "./dist/heuristic.d.ts",
       "import": "./dist/heuristic.js"
+    },
+    "./canvas": {
+      "types": "./dist/canvas.d.ts",
+      "import": "./dist/canvas.js"
     }
   },
   "scripts": {

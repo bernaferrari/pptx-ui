@@ -8,8 +8,8 @@ import { join } from "node:path";
 import JSZip from "jszip";
 import { toDeckSpec } from "@pptx-ui/core";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
-import { renderPresentation } from "@pptx-ui/node";
-import { readOwnedPptx } from "@pptx-ui/node/studio";
+import { renderPresentation } from "pptx-ui/node";
+import { readOwnedPptx } from "pptx-ui/studio";
 import { startStudioServer } from "@pptx-ui/cli";
 import {
   OWNED_SOURCE_CONTENT_TYPE,

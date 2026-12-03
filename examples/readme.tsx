@@ -1,4 +1,4 @@
-import { Deck, Slide, Table, Text } from "@pptx-ui/node";
+import { Deck, Slide, Table, Text } from "pptx-ui";
 import { zincTheme } from "./themes/zinc.ts";
 
 export default (

@@ -29,7 +29,7 @@ arbitrary PowerPoint coordinates.
 | Apple Keynote      | Open/import the emitted PPTX                                                                | No automated Keynote viewer matrix yet; viewer-specific line wrapping remains possible                                                                    |
 | Proof bundle       | HTML, manifest, diagnostics, layout, DeckSpec, and PPTX                                     | Every downloadable artifact is tied to the same compile run and source revision                                                                           |
 
-The [renderer conformance matrix](../packages/node/docs/renderer-conformance.v1.json) distinguishes
+The [renderer conformance matrix](../packages/pptx-ui/docs/renderer-conformance.v1.json) distinguishes
 `exact-layout`, `preview-equivalent`, `native-approximate`, and `unsupported`.
 Exact means both renderers consume the same resolved compiler value; it does not
 mean proprietary viewers produce identical pixels. See [viewer results](VIEWER_VALIDATION.md) for the observed Keynote and Google Slides behavior and the outstanding PowerPoint check.

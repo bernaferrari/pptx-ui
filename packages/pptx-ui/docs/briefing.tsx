@@ -1,4 +1,4 @@
-import { Column, Deck, Row, Slide, Table, Text } from "@pptx-ui/node";
+import { Column, Deck, Row, Slide, Table, Text } from "pptx-ui";
 
 // Fictional brief: reserve a second covered bench for spring. Per 100 seeds,
 // Meadow yielded 57 seedlings in the open and 74 under cover; Upland yielded

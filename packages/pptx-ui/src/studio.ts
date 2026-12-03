@@ -14,7 +14,8 @@ import {
   type OwnedPptxSafetyLimits,
   type OwnedSourcePatternVersion,
 } from "@pptx-ui/render-pptx";
-import { renderPresentation, type LayoutSelection, type TextSelection } from "./index.js";
+import type { LayoutSelection, TextSelection } from "./options.js";
+import { renderPresentation } from "./node.js";
 
 export * from "./tsx-writeback.js";
 export * from "./template-bridge.js";

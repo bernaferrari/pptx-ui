@@ -85,7 +85,7 @@ Planned mitigations:
 
 ## Current validation status
 
-The machine-readable [renderer conformance matrix](../packages/node/docs/renderer-conformance.v1.json)
+The machine-readable [renderer conformance matrix](../packages/pptx-ui/docs/renderer-conformance.v1.json)
 classifies every current primitive and public visual property. Both renderers
 consume the same `LayoutDeck`, so resolved frames and compiler-selected text
 lines are exact layout evidence. Browser-native equivalents cover ordinary

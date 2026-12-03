@@ -17,7 +17,7 @@ Start with the job the text does. A role chooses its family, size, weight, line 
 Save this as `proof.tsx` and run `pptx-ui build proof.tsx --out dist --name proof --strict`. All four text boxes remain editable.
 
 ```tsx
-import { Deck, Slide, Text, defineTheme, token } from "@pptx-ui/node";
+import { Deck, Slide, Text, defineTheme, token } from "pptx-ui";
 
 const press = defineTheme({
   name: "Proof sheet",

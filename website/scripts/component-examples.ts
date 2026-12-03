@@ -1,4 +1,4 @@
-// TSX fragments imported from @pptx-ui/node and checked when the docs build.
+// TSX fragments imported from pptx-ui and checked when the docs build.
 export const componentExamples: Record<string, readonly [string, string]> = {
   Deck: [
     "Set the title and canvas for a presentation.",

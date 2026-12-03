@@ -3,7 +3,7 @@
 `@pptx-ui/shadcn` reads the stylesheet your shadcn/ui app already has and turns it into a deck theme. Your slides then use the same colors and radii as your product. Add it to the deck project and point the import at the CSS file with your `:root` (and optional `.dark`) variables. The PPTX UI CLI reads a relative `.css?raw` import as text and reloads the preview when it changes.
 
 ```tsx
-import { Box, Deck, Slide, Text, token } from "@pptx-ui/node";
+import { Box, Deck, Slide, Text, token } from "pptx-ui";
 import { importShadcnTheme } from "@pptx-ui/shadcn";
 import css from "./globals.css?raw";
 

@@ -5,7 +5,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Chart, Deck, Slide, Table } from "@pptx-ui/jsx";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 import { renderHtml } from "@pptx-ui/render-html";
 
 function dataDeck() {

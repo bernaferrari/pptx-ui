@@ -12,7 +12,7 @@ const studioRuntimePath = "/@pptx-ui-studio-runtime.js";
 const securityHeaders = Object.freeze({
   "Cache-Control": "no-store, max-age=0",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'sha256-Ow8kPSqsv2cMmH+RQfRgmfoGjl5dO05o3m9ps7C1Fkg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-Ow8kPSqsv2cMmH+RQfRgmfoGjl5dO05o3m9ps7C1Fkg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Referrer-Policy": "no-referrer",

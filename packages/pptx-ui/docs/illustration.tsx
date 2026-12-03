@@ -1,4 +1,4 @@
-import { Box, Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/node";
+import { Box, Column, Deck, Row, Shape, Slide, Text } from "pptx-ui";
 
 const paper = "FFF2D9";
 const ink = "302523";

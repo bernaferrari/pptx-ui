@@ -2,7 +2,7 @@
 
 These rules apply to coding agents and presentation agents working in this repository.
 
-For deck authoring, target discovery and patch examples, read the [installed agent guide](packages/node/docs/llms.txt) or run `pptx-ui guide`.
+For deck authoring, target discovery and patch examples, read the [installed agent guide](packages/pptx-ui/docs/llms.txt) or run `pptx-ui guide`.
 
 ## Non-negotiable invariants
 

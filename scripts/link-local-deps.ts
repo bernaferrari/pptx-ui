@@ -27,7 +27,7 @@ for (const entry of await readdir(resolve(root, "packages"), { withFileTypes: tr
   } catch {
     continue;
   }
-  if (typeof packageName !== "string" || !packageName.startsWith("@pptx-ui/")) continue;
+  if (typeof packageName !== "string" || !(packageName === "pptx-ui" || packageName.startsWith("@pptx-ui/"))) continue;
   const linkPath = resolve(nodeModules, ...packageName.split("/"));
   await replaceLink(resolve(root, "packages", entry.name), linkPath);
 }

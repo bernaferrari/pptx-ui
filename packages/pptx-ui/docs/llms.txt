@@ -12,7 +12,7 @@
 
 In a scaffolded project, start with `deck.tsx`. Run the installed CLI with `npm exec -- pptx-ui` or `pnpm exec pptx-ui`. Run `pptx-ui --help` for command options. An agent with an MCP client can start the same installation with `pptx-ui mcp` and use `tools/list` to discover its tools.
 
-For an application download, run `renderToPptx(deck)` in Node.js and return its `bytes` with its `mediaType`. Import from `@pptx-ui/node` for React-authored decks or `@pptx-ui/export` for plain functions and DeckSpec. The latter package ships a runnable route at `examples/weekly-report.mjs`. React, Vue, Angular and Solid clients can link to that route.
+For an application download, call `toPptx(deck)` from `pptx-ui` and return the bytes it resolves to. It works in Node, server routes and the browser. `@pptx-ui/export` offers `renderToPptx` for plain functions and DeckSpec when you also need diagnostics and the media type. The latter package ships a runnable route at `examples/weekly-report.mjs`. React, Vue, Angular and Solid clients can link to that route.
 
 ## Starting with MCP
 

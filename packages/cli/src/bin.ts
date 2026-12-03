@@ -93,7 +93,7 @@ async function main(): Promise<void> {
   }
 
   if (args.command === "guide") {
-    const { guideTopics, isGuideTopic, readGuide } = await import("@pptx-ui/node/guide");
+    const { guideTopics, isGuideTopic, readGuide } = await import("pptx-ui/guide");
     const [topic = "index"] = args.positional;
     if (args.positional.length > 1 || !isGuideTopic(topic)) {
       throw new Error(`Usage: pptx-ui guide [${guideTopics.join("|")}]`);

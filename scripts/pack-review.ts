@@ -15,9 +15,10 @@ try {
   const archive = new JSZip();
   const date = new Date("1980-01-01T00:00:00Z");
   for (const name of names) {
-    const directory = join(root, "packages", name.split("/")[1]!);
+    const directory = join(root, "packages", name.includes("/") ? name.split("/")[1]! : name);
     const manifest = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
-    for (const dep of Object.keys(manifest.dependencies ?? {})) if (dep.startsWith("@pptx-ui/")) names.add(dep);
+    for (const dep of Object.keys(manifest.dependencies ?? {}))
+      if (dep === "pptx-ui" || dep.startsWith("@pptx-ui/")) names.add(dep);
     await run("pnpm", ["--dir", directory, "pack", "--pack-destination", work]);
     const filename = (await readdir(work)).find((file) => file.endsWith(".tgz"));
     if (!filename) throw new Error("Missing packed dependency " + name);

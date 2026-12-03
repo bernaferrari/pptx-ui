@@ -5,7 +5,7 @@
 > only after complete-node differential tests pass.
 >
 > **Drift check (run first)**:
-> `shasum -a 256 packages/layout/src/static.ts packages/layout/src/yoga.ts packages/node/src/index.ts packages/cli/src/index.ts packages/layout/package.json packages/node/package.json packages/cli/package.json tests/yoga-flex.test.mjs`
+> `shasum -a 256 packages/layout/src/static.ts packages/layout/src/yoga.ts packages/pptx-ui/src/index.ts packages/cli/src/index.ts packages/layout/package.json packages/pptx-ui/package.json packages/cli/package.json tests/yoga-flex.test.mjs`
 > Planned source hashes are `static.ts`
 > `76d5aacbd6f638f18dbdbd64ae2382dfd9b422b87311480af10d3404e5d4af3b`,
 > `yoga.ts` `02cedf3aa8babfe3b8a72b396e450c4032ffb9593f016d189b640d05f25ab408`,
@@ -36,7 +36,7 @@ non-geometric LayoutNode semantics.
   falls back from shape props to computed background/border styles.
 - `packages/layout/src/yoga.ts:282-370` duplicates node decoration but omits those
   shape fallbacks.
-- `packages/node/src/index.ts:130-139` and `packages/cli/src/index.ts:148-156`
+- `packages/pptx-ui/src/index.ts:130-139` and `packages/cli/src/index.ts:148-156`
   catch Yoga load failures and return `StaticLayoutEngine`.
 - `tests/yoga-flex.test.mjs:460-487` compares frames only.
 - ADR 0002 requires Yoga behind `LayoutEngine`, point units, custom text measure,

@@ -144,7 +144,8 @@ test("the worked briefing from the CLI builds as a three-slide editable deck", a
 });
 
 test("CLI, library and MCP share the same drawable illustration example", async () => {
-  const { readGuide, SHAPE_KINDS } = await import("@pptx-ui/node");
+  const { SHAPE_KINDS } = await import("pptx-ui");
+  const { readGuide } = await import("pptx-ui/node");
   const source = cli("guide", "illustration");
   const catalog = JSON.parse(cli("guide", "capabilities"));
   const mcp = new McpToolHost();

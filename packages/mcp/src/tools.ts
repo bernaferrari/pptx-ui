@@ -1,6 +1,6 @@
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
-import { guideTopics, isGuideTopic, readGuide } from "@pptx-ui/node/guide";
+import { guideTopics, isGuideTopic, readGuide } from "pptx-ui/guide";
 import {
   applyDeckPatch,
   compile,
@@ -983,7 +983,7 @@ export class McpToolHost {
       deck.sinceSave = [];
       return ok({ ...this.#describe(deck), saved: false, reason: "No net changes since the last save." });
     }
-    const { TsxWritebackService } = await import("@pptx-ui/node/studio");
+    const { TsxWritebackService } = await import("pptx-ui/studio");
     const { metricGridSourceEditAdapter } = await import("@pptx-ui/components");
     const service = new TsxWritebackService({ projectRoot: process.cwd() });
     const byFile = new Map<string, DeckOperation[]>();
@@ -1086,7 +1086,7 @@ export class McpToolHost {
         : []),
     ];
     for (const target of targets) await this.workspace.assertWritable(target, overwrite);
-    const { renderPresentation } = await import("@pptx-ui/node");
+    const { renderPresentation } = await import("pptx-ui/node");
     const exported = await renderPresentation(deck.document, {
       outputPath,
       cwd: this.workspace.root,

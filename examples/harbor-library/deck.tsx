@@ -1,4 +1,4 @@
-import { Box, Chart, Column, Deck, Row, Slide, Text } from "@pptx-ui/node";
+import { Box, Chart, Column, Deck, Row, Slide, Text } from "pptx-ui";
 
 const ink = "133F40";
 const teal = "176B68";

@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { compilePresentation } from "@pptx-ui/node";
+import { compilePresentation } from "pptx-ui";
 
 const readme = fileURLToPath(new URL("../packages/components/README.md", import.meta.url));
 

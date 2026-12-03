@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Canvas, loadImage, type CanvasRenderingContext2D, type Image } from "skia-canvas";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { compilePresentation } from "@pptx-ui/node";
+import { compilePresentation } from "pptx-ui";
 import { renderSlideImage } from "@pptx-ui/render-image";
 
 const out = "docs/images/readme";

@@ -124,7 +124,11 @@ function resolvePackage(specifier: string, importer: string): string {
     // A project's own runtime and its package export conditions take precedence.
     if (
       (error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND" &&
-      (specifier.startsWith("@pptx-ui/") || specifier === "react" || specifier.startsWith("react/"))
+      (specifier === "pptx-ui" ||
+        specifier.startsWith("pptx-ui/") ||
+        specifier.startsWith("@pptx-ui/") ||
+        specifier === "react" ||
+        specifier.startsWith("react/"))
     ) {
       try {
         return import.meta.resolve(specifier);

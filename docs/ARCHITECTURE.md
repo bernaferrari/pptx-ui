@@ -143,12 +143,12 @@ service choice, not Yoga-unavailability fallback.
 | --------------------- | ------------------------------------------------------------------------------------ |
 | `@pptx-ui/core`       | Documents, patches, request validation, and the Studio protocol.                     |
 | `@pptx-ui/components` | Addressable patterns, content budgets, and target composers.                         |
-| `@pptx-ui/node`       | Render-to-run-directory facade over compilation and artifacts.                       |
+| `pptx-ui`             | Render-to-run-directory facade over compilation and artifacts.                       |
 | `@pptx-ui/cli`        | HTTP, authorization, scheduling, temporary-run lifecycle, and fixed artifact routes. |
 | `website`             | Interaction state, patch authoring, and display of compiler artifacts.               |
 
-`@pptx-ui/cli` may depend on `@pptx-ui/node`. The website may depend only on
-`@pptx-ui/core` and browser UI libraries: it must not import `@pptx-ui/node`,
+`@pptx-ui/cli` may depend on `pptx-ui`. The website may depend only on
+`@pptx-ui/core` and browser UI libraries: it must not import `pptx-ui`,
 the CLI, renderer packages, `node:*` modules, or direct filesystem APIs.
 
 ## Authoring layers
@@ -316,7 +316,7 @@ The renderer is deliberately behind a narrow local adapter so PptxGenJS types an
 ## Renderer conformance
 
 Both renderers consume `LayoutDeck`. The machine-readable
-[`renderer-conformance.v1.json`](../packages/node/docs/renderer-conformance.v1.json) classifies every
+[`renderer-conformance.v1.json`](../packages/pptx-ui/docs/renderer-conformance.v1.json) classifies every
 public visual property as `exact-layout`, `preview-equivalent`,
 `native-approximate`, or `unsupported`. Exact layout covers shared resolved
 frames and compiler-selected text lines; it does not assert pixel identity.
@@ -339,7 +339,7 @@ The foreign-PPTX path is a separate preservation adapter, not another DeckSpec
 reader. Browser-safe `TemplateSpec` exposes only slide size, normalized
 theme/font metadata, synthetic master/layout identities, placeholder names/types,
 point bounds, content compatibility, and diagnostics. Foreign bytes and
-`@office-kit/pptx` handles stay inside `@pptx-ui/node` and the authenticated
+`@office-kit/pptx` handles stay inside `pptx-ui` and the authenticated
 loopback service.
 
 Version 1 requires an explicit, hash/revision-bound mapping from DeckSpec node IDs

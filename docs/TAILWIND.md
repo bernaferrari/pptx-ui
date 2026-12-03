@@ -46,7 +46,7 @@ without introducing a browser renderer or CSS cascade.
 
 ## Bring a shadcn theme
 
-To expose a theme's colors and radii as utilities, wrap the deck with `themeUtilities(theme)`. To reuse an app's shadcn/ui palette, read it with `@pptx-ui/shadcn` first. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/node/docs/theming.md) or run `pptx-ui guide theming`.
+To expose a theme's colors and radii as utilities, wrap the deck with `themeUtilities(theme)`. To reuse an app's shadcn/ui palette, read it with `@pptx-ui/shadcn` first. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/pptx-ui/docs/theming.md) or run `pptx-ui guide theming`.
 
 ## The contract
 

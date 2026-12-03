@@ -26,21 +26,21 @@ const slug = (value: string) =>
     .replace(/^-|-$/g, "");
 const guides: Record<string, readonly [string, string?]> = {
   "Getting started": ["docs/GETTING_STARTED.md", "/docs/"],
-  Authoring: ["packages/node/docs/authoring.md"],
-  Typography: ["packages/node/docs/typography.md"],
-  "Themes and shadcn": ["packages/node/docs/theming.md"],
+  Authoring: ["packages/pptx-ui/docs/authoring.md"],
+  Typography: ["packages/pptx-ui/docs/typography.md"],
+  "Themes and shadcn": ["packages/pptx-ui/docs/theming.md"],
   "Tailwind utilities": ["docs/TAILWIND.md"],
-  "Edit one slide": ["packages/node/docs/editing.md"],
-  "Agent guide": ["packages/node/docs/llms.txt"],
+  "Edit one slide": ["packages/pptx-ui/docs/editing.md"],
+  "Agent guide": ["packages/pptx-ui/docs/llms.txt"],
   Studio: ["docs/STUDIO_QUICKSTART.md"],
   Compatibility: ["docs/COMPATIBILITY.md"],
 };
 
 function componentPages(): CatalogPage[] {
-  const file = join(root, "packages/node/dist/index.d.ts");
+  const file = join(root, "packages/pptx-ui/dist/index.d.ts");
   const exampleFile = join(root, "website", "docs-examples.tsx");
   const examples =
-    `import { ${Object.keys(componentExamples).join(", ")} } from "@pptx-ui/node";\n` +
+    `import { ${Object.keys(componentExamples).join(", ")} } from "pptx-ui";\n` +
     Object.values(componentExamples)
       .map(([, fragment]) => `void (${fragment});`)
       .join("\n");
@@ -100,7 +100,7 @@ function componentPages(): CatalogPage[] {
       group: "Components",
       url: `/docs/components/${slug(name)}/`,
       description: example[0],
-      example: `import { ${imports.join(", ")} } from "@pptx-ui/node";\n\n${example[1]}`,
+      example: `import { ${imports.join(", ")} } from "pptx-ui";\n\n${example[1]}`,
       props,
       toc: [
         { title: "Example", url: "#example", depth: 2 },

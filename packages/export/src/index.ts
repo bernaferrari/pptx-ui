@@ -106,7 +106,7 @@ async function semanticInput(input: PresentationInput): Promise<CompileInput> {
     react = (await import(specifier)) as typeof react;
   } catch (error) {
     throw new Error(
-      "This deck is a React element. Install @pptx-ui/react (or import renderToPptx from @pptx-ui/node, which includes it).",
+      "This deck is a React element. Install @pptx-ui/react (or import renderToPptx from pptx-ui, which includes it).",
       { cause: error },
     );
   }

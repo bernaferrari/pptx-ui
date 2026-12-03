@@ -26,4 +26,4 @@ Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui m
 4. `check_deck`, then `render_slide` to look at the slide.
 5. `save_deck`, or `undo_edit` if the result is wrong. `export_deck` when the user wants the file.
 
-Call `tools/list` for the input schemas. In a Node integration, `listMcpTools()` and `callMcpTool(name, args)` expose the same tools. See [Edit a slide](../node/docs/editing.md) for the patch operations.
+Call `tools/list` for the input schemas. In a Node integration, `listMcpTools()` and `callMcpTool(name, args)` expose the same tools. See [Edit a slide](../pptx-ui/docs/editing.md) for the patch operations.

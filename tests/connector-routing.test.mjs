@@ -14,7 +14,7 @@ import {
   trimConnectorPath,
 } from "@pptx-ui/core";
 import { isStudioCompileRequest } from "@pptx-ui/core/studio";
-import { compilePresentation } from "@pptx-ui/node";
+import { compilePresentation } from "pptx-ui";
 import { Flowchart } from "@pptx-ui/components";
 import { Box, Connector, Deck, Slide } from "@pptx-ui/jsx";
 

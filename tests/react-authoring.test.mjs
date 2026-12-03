@@ -34,13 +34,8 @@ import {
   renderReactTree,
   useTheme,
 } from "@pptx-ui/react";
-import {
-  Deck as NodeDeck,
-  MetricCard as NodeMetricCard,
-  Slide as NodeSlide,
-  Text as NodeText,
-  renderPresentation,
-} from "@pptx-ui/node";
+import { Deck as NodeDeck, MetricCard as NodeMetricCard, Slide as NodeSlide, Text as NodeText } from "pptx-ui";
+import { renderPresentation } from "pptx-ui/node";
 import { Tailwind } from "@pptx-ui/tailwind";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
@@ -267,7 +262,7 @@ test("the CLI treats ordinary TSX as real React while retaining the explicit sem
   await writeFile(
     modulePath,
     `
-import { Deck, MetricCard, Slide, Text } from "@pptx-ui/node";
+import { Deck, MetricCard, Slide, Text } from "pptx-ui";
 
 export const deck = (
   <Deck id="cli-react-deck" layout="wide">

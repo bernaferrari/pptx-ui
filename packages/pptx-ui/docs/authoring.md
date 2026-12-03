@@ -1,6 +1,6 @@
 # Author a deck
 
-Keep the existing deck's authoring runtime. In a React 19.3 project, import deck primitives and slide patterns from `@pptx-ui/node`. A file starting with `/** @jsxImportSource @pptx-ui/jsx */` uses semantic JSX. In that file, import primitives from `@pptx-ui/jsx` and patterns from `@pptx-ui/components`.
+Keep the existing deck's authoring runtime. In a React 19.3 project, import deck primitives and slide patterns from `pptx-ui`. A file starting with `/** @jsxImportSource @pptx-ui/jsx */` uses semantic JSX. In that file, import primitives from `@pptx-ui/jsx` and patterns from `@pptx-ui/components`.
 
 ## Choose a starting point
 
@@ -23,7 +23,7 @@ Read `npm exec -- pptx-ui guide example` for a complete three-slide source. To s
 Save this as `deck.tsx`. Both the named `deck` export and a default export are supported.
 
 ```tsx
-import { Deck, MetricGridSlide } from "@pptx-ui/node";
+import { Deck, MetricGridSlide } from "pptx-ui";
 
 export const deck = (
   <Deck id="quarterly-review" layout="wide">

@@ -9,7 +9,7 @@ import { Deck, Slide, Shape } from "@pptx-ui/jsx";
 import { defineTheme, resolveColorToken, token } from "@pptx-ui/core";
 import { compileClassName, themeUtilities } from "@pptx-ui/tailwind";
 import { importShadcnTheme } from "@pptx-ui/shadcn";
-import { readGuide, renderPresentation } from "@pptx-ui/node";
+import { readGuide, renderPresentation } from "pptx-ui/node";
 
 const css = `
   @import "tailwindcss";

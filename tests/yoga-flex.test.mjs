@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { compile } from "@pptx-ui/core";
 import { Box, Chart, Deck, Image, Line, Row, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
 import { StaticLayoutEngine, YogaLayoutEngine, YogaUnavailableError } from "@pptx-ui/layout";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 import { createLayoutEngine } from "@pptx-ui/cli";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { mkdtemp } from "node:fs/promises";

@@ -7,7 +7,7 @@ import { compile } from "@pptx-ui/core";
 import { studioStarterDeckSpec } from "@pptx-ui/components";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderPresentation } from "@pptx-ui/node";
+import { renderPresentation } from "pptx-ui/node";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 
 test("renderPresentation writes native PPTX and a real HTML preview for the Studio starter", async () => {

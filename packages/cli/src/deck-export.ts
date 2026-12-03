@@ -11,7 +11,7 @@ export async function importDeckExport(absolute: string, cacheBust: string): Pro
   if (isDeckSpec(candidate)) return fromDeckSpec(candidate);
   if (isRawElement(candidate)) return candidate;
   try {
-    const { renderReactTree } = await import("@pptx-ui/node");
+    const { renderReactTree } = await import("pptx-ui");
     return renderReactTree(candidate);
   } catch (error) {
     throw new Error(

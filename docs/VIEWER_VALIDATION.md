@@ -7,7 +7,7 @@ viewers remain unverified.
 ## What the harness does
 
 `scripts/viewer-matrix.ts` renders a one-slide fixture deck (Text, Table,
-and Chart objects) through `@pptx-ui/node` with the same static-layout /
+and Chart objects) through `pptx-ui` with the same static-layout /
 heuristic-text settings used by `tests/viewer-matrix.test.ts`, then probes
 each proprietary viewer in order:
 

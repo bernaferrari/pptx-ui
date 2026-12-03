@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { compile, type LayoutDeck } from "@pptx-ui/core";
-import { StaticLayoutEngine } from "@pptx-ui/layout/static";
-import { HeuristicTextMeasurer } from "@pptx-ui/text/heuristic";
-import { drawHtmlDocument } from "@pptx-ui/render-html/browser";
+import { compilePresentation, renderHtmlDocument, toPptx } from "pptx-ui";
+import type { LayoutDeck } from "@pptx-ui/core";
 import { buildReview, sample, type Review } from "../../../examples/gallery/quarterly-review/deck";
 import template from "../../../examples/gallery/quarterly-review/deck.tsx?raw";
 import { SnapshotStage } from "./SnapshotStage";
@@ -55,12 +53,8 @@ export default function QuarterlyReview() {
     async function update() {
       if (!company.trim() || !period.trim()) throw new Error("Enter a customer and reporting period.");
       const input = { company, period, accent, regions: parseCsv(csv), ...(logo ? { logo } : {}) };
-      const result = compile(buildReview(input), {
-        layoutEngine: new StaticLayoutEngine(),
-        textMeasurer: new HeuristicTextMeasurer(),
-        strict: true,
-      });
-      const html = await drawHtmlDocument(result.deck, {}, async (node) => node.image?.src ?? "");
+      const result = await compilePresentation(buildReview(input), { strict: true });
+      const html = await renderHtmlDocument(result.deck);
       const doc = new DOMParser().parseFromString(html, "text/html");
       const slides = Array.from(doc.querySelectorAll(".slide"), (node) => node.outerHTML);
       if (active) {
@@ -98,8 +92,7 @@ export default function QuarterlyReview() {
     setBusy(true);
     setExportError("");
     try {
-      const { renderBrowserPptx } = await import("@pptx-ui/render-pptx/browser");
-      const bytes = await renderBrowserPptx({ ...preview.layout, compatibility: native ? "native" : "portable" });
+      const bytes = await toPptx(buildReview(preview.input, native ? "native" : "portable"));
       download(
         new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }),
         `quarterly-review-${native ? "powerpoint" : "portable"}.pptx`,

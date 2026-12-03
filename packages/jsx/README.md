@@ -26,4 +26,4 @@ export const deck = (
 
 `source` is a first-class prop. Pass it from tests or let `jsxDEV` attach Babel metadata so diagnostics print `file:line`.
 
-Build with `@pptx-ui/node` or `pptx-ui build`.
+Build with `pptx-ui` or `pptx-ui build`.

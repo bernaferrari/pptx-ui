@@ -1,7 +1,7 @@
 {
-  "name": "@pptx-ui/node",
+  "name": "pptx-ui",
   "version": "0.0.0-alpha.3",
-  "description": "React Email-style build API for compiling semantic decks to PPTX, HTML previews, manifests and diagnostics in Node.js.",
+  "description": "Write slides in React and export editable PowerPoint files, in Node or the browser.",
   "license": "MIT",
   "files": [
     "dist",
@@ -14,7 +14,12 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "browser": "./dist/browser.js",
       "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
     },
     "./studio": {
       "types": "./dist/studio.d.ts",
@@ -46,10 +51,12 @@
     "@pptx-ui/core": "workspace:*",
     "@pptx-ui/export": "workspace:*",
     "@pptx-ui/jsx": "workspace:*",
+    "@pptx-ui/layout": "workspace:*",
     "@pptx-ui/react": "workspace:*",
     "@pptx-ui/render-html": "workspace:*",
     "@pptx-ui/render-pptx": "workspace:*",
     "@pptx-ui/testing": "workspace:*",
+    "@pptx-ui/text": "workspace:*",
     "@typescript/typescript6": "^6.0.2",
     "fast-xml-parser": "5.12.1",
     "jszip": "3.10.2"
