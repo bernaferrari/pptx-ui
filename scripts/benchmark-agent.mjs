@@ -11,8 +11,8 @@ import { DeckSourceLoader } from "@pptx-ui/cli";
 import { createMcpServer } from "@pptx-ui/mcp";
 
 const script = fileURLToPath(import.meta.url);
-const source = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+const source = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 const linkedRevenue = "$10M";
 export const deck = <Deck id="report"><Slide id="revenue" style={{ padding: 48 }}>
   <Text id="heading" role="title">Quarterly revenue</Text>

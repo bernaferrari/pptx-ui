@@ -9,7 +9,7 @@ import {
   parseStudioCompileRequest,
   StudioProtocolValidationError,
 } from "@pptx-ui/core/studio";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
 function document() {
   return toDeckSpec(

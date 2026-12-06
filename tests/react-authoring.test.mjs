@@ -25,8 +25,8 @@ import {
 } from "react";
 import { jsxDEV as reactJsxDEV } from "@pptx-ui/react/jsx-dev-runtime";
 import { applyDeckPatch, compile, createDeckSpec, normalizeDeck, toDeckSpec } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import * as semanticComponents from "@pptx-ui/components";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import * as semanticComponents from "pptx-ui/components";
 import * as reactComponents from "pptx-ui";
 import {
   Deck as ReactDeck,
@@ -40,9 +40,9 @@ import {
 } from "@pptx-ui/react";
 import { Deck as NodeDeck, MetricCard as NodeMetricCard, Slide as NodeSlide, Text as NodeText } from "pptx-ui";
 import { renderPresentation } from "pptx-ui/node";
-import { Tailwind } from "@pptx-ui/tailwind/react";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Tailwind } from "@pptx-ui/react";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { loadDeckModule } from "@pptx-ui/cli";
 
 function HookTitle() {

@@ -5,7 +5,7 @@
   "title": "Research theme",
   "description": "Light gray paper, navy ink and a teal primary, for talks and briefings. Copied into themes/ as source you own.",
   "type": "registry:theme",
-  "dependencies": ["@pptx-ui/components"],
+  "dependencies": ["pptx-ui"],
   "files": [
     {
       "path": "../../examples/themes/research.ts",

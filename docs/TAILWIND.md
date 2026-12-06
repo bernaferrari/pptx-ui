@@ -10,9 +10,9 @@ directly into PPTX UI's semantic style model.
 ## Basic usage
 
 ```tsx
-/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Row, Slide, Text } from "@pptx-ui/jsx";
-import { Tailwind } from "@pptx-ui/tailwind";
+/** @jsxImportSource @pptx-ui/core */
+import { Deck, Row, Slide, Text } from "@pptx-ui/core/jsx";
+import { Tailwind } from "@pptx-ui/core/tailwind";
 
 export const deck = (
   <Tailwind
@@ -173,7 +173,7 @@ second runtime styling language.
 `cn` is a tiny zero-dependency class combiner:
 
 ```tsx
-import { cn } from "@pptx-ui/tailwind";
+import { cn } from "@pptx-ui/core/tailwind";
 
 <Box className={cn("surface-card p-5", selected && "border-primary", compact ? "gap-2" : "gap-4")} />;
 ```
@@ -280,7 +280,7 @@ remain live through the authoring transform.
 Agents should not guess which browser classes are supported. The package exports a machine-readable capability summary and a non-throwing probe:
 
 ```ts
-import { inspectClassName, tailwindCapabilities } from "@pptx-ui/tailwind";
+import { inspectClassName, tailwindCapabilities } from "@pptx-ui/core/tailwind";
 
 console.log(tailwindCapabilities.canonicalUnit); // "pt"
 

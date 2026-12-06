@@ -19,15 +19,15 @@ import {
 } from "@pptx-ui/core";
 import { readImageFile } from "@pptx-ui/core/image-files";
 import { DeckSourceLoader, validateRegistry } from "@pptx-ui/cli";
-import { compilePresentation } from "@pptx-ui/export";
-import { Box, Chart, Connector, Deck, Image, Line, Row, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
+import { compilePresentation } from "pptx-ui/export";
+import { Box, Chart, Connector, Deck, Image, Line, Row, Shape, Slide, Table, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
 import { analyzeTsxWriteback, applyTsxTextEdits } from "@pptx-ui/mcp/tsx-writeback";
-import { renderHtmlDocument } from "@pptx-ui/render-html";
-import { renderSlideImage } from "@pptx-ui/render-image";
-import { inspectPptxZip, prepareImage, readImageDimensions, renderPptxBytes } from "@pptx-ui/render-pptx";
-import { compileClassName, transformTailwindTree } from "@pptx-ui/tailwind";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { renderHtmlDocument } from "pptx-ui/render-html";
+import { renderSlideImage } from "@pptx-ui/mcp/render-image";
+import { inspectPptxZip, prepareImage, readImageDimensions, renderPptxBytes } from "pptx-ui/render-pptx";
+import { compileClassName, transformTailwindTree } from "@pptx-ui/core/tailwind";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -410,7 +410,7 @@ test("DeckSourceLoader preserves relative JSX filenames when projectRoot travers
   const deckPath = join(linkProject, "src", "deck.tsx");
   await writeFile(
     deckPath,
-    `/** @jsxImportSource @pptx-ui/jsx */\nimport { Deck, Slide, Text } from "@pptx-ui/jsx";\nexport const deck = <Deck id="d"><Slide id="s"><Text id="t">Hi</Text></Slide></Deck>;\n`,
+    `/** @jsxImportSource @pptx-ui/core */\nimport { Deck, Slide, Text } from "@pptx-ui/core/jsx";\nexport const deck = <Deck id="d"><Slide id="s"><Text id="t">Hi</Text></Slide></Deck>;\n`,
     "utf8",
   );
   const loader = new DeckSourceLoader();

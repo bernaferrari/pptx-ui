@@ -5,7 +5,7 @@ import { readdir, stat } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { createConnection } from "node:net";
 import { applyDeckPatch, toDeckSpec } from "@pptx-ui/core";
-import { Deck, Image, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Image, Slide, Text } from "@pptx-ui/core/jsx";
 import { startStudioServer } from "@pptx-ui/cli";
 import { startStudioServerForTesting } from "../packages/cli/dist/studio-server.js";
 

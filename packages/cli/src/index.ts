@@ -12,17 +12,17 @@ import {
   type RawElement,
   type TextMeasurer,
 } from "@pptx-ui/core";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
-import { renderHtml } from "@pptx-ui/render-html";
-import { renderPptx } from "@pptx-ui/render-pptx";
-import { installFromRegistry, validateRegistryTree, type InstallRegistryResult } from "@pptx-ui/registry";
+import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
+import { renderHtml } from "pptx-ui/render-html";
+import { renderPptx } from "pptx-ui/render-pptx";
+import { installFromRegistry, validateRegistryTree, type InstallRegistryResult } from "./registry/index.js";
 import {
   createLayoutSnapshot,
   diffLayoutSnapshots,
   type LayoutDifference,
   type LayoutSnapshot,
-} from "@pptx-ui/testing";
+} from "@pptx-ui/core/testing";
 import { DeckSourceLoader, loadDeckModule, type PreviewErrorDiagnostic } from "./source-loader.js";
 import { PreviewSourceWatchers } from "./preview-source-watchers.js";
 import { injectPreviewClient, renderBuildErrorPage } from "./preview-workbench.js";

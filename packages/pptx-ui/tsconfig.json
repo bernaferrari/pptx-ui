@@ -3,39 +3,10 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    "tsBuildInfoFile": "dist/.tsbuildinfo"
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "jsx": "react-jsx",
+    "jsxImportSource": "@pptx-ui/core"
   },
-  "include": ["src/**/*.ts"],
-  "references": [
-    {
-      "path": "../export"
-    },
-    {
-      "path": "../core"
-    },
-    {
-      "path": "../components"
-    },
-    {
-      "path": "../jsx"
-    },
-    {
-      "path": "../react"
-    },
-    {
-      "path": "../render-pptx"
-    },
-    {
-      "path": "../render-html"
-    },
-    {
-      "path": "../tailwind"
-    },
-    {
-      "path": "../layout"
-    },
-    {
-      "path": "../text"
-    }
-  ]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts"],
+  "references": [{ "path": "../core" }, { "path": "../react" }]
 }

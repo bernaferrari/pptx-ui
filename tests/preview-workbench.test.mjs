@@ -6,8 +6,8 @@ import { resolve } from "node:path";
 import { request } from "node:http";
 import { startDevServer } from "@pptx-ui/cli";
 
-const twoSlideDeck = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+const twoSlideDeck = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
 export const deck = (
   <Deck id="workbench" title="Workbench" layout="wide">
@@ -82,8 +82,8 @@ test("preview workbench stage shows deck title in bar and hides dots for large d
     { length: 13 },
     (_, index) => `    <Slide id={"slide-${index}"}><Text id={"t-${index}"} role="title">Slide ${index}</Text></Slide>`,
   ).join("\n");
-  const manySlides = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+  const manySlides = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
 export const deck = (
   <Deck id="big" title="Big deck" layout="wide">
@@ -241,8 +241,8 @@ test("assets watcher survives rebuilds: image edits keep triggering rebuilds", a
   const deckPath = resolve(directory, "deck.tsx");
   await writeFile(
     deckPath,
-    `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Image, Slide } from "@pptx-ui/jsx";
+    `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Image, Slide } from "@pptx-ui/core/jsx";
 
 export const deck = (
   <Deck id="asset-deck" title="Assets" layout="wide">

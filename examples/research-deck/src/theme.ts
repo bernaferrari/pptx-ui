@@ -1,4 +1,4 @@
-import { createBrandTheme } from "@pptx-ui/components";
+import { createBrandTheme } from "pptx-ui/components";
 
 /** This deck's theme: light gray paper, navy ink and a teal primary. */
 export const researchTheme = createBrandTheme({

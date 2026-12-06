@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { revealFrames } from "@pptx-ui/core";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { renderPptx } from "@pptx-ui/render-pptx";
+import { renderPptx } from "pptx-ui/render-pptx";
 import { renderPresentation } from "pptx-ui/node";
 
 const here = dirname(fileURLToPath(import.meta.url));

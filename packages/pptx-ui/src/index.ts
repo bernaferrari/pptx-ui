@@ -1,7 +1,7 @@
 // The Node build of `pptx-ui`. Browsers load ./browser.ts instead; both export the same names.
-import { compilePresentation as compileWithExport, renderToPptx } from "@pptx-ui/export";
+import { compilePresentation as compileWithExport, renderToPptx } from "./export/index.js";
 import type { CompileResult } from "@pptx-ui/core";
-import { renderHtmlDocument } from "@pptx-ui/render-html";
+import { renderHtmlDocument } from "./render-html/index.js";
 import type {
   CompilePresentationOptions,
   PresentationInput,
@@ -14,7 +14,7 @@ import { buildPptxResponse } from "./response.js";
 
 export * from "./shared.js";
 export type * from "./options.js";
-export { renderHtmlDocument } from "@pptx-ui/render-html";
+export { renderHtmlDocument } from "./render-html/index.js";
 
 /** Compile a deck and return its layout and diagnostics without writing anything. */
 export function compilePresentation(

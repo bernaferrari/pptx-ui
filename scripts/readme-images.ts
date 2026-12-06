@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import { Canvas, loadImage, type CanvasRenderingContext2D, type Image } from "skia-canvas";
 import { loadDeckModule } from "@pptx-ui/cli";
 import { compilePresentation } from "pptx-ui";
-import { renderSlideImage } from "@pptx-ui/render-image";
+import { renderSlideImage } from "@pptx-ui/mcp/render-image";
 
 const out = "docs/images/readme";
 type LayoutDeck = Awaited<ReturnType<typeof compilePresentation>>["deck"];

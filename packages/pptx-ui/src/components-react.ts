@@ -1,5 +1,5 @@
 import { semanticToReactNode, type ReactElement, type ReactNode } from "@pptx-ui/react";
-import * as components from "@pptx-ui/components";
+import * as components from "./components/index.js";
 
 type ReactChildren<Props> = Omit<Props, "children"> & { children?: ReactNode };
 
@@ -16,7 +16,7 @@ export type TextBlockProps = ReactChildren<components.TextBlockProps>;
 export type CardProps = ReactChildren<components.CardProps>;
 export type CardPartProps = ReactChildren<components.CardPartProps>;
 export type CardTextProps = ReactChildren<components.CardTextProps>;
-export type { BadgeProps, SeparatorProps } from "@pptx-ui/components";
+export type { BadgeProps, SeparatorProps } from "./components/index.js";
 
 export type {
   FeatureRowProps,
@@ -25,13 +25,13 @@ export type {
   SlideFooterProps,
   SlideHeaderProps,
   StepCardProps,
-} from "@pptx-ui/components";
+} from "./components/index.js";
 export type {
   EvidenceGapContributionSlideProps,
   HeroSlideProps,
   MetricGridSlideProps,
   PipelineSlideProps,
-} from "@pptx-ui/components";
+} from "./components/index.js";
 
 export const Surface = reactComponent<SurfaceProps>("Surface", (props) =>
   components.Surface(props as components.SurfaceProps),
@@ -80,5 +80,5 @@ export const EvidenceGapContributionSlide = reactComponent<components.EvidenceGa
   components.EvidenceGapContributionSlide,
 );
 export const Flowchart = reactComponent<components.FlowchartProps>("Flowchart", components.Flowchart);
-export type { FlowchartEdge, FlowchartNode, FlowchartProps, FlowchartTone } from "@pptx-ui/components";
-export type { PatternFooter } from "@pptx-ui/components";
+export type { FlowchartEdge, FlowchartNode, FlowchartProps, FlowchartTone } from "./components/index.js";
+export type { PatternFooter } from "./components/index.js";

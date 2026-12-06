@@ -250,10 +250,10 @@ test("TSX decks round-trip literal edits into the source file and refuse structu
   const previous = process.cwd();
   process.chdir(dir);
   try {
-    const source = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+    const source = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
-import { MetricGridSlide } from "@pptx-ui/components";
+import { MetricGridSlide } from "pptx-ui/components";
 export const deck = (
   <Deck id="plan" layout="wide">
     <Slide id="intro" style={{ padding: 48, gap: 16 }}>
@@ -409,8 +409,8 @@ test("`pptx-ui mcp` speaks MCP over stdio and opens TSX from its working directo
   await mkdir(join(dir, "slides"));
   await writeFile(
     join(dir, "slides/deck.tsx"),
-    `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+    `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 export const deck = <Deck id="stdio"><Slide id="only"><Text id="t" role="title">Over stdio</Text></Slide></Deck>;
 `,
     "utf8",

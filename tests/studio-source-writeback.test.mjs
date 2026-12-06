@@ -5,13 +5,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toDeckSpec } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { startStudioServer } from "@pptx-ui/cli";
 
 const origin = "http://source-writeback.test";
 const relativeFile = "src/deck.tsx";
-const source = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+const source = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 export const deck = <Deck id="server-deck"><Slide id="server-slide"><Text id="server-title">Before</Text></Slide></Deck>;
 `;
 

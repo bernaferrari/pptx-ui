@@ -1,6 +1,6 @@
 import type { LayoutEngine, TextMeasurer } from "@pptx-ui/core";
 
-export type { PresentationInput } from "@pptx-ui/export";
+export type { PresentationInput } from "./export/index.js";
 
 /** `"yoga"` (the default) or `"static"`, or your own engine. */
 export type LayoutSelection = "static" | "yoga" | LayoutEngine;

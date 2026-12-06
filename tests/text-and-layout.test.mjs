@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "@pptx-ui/core";
-import { Box, Deck, Row, Slide } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Box, Deck, Row, Slide } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 const baseStyle = {
   fontFamily: "Arial",

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeDeck, token } from "@pptx-ui/core";
-import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
+import { Box, Deck, Image, Slide, Text } from "@pptx-ui/core/jsx";
 import {
   Box as ReactBox,
   Deck as ReactDeck,
@@ -17,7 +17,7 @@ import {
   inspectClassName,
   tailwindCapabilities,
   transformTailwindTree,
-} from "@pptx-ui/tailwind";
+} from "@pptx-ui/core/tailwind";
 
 function rawElement(value) {
   assert.ok(value && typeof value === "object" && !Array.isArray(value));

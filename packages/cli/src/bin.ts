@@ -303,7 +303,7 @@ async function main(): Promise<void> {
   }
   if (args.command === "init") {
     const directory = args.positional[0] ?? "my-deck";
-    const { scaffoldDeckProject } = await import("@pptx-ui/create");
+    const { scaffoldDeckProject } = await import("create-pptx-ui");
     const result = await scaffoldDeckProject({
       name: basename(resolve(directory)),
       directory,

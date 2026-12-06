@@ -13,7 +13,7 @@ import {
   type OwnedPptxInvalidCode,
   type OwnedPptxSafetyLimits,
   type OwnedSourcePatternVersion,
-} from "@pptx-ui/render-pptx";
+} from "./render-pptx/index.js";
 import type { LayoutSelection, TextSelection } from "./options.js";
 import { renderPresentation } from "./node.js";
 

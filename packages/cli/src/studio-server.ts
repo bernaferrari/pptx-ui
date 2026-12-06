@@ -13,7 +13,7 @@ import {
   metricGridPattern,
   metricGridSourceEditAdapter,
   patternRole,
-} from "@pptx-ui/components";
+} from "pptx-ui/components";
 import {
   generatePrimitiveTsx,
   isDeckSpec,

@@ -6,6 +6,8 @@
   "files": [
     "dist",
     "docs",
+    "examples",
+    "css-raw.d.ts",
     "!dist/.tsbuildinfo"
   ],
   "type": "module",
@@ -20,6 +22,82 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
+    },
+    "./export": {
+      "types": "./dist/export/index.d.ts",
+      "import": "./dist/export/index.js"
+    },
+    "./jsx": {
+      "types": "./dist/jsx.d.ts",
+      "import": "./dist/jsx.js"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.ts",
+      "import": "./dist/components/index.js"
+    },
+    "./components/themes": {
+      "types": "./dist/components/themes.d.ts",
+      "import": "./dist/components/themes.js"
+    },
+    "./components/blocks": {
+      "types": "./dist/components/blocks.d.ts",
+      "import": "./dist/components/blocks.js"
+    },
+    "./components/target-composition": {
+      "types": "./dist/components/target-composition.d.ts",
+      "import": "./dist/components/target-composition.js"
+    },
+    "./components/studio-starter": {
+      "types": "./dist/components/studio-starter.d.ts",
+      "import": "./dist/components/studio-starter.js"
+    },
+    "./shadcn": {
+      "types": "./dist/shadcn/index.d.ts",
+      "import": "./dist/shadcn/index.js"
+    },
+    "./tailwind": {
+      "types": "./dist/tailwind.d.ts",
+      "import": "./dist/tailwind.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./layout": {
+      "types": "./dist/layout/index.d.ts",
+      "import": "./dist/layout/index.js"
+    },
+    "./layout/static": {
+      "types": "./dist/layout/static.d.ts",
+      "import": "./dist/layout/static.js"
+    },
+    "./text": {
+      "types": "./dist/text/index.d.ts",
+      "import": "./dist/text/index.js"
+    },
+    "./text/heuristic": {
+      "types": "./dist/text/heuristic.d.ts",
+      "import": "./dist/text/heuristic.js"
+    },
+    "./text/canvas": {
+      "types": "./dist/text/canvas.d.ts",
+      "import": "./dist/text/canvas.js"
+    },
+    "./render-pptx": {
+      "types": "./dist/render-pptx/index.d.ts",
+      "import": "./dist/render-pptx/index.js"
+    },
+    "./render-pptx/browser": {
+      "types": "./dist/render-pptx/browser.d.ts",
+      "import": "./dist/render-pptx/browser.js"
+    },
+    "./render-html": {
+      "types": "./dist/render-html/index.d.ts",
+      "import": "./dist/render-html/index.js"
+    },
+    "./render-html/browser": {
+      "types": "./dist/render-html/drawing.d.ts",
+      "import": "./dist/render-html/drawing.js"
     },
     "./studio": {
       "types": "./dist/studio.d.ts",
@@ -36,29 +114,21 @@
     "./docs/briefing.tsx": "./docs/briefing.tsx",
     "./docs/typography.md": "./docs/typography.md",
     "./docs/theming.md": "./docs/theming.md",
-    "./docs/editing.md": "./docs/editing.md",
-    "./jsx": {
-      "types": "./dist/jsx.d.ts",
-      "import": "./dist/jsx.js"
-    }
+    "./docs/editing.md": "./docs/editing.md"
   },
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@pptx-ui/components": "workspace:*",
+    "@asamuzakjp/css-color": "7.2.0",
+    "@dagrejs/dagre": "^3.1.4",
     "@pptx-ui/core": "workspace:*",
-    "@pptx-ui/export": "workspace:*",
-    "@pptx-ui/jsx": "workspace:*",
-    "@pptx-ui/layout": "workspace:*",
     "@pptx-ui/react": "workspace:*",
-    "@pptx-ui/render-html": "workspace:*",
-    "@pptx-ui/render-pptx": "workspace:*",
-    "@pptx-ui/tailwind": "workspace:*",
-    "@pptx-ui/text": "workspace:*",
     "fast-xml-parser": "5.12.1",
     "jszip": "3.10.2",
+    "postcss": "8.5.34",
+    "pptxgenjs": "4.0.1",
     "yoga-layout": "^3.2.1"
   },
   "peerDependencies": {
@@ -66,6 +136,11 @@
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "optionalDependencies": {
-    "@office-kit/pptx": "0.30.0"
+    "@office-kit/pptx": "0.30.0",
+    "sharp": "0.35.6",
+    "skia-canvas": "^4.0.1"
+  },
+  "engines": {
+    "node": ">=24.15"
   }
 }

@@ -188,60 +188,24 @@ importers:
       '@pptx-ui/cli':
         specifier: workspace:*
         version: link:packages/cli
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:packages/components
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:packages/core
-      '@pptx-ui/create':
-        specifier: workspace:*
-        version: link:packages/create
-      '@pptx-ui/export':
-        specifier: workspace:*
-        version: link:packages/export
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:packages/jsx
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:packages/layout
       '@pptx-ui/mcp':
         specifier: workspace:*
         version: link:packages/mcp
       '@pptx-ui/react':
         specifier: workspace:*
         version: link:packages/react
-      '@pptx-ui/registry':
-        specifier: workspace:*
-        version: link:packages/registry
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:packages/render-html
-      '@pptx-ui/render-image':
-        specifier: workspace:*
-        version: link:packages/render-image
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:packages/render-pptx
-      '@pptx-ui/shadcn':
-        specifier: workspace:*
-        version: link:packages/shadcn
-      '@pptx-ui/tailwind':
-        specifier: workspace:*
-        version: link:packages/tailwind
-      '@pptx-ui/testing':
-        specifier: workspace:*
-        version: link:packages/testing
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:packages/text
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      create-pptx-ui:
+        specifier: workspace:*
+        version: link:packages/create
       jszip:
         specifier: 3.10.2
         version: 3.10.2
@@ -278,69 +242,27 @@ importers:
 
   examples/research-deck:
     dependencies:
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:../../packages/components
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../../packages/jsx
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../../packages/layout
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../../packages/render-html
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:../../packages/render-pptx
-      '@pptx-ui/tailwind':
-        specifier: workspace:*
-        version: link:../../packages/tailwind
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../../packages/text
       pptx-ui:
         specifier: workspace:*
         version: link:../../packages/pptx-ui
 
   packages/cli:
     dependencies:
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:../components
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@pptx-ui/create':
-        specifier: workspace:*
-        version: link:../create
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../layout
       '@pptx-ui/mcp':
         specifier: workspace:*
         version: link:../mcp
       '@pptx-ui/react':
         specifier: workspace:*
         version: link:../react
-      '@pptx-ui/registry':
+      create-pptx-ui:
         specifier: workspace:*
-        version: link:../registry
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../render-html
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:../render-pptx
-      '@pptx-ui/testing':
-        specifier: workspace:*
-        version: link:../testing
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../text
+        version: link:../create
       import-meta-resolve:
         specifier: 4.2.0
         version: 4.2.0
@@ -354,129 +276,58 @@ importers:
         specifier: ^3.2.1
         version: 3.2.1
 
-  packages/components:
-    dependencies:
-      '@dagrejs/dagre':
-        specifier: ^3.1.4
-        version: 3.1.4
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../jsx
-
   packages/core: {}
 
   packages/create: {}
 
-  packages/export:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../jsx
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../layout
-      '@pptx-ui/react':
-        specifier: workspace:*
-        version: link:../react
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:../render-pptx
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../text
-      yoga-layout:
-        specifier: ^3.2.1
-        version: 3.2.1
-
-  packages/jsx:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/layout:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      yoga-layout:
-        specifier: '>=3.0.0'
-        version: 3.2.1
-
   packages/mcp:
     dependencies:
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:../components
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../layout
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../render-html
-      '@pptx-ui/render-image':
-        specifier: workspace:*
-        version: link:../render-image
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../text
       pptx-ui:
         specifier: workspace:*
         version: link:../pptx-ui
+      skia-canvas:
+        specifier: ^4.0.1
+        version: 4.0.1(debug@4.4.3)
       typescript:
         specifier: 7.1.1-rc
         version: 7.1.1-rc
       yoga-layout:
         specifier: ^3.2.1
         version: 3.2.1
+    optionalDependencies:
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.11)
 
   packages/pptx-ui:
     dependencies:
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:../components
+      '@asamuzakjp/css-color':
+        specifier: 7.2.0
+        version: 7.2.0
+      '@dagrejs/dagre':
+        specifier: ^3.1.4
+        version: 3.1.4
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@pptx-ui/export':
-        specifier: workspace:*
-        version: link:../export
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../jsx
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../layout
       '@pptx-ui/react':
         specifier: workspace:*
         version: link:../react
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../render-html
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:../render-pptx
-      '@pptx-ui/tailwind':
-        specifier: workspace:*
-        version: link:../tailwind
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../text
       fast-xml-parser:
         specifier: 5.12.1
         version: 5.12.1
       jszip:
         specifier: 3.10.2
         version: 3.10.2
+      postcss:
+        specifier: 8.5.34
+        version: 8.5.34
+      pptxgenjs:
+        specifier: 4.0.1
+        version: 4.0.1
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -490,15 +341,18 @@ importers:
       '@office-kit/pptx':
         specifier: 0.30.0
         version: 0.30.0
+      sharp:
+        specifier: 0.35.6
+        version: 0.35.6(@types/node@26.6.11)
+      skia-canvas:
+        specifier: ^4.0.1
+        version: 4.0.1(debug@4.4.3)
 
   packages/react:
     dependencies:
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../core
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../jsx
     devDependencies:
       '@types/react':
         specifier: ^19.3.3
@@ -513,90 +367,6 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
 
-  packages/registry: {}
-
-  packages/render-html:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/render-image:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../render-html
-      skia-canvas:
-        specifier: ^4.0.1
-        version: 4.0.1(debug@4.4.3)
-    optionalDependencies:
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.11)
-
-  packages/render-pptx:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      fast-xml-parser:
-        specifier: 5.12.1
-        version: 5.12.1
-      jszip:
-        specifier: 3.10.2
-        version: 3.10.2
-      pptxgenjs:
-        specifier: 4.0.1
-        version: 4.0.1
-    optionalDependencies:
-      sharp:
-        specifier: 0.35.6
-        version: 0.35.6(@types/node@26.6.11)
-
-  packages/shadcn:
-    dependencies:
-      '@asamuzakjp/css-color':
-        specifier: 7.2.0
-        version: 7.2.0
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      postcss:
-        specifier: 8.5.34
-        version: 8.5.34
-
-  packages/tailwind:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-      react:
-        specifier: ^18.0.0 || ^19.0.0
-        version: 19.3.1
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-
-  packages/testing:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-
-  packages/text:
-    dependencies:
-      '@pptx-ui/core':
-        specifier: workspace:*
-        version: link:../core
-    optionalDependencies:
-      skia-canvas:
-        specifier: ^4.0.1
-        version: 4.0.1(debug@4.4.3)
-
   website:
     dependencies:
       '@base-ui/react':
@@ -605,27 +375,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
-      '@pptx-ui/components':
-        specifier: workspace:*
-        version: link:../packages/components
       '@pptx-ui/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@pptx-ui/jsx':
-        specifier: workspace:*
-        version: link:../packages/jsx
-      '@pptx-ui/layout':
-        specifier: workspace:*
-        version: link:../packages/layout
-      '@pptx-ui/render-html':
-        specifier: workspace:*
-        version: link:../packages/render-html
-      '@pptx-ui/render-pptx':
-        specifier: workspace:*
-        version: link:../packages/render-pptx
-      '@pptx-ui/text':
-        specifier: workspace:*
-        version: link:../packages/text
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

@@ -1,7 +1,7 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 import type { RawElement } from "@pptx-ui/core";
-import { Box, Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/jsx";
-import { HeroSlide } from "@pptx-ui/components";
+import { Box, Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/core/jsx";
+import { HeroSlide } from "pptx-ui/components";
 import { midnightTheme } from "../../themes/midnight.ts";
 
 const changes = [

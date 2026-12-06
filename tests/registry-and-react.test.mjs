@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeDeck } from "@pptx-ui/core";
-import { installFromRegistry, loadRegistryIndex, validateRegistryItem } from "@pptx-ui/registry";
+import { installFromRegistry, loadRegistryIndex, validateRegistryItem } from "@pptx-ui/cli/registry";
 import { Box, Deck, Slide, Text, renderReactTree } from "@pptx-ui/react";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));

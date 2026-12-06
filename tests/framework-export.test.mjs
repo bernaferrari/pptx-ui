@@ -5,11 +5,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { createElement } from "react";
 import JSZip from "jszip";
-import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
+import { Deck, Slide, Text, renderToPptx } from "pptx-ui/export";
 import { toDeckSpec } from "@pptx-ui/core";
 import * as react from "pptx-ui";
 import { renderPresentation } from "pptx-ui/node";
-import { GET } from "../packages/export/examples/weekly-report.mjs";
+import { GET } from "../packages/pptx-ui/examples/weekly-report.mjs";
 
 test("React, plain functions, saved DeckSpec and file export produce the same editable slide", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "pptx-ui-bytes-"));

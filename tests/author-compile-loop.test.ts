@@ -4,11 +4,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "@pptx-ui/core";
-import { studioStarterDeckSpec } from "@pptx-ui/components";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
+import { studioStarterDeckSpec } from "pptx-ui/components";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
 import { renderPresentation } from "pptx-ui/node";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 test("renderPresentation writes native PPTX and a real HTML preview for the Studio starter", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-author-loop-"));

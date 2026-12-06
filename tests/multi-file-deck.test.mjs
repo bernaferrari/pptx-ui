@@ -55,7 +55,7 @@ test("missing relative dependency names importer and specifier", async () => {
   const path = resolve(directory, "deck.tsx");
   await writeFile(
     path,
-    `/** @jsxImportSource @pptx-ui/jsx */\nimport { Deck } from "@pptx-ui/jsx";\nimport { gone } from "./missing.ts";\nexport const deck = Deck({ id: "gone" + String(gone) });\n`,
+    `/** @jsxImportSource @pptx-ui/core */\nimport { Deck } from "@pptx-ui/core/jsx";\nimport { gone } from "./missing.ts";\nexport const deck = Deck({ id: "gone" + String(gone) });\n`,
     "utf8",
   );
   await assert.rejects(() => loadDeckModule(path), /Cannot resolve "\.\/missing\.ts" imported by deck\.tsx/u);
@@ -68,7 +68,7 @@ test("cyclic imports follow native module initialization order", async () => {
     await writeFile(
       entry,
       `
-      import { Deck } from "@pptx-ui/jsx";
+      import { Deck } from "@pptx-ui/core/jsx";
       import { readId } from "./b.js";
       export function id(): string { return "cyclic-deck"; }
       export const deck = Deck({ id: readId() });
@@ -136,8 +136,8 @@ test("deck content, sibling source extensions, and imports outside the entry rem
   }
   await writeFile(
     resolve(directory, "slides/deck.tsx"),
-    `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+    `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { label as planned } from "./data.ts";
 import { label as actual } from "./data.js";
 import { label as q1 } from "../first/labels.ts";
@@ -171,8 +171,8 @@ test("bare imports use the deck project's ESM export conditions", async (t) => {
   const entry = resolve(directory, "deck.tsx");
   await writeFile(
     entry,
-    `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+    `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import label from "deck-content";
 export default <Deck id="deck"><Slide id="slide"><Text id="text">{label}</Text></Slide></Deck>;`,
   );

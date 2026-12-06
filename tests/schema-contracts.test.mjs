@@ -10,7 +10,7 @@ import {
   PRIMITIVE_TYPES,
   serializeRawElement,
 } from "@pptx-ui/core";
-import { Box, Chart, Deck, Slide, Table } from "@pptx-ui/jsx";
+import { Box, Chart, Deck, Slide, Table } from "@pptx-ui/core/jsx";
 
 const schemaPath = fileURLToPath(new URL("../schemas/deck-patch.schema.json", import.meta.url));
 const schema = JSON.parse(readFileSync(schemaPath, "utf8"));

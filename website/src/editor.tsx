@@ -1,5 +1,5 @@
-import { composeDocumentForTarget, presentationTargets } from "@pptx-ui/components";
-import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
+import { composeDocumentForTarget, presentationTargets } from "pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
 import { applyDeckPatch, type DeckPatch, type DeckSpec, type SourceMapSpec } from "@pptx-ui/core";
 import {
   createStudioMetricsRecorder,

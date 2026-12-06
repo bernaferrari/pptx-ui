@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PPTX_UI_ELEMENT } from "@pptx-ui/core";
 import { loadDeckModule } from "@pptx-ui/cli";
-import { scaffoldDeckProject } from "@pptx-ui/create";
+import { scaffoldDeckProject } from "create-pptx-ui";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 

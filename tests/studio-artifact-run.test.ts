@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { applyDeckPatch, toDeckSpec } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { renderPresentationRun } from "pptx-ui/studio";
 
 function sourceDocument() {

@@ -1,8 +1,8 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 import type { RawElement } from "@pptx-ui/core";
-import { Box, Deck, Row, Slide, Text } from "@pptx-ui/jsx";
-import { Tailwind } from "@pptx-ui/tailwind";
-import { EvidenceGapContributionSlide, HeroSlide, MetricGridSlide } from "@pptx-ui/components";
+import { Box, Deck, Row, Slide, Text } from "@pptx-ui/core/jsx";
+import { Tailwind } from "@pptx-ui/core/tailwind";
+import { EvidenceGapContributionSlide, HeroSlide, MetricGridSlide } from "pptx-ui/components";
 import { researchTheme } from "./theme.js";
 import { CompatibilitySlide, NativeDataSlide, ThemeSystemSlide } from "./showcase.js";
 

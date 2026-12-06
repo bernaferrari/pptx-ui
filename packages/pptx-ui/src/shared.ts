@@ -90,9 +90,8 @@ export {
   TextBlock,
 } from "./components-react.js";
 export { PPTX_MEDIA_TYPE } from "./response.js";
-export { Tailwind, themeUtilities } from "@pptx-ui/tailwind/react";
-export type { TailwindConfig } from "@pptx-ui/tailwind";
-export { createBrandTheme, extendTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
+export { Tailwind, themeUtilities, type TailwindConfig } from "@pptx-ui/react";
+export { createBrandTheme, extendTheme, type BrandThemeOptions } from "./components/themes.js";
 export type {
   BadgeProps,
   CardPartProps,

@@ -21,14 +21,14 @@ For deck authoring, target discovery and patch examples, read the [installed age
 
 ## Package boundaries
 
-- `core` imports no renderer or layout implementation.
-- `layout` consumes normalized IR and emits layout IR.
-- `text` implements the `TextMeasurer` contract.
-- renderers consume layout IR only.
-- `components` may depend on `core` and `jsx`, never on renderers.
-- `tailwind` is an optional source transform. It depends on `core`, performs no layout, and must not make CSS or Tailwind internals part of semantic IR.
-- `registry` copies source but does not evaluate it.
-- `cli` orchestrates packages; it contains no layout or rendering logic of its own.
+The workspace publishes 6 public packages (see ADR 0020): `@pptx-ui/core`, `@pptx-ui/react`, `pptx-ui`, `@pptx-ui/cli`, `@pptx-ui/mcp`, and `create-pptx-ui`. Internal module boundaries remain strict:
+
+- `@pptx-ui/core` has zero external runtime dependencies and imports no renderer, layout, or React implementation (`./jsx`, `./tailwind`, and `./testing` depend only on core IR).
+- `@pptx-ui/react` depends only on `@pptx-ui/core` (peer: React 18/19 + `react-dom`); future framework adapters (`@pptx-ui/vue`, `@pptx-ui/solid`) follow the same shape.
+- Inside `pptx-ui`: `layout` consumes normalized IR and emits layout IR; `text` implements `TextMeasurer`; `render-pptx` and `render-html` consume layout IR only; `components` depends only on `@pptx-ui/core` and `@pptx-ui/core/jsx`, never on renderers.
+- `tailwind` is an optional source transform (`@pptx-ui/core/tailwind`). It performs no layout and must not make CSS or Tailwind internals part of semantic IR.
+- `registry` (`@pptx-ui/cli/registry`) copies source but does not evaluate it.
+- `@pptx-ui/cli` orchestrates compilation and preview; it contains no layout or rendering logic of its own.
 
 ## Editing a deck
 

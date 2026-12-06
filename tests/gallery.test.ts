@@ -64,7 +64,7 @@ test("gallery decks exercise the headline primitives", async () => {
   );
   for (const source of sources) {
     assert.doesNotMatch(source, /\bany\b\s*:/iu, "no any annotations in showcase source");
-    assert.match(source, /@jsxImportSource @pptx-ui\/jsx/u);
+    assert.match(source, /@jsxImportSource @pptx-ui\/core/u);
   }
 });
 

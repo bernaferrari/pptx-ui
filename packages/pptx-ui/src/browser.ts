@@ -1,12 +1,12 @@
 // The browser build of `pptx-ui`, picked by the `browser` export condition.
 // It exports the same names as ./index.ts but never loads Skia or `node:` modules.
 import { compile, type CompileInput, type CompileResult, type LayoutDeck } from "@pptx-ui/core";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
-import { drawHtmlDocument } from "@pptx-ui/render-html/browser";
-import { renderBrowserPptx } from "@pptx-ui/render-pptx/browser";
+import { StaticLayoutEngine, YogaLayoutEngine } from "./layout/index.js";
+import { drawHtmlDocument } from "./render-html/drawing.js";
+import { renderBrowserPptx } from "./render-pptx/browser.js";
 import { renderReactDeck } from "@pptx-ui/react";
-import { CanvasTextMeasurer } from "@pptx-ui/text/canvas";
-import { HeuristicTextMeasurer } from "@pptx-ui/text/heuristic";
+import { CanvasTextMeasurer } from "./text/canvas.js";
+import { HeuristicTextMeasurer } from "./text/heuristic.js";
 import type {
   CompilePresentationOptions,
   LayoutSelection,

@@ -5,10 +5,10 @@
   "title": "Card, Badge and Separator",
   "description": "Copies shadcn-style composable slide parts: Card with CardHeader, CardTitle, CardDescription, CardContent and CardFooter, plus Badge variants and Separator. Every part reads semantic theme tokens.",
   "type": "registry:component",
-  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "dependencies": ["@pptx-ui/core"],
   "files": [
     {
-      "path": "../../packages/components/src/card.tsx",
+      "path": "../../packages/pptx-ui/src/components/card.tsx",
       "target": "components/presentation/card.tsx",
       "type": "registry:component"
     }

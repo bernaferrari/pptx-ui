@@ -5,7 +5,7 @@
   "title": "Zinc theme",
   "description": "A neutral theme after shadcn/ui's zinc palette: white surfaces, hairline borders, small radii. Copied into themes/ as source you own.",
   "type": "registry:theme",
-  "dependencies": ["@pptx-ui/components"],
+  "dependencies": ["pptx-ui"],
   "files": [
     {
       "path": "../../examples/themes/zinc.ts",

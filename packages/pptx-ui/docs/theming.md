@@ -4,7 +4,7 @@
 
 ```tsx
 import { Box, Deck, Slide, Text, token } from "pptx-ui";
-import { importShadcnTheme } from "@pptx-ui/shadcn";
+import { importShadcnTheme } from "pptx-ui/shadcn";
 import css from "./globals.css?raw";
 
 const { theme } = importShadcnTheme(css);
@@ -40,7 +40,7 @@ shadcn color variables, Tailwind v4 `--color-*` aliases and `--radius` / `--radi
 If you author slides with `@pptx-ui/tailwind`, wrap the deck with `themeUtilities(theme)`. It sets the theme and turns every theme color and radius into utilities, including custom ones like `bg-event` and `fill-event`:
 
 ```tsx
-import { Tailwind, themeUtilities } from "@pptx-ui/tailwind/react";
+import { Tailwind, themeUtilities } from "@pptx-ui/react";
 
 <Tailwind config={themeUtilities(theme)}>
   <Deck id="studio">…</Deck>

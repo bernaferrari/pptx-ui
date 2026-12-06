@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM } from "@pptx-ui/core";
 import type { PrimitiveType, RawChild, RawElement, SourceInvocation, SourceLocation } from "@pptx-ui/core";
-import { createElement as createPptxElement } from "@pptx-ui/jsx";
+import { createElement as createPptxElement } from "@pptx-ui/core/jsx";
 import { authoredLocation } from "./jsx-dev-runtime.js";
 import { sanitizeReactSource } from "./source.js";
 

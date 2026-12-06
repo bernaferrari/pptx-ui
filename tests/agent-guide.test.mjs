@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { McpToolHost } from "@pptx-ui/mcp";
 import { DeckSourceLoader } from "@pptx-ui/cli";
 import { normalizeDeck } from "@pptx-ui/core";
-import { Chart, Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Chart, Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
 const bin = fileURLToPath(new URL("../packages/cli/dist/bin.js", import.meta.url));
 const cli = (...args) => execFileSync(process.execPath, [bin, ...args], { encoding: "utf8" });

@@ -18,6 +18,10 @@
     "./tsx-writeback": {
       "types": "./dist/tsx-writeback.d.ts",
       "import": "./dist/tsx-writeback.js"
+    },
+    "./render-image": {
+      "types": "./dist/render-image/index.d.ts",
+      "import": "./dist/render-image/index.js"
     }
   },
   "scripts": {
@@ -25,15 +29,14 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@pptx-ui/components": "workspace:*",
     "@pptx-ui/core": "workspace:*",
-    "@pptx-ui/layout": "workspace:*",
-    "@pptx-ui/render-html": "workspace:*",
-    "@pptx-ui/render-image": "workspace:*",
-    "@pptx-ui/text": "workspace:*",
     "pptx-ui": "workspace:*",
+    "skia-canvas": "^4.0.1",
     "typescript": "7.1.1-rc",
     "yoga-layout": "^3.2.1"
+  },
+  "optionalDependencies": {
+    "sharp": "0.35.6"
   },
   "engines": {
     "node": ">=24.15"

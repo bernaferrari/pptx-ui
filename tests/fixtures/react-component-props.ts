@@ -15,7 +15,7 @@ TextBlock({ id: "headline", children: "Results" } satisfies TextBlockProps);
 FeatureRow({ id: "revenue", mark: "A", title: "Revenue", detail: "Up 12%" } satisfies FeatureRowProps);
 
 import { defineTheme, Text, type TextProps } from "pptx-ui";
-import { Deck, Slide, Text as SemanticText, defineTheme as defineExportTheme } from "@pptx-ui/export";
+import { Deck, Slide, Text as SemanticText, defineTheme as defineExportTheme } from "pptx-ui/export";
 
 const press = defineTheme({ name: "Press", typography: { quote: { italic: true, fontSize: 28 } } });
 const quote = { id: "pull-quote", role: "quote", children: "A good proof." };

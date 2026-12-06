@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 import { revealFrames } from "@pptx-ui/core";
-import { Box, Deck, Slide, Text, compilePresentation, renderToPptx } from "@pptx-ui/export";
+import { Box, Deck, Slide, Text, compilePresentation, renderToPptx } from "pptx-ui/export";
 const options = { layout: "static", text: "heuristic" } as const;
 function fixture(compatibility: "native" | "portable", reveals: string[][]) {
   return Deck({

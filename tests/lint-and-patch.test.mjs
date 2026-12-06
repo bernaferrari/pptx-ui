@@ -8,9 +8,9 @@ import {
   normalizeDeck,
   serializeRawElement,
 } from "@pptx-ui/core";
-import { Box, Deck, Shape, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Box, Deck, Shape, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 function patchSource() {
   return Deck({

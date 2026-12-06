@@ -11,7 +11,7 @@ import {
   serializeRawElement,
   toDeckSpec,
 } from "@pptx-ui/core";
-import { Box, Chart, Deck, Image, Notes, Shape, Slide, Text } from "@pptx-ui/jsx";
+import { Box, Chart, Deck, Image, Notes, Shape, Slide, Text } from "@pptx-ui/core/jsx";
 import {
   Deck as ReactDeck,
   Image as ReactImage,
@@ -19,8 +19,8 @@ import {
   Text as ReactText,
   renderReactDeck,
 } from "@pptx-ui/react";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { renderPresentation } from "pptx-ui/node";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

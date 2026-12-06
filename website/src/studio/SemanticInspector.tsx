@@ -1,4 +1,4 @@
-import { createBrandTheme } from "@pptx-ui/components/themes";
+import { createBrandTheme } from "pptx-ui/components/themes";
 import type { DeckOperation, DeckSpec, DeckSpecNode } from "@pptx-ui/core";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import {

@@ -8,10 +8,10 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { compile } from "@pptx-ui/core";
-import { Box, Chart, Connector, Deck, Group, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
+import { Box, Chart, Connector, Deck, Group, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
 import { renderPresentation } from "pptx-ui/node";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 const deck = Deck({
   id: "smoke-deck",

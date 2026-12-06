@@ -6,27 +6,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "references": [
-    {
-      "path": "../core"
-    },
-    {
-      "path": "../layout"
-    },
-    {
-      "path": "../pptx-ui"
-    },
-    {
-      "path": "../text"
-    },
-    {
-      "path": "../render-html"
-    },
-    {
-      "path": "../render-image"
-    },
-    {
-      "path": "../components"
-    }
-  ]
+  "references": [{ "path": "../core" }, { "path": "../pptx-ui" }]
 }

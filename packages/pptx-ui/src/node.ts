@@ -2,9 +2,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { CompileResult } from "@pptx-ui/core";
-import { compilePresentation, type LayoutSelection, type PresentationInput, type TextSelection } from "@pptx-ui/export";
-import { renderHtml } from "@pptx-ui/render-html";
-import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "@pptx-ui/render-pptx";
+import {
+  compilePresentation,
+  type LayoutSelection,
+  type PresentationInput,
+  type TextSelection,
+} from "./export/index.js";
+import { renderHtml } from "./render-html/index.js";
+import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "./render-pptx/index.js";
 import { createLayoutSnapshot } from "@pptx-ui/core";
 
 export { readGuide, type GuideTopic } from "./guide.js";

@@ -2,8 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { compile } from "@pptx-ui/core";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
+import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
 import { deck } from "../examples/research-deck/dist/deck.js";
 
 const runs = Math.max(5, Number.parseInt(process.env.PPTX_UI_BENCH_RUNS ?? "40", 10));

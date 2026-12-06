@@ -4,7 +4,7 @@ import { cpus, totalmem } from "node:os";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { startStudioServer } from "@pptx-ui/cli";
-import { studioStarterDeckSpec } from "@pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/components";
 import { applyDeckPatch, fromDeckSpec, toDeckSpec } from "@pptx-ui/core";
 
 import type { DeckSpec, RawElement } from "@pptx-ui/core";

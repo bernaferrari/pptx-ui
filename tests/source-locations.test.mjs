@@ -10,10 +10,10 @@ import {
   toDeckSpec,
 } from "@pptx-ui/core";
 import { buildDeck, loadDeckModule } from "@pptx-ui/cli";
-import { Deck, Slide, Text, jsxDEV } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { transformTailwindTree } from "@pptx-ui/tailwind";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Deck, Slide, Text, jsxDEV } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { transformTailwindTree } from "@pptx-ui/core/tailwind";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, resolve } from "node:path";
@@ -162,9 +162,9 @@ test("loadDeckModule keeps portable JSX paths and UTF-16 columns for external so
   try {
     await writeFile(
       resolve(directory, "tsconfig.json"),
-      `// JSONC config\n{"compilerOptions": {"jsxImportSource": "@pptx-ui/jsx",},}\n`,
+      `// JSONC config\n{"compilerOptions": {"jsxImportSource": "@pptx-ui/core",},}\n`,
     );
-    await writeFile(outsidePath, `import { Deck, Slide, Text } from "@pptx-ui/jsx";\n${deckLine}\n`);
+    await writeFile(outsidePath, `import { Deck, Slide, Text } from "@pptx-ui/core/jsx";\n${deckLine}\n`);
     const element = await loadDeckModule(outsidePath);
     assert.equal(element.source?.file, basename(outsidePath));
     const title = element.children[0].children[0];

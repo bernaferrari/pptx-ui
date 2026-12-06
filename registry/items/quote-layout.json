@@ -6,7 +6,7 @@
   "description": "A pull-quote slide with a topic Badge and attribution, and a row of quote cards built from Card, Badge and Separator.",
   "type": "registry:component",
   "registryDependencies": ["zinc-theme"],
-  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx", "@pptx-ui/components"],
+  "dependencies": ["@pptx-ui/core", "pptx-ui"],
   "files": [
     {
       "path": "../../examples/gallery/quote-deck/deck.tsx",

@@ -1,4 +1,4 @@
-/** Convenience re-export. Install @pptx-ui/jsx directly for React-free authoring. */
+/** Convenience re-export of the React-free JSX primitives from `@pptx-ui/core/jsx`. */
 export {
   Box,
   Chart,
@@ -17,4 +17,4 @@ export {
   Table,
   Text,
   ThemeProvider,
-} from "@pptx-ui/jsx";
+} from "@pptx-ui/core/jsx";

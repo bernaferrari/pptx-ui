@@ -5,7 +5,7 @@
 <p align="center">
   <a href="docs/GETTING_STARTED.md">Get started</a> ·
   <a href="examples/gallery">Gallery</a> ·
-  <a href="packages/components/README.md">Components</a> ·
+  <a href="docs/COMPONENTS.md">Components</a> ·
   <a href="packages/mcp/README.md">Agents</a>
 </p>
 
@@ -106,7 +106,7 @@ Run `pnpm website:dev` and open **Try the quarterly review**. Swap in a customer
   </tr>
 </table>
 
-Each deck in [`examples/gallery`](examples/gallery) has its source and a `.pptx` to download. See [every component](packages/components/README.md).
+Each deck in [`examples/gallery`](examples/gallery) has its source and a `.pptx` to download. See [every component](docs/COMPONENTS.md).
 
 ## Docs
 

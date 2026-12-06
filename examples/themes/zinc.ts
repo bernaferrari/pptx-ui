@@ -1,4 +1,4 @@
-import { createBrandTheme, extendTheme } from "@pptx-ui/components";
+import { createBrandTheme, extendTheme } from "pptx-ui/components";
 
 /**
  * A neutral theme after shadcn/ui's zinc palette: white surfaces, hairline

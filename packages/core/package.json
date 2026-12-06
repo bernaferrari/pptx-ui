@@ -1,7 +1,7 @@
 {
   "name": "@pptx-ui/core",
   "version": "0.0.0-alpha.3",
-  "description": "Semantic presentation IR, themes, diagnostics, and compiler contracts for PPTX UI.",
+  "description": "Zero-dependency semantic presentation IR, JSX runtime, Tailwind utility compiler, themes, diagnostics, and testing helpers for PPTX UI.",
   "license": "MIT",
   "files": [
     "dist",
@@ -22,6 +22,26 @@
     "./studio": {
       "types": "./dist/studio.d.ts",
       "import": "./dist/studio.js"
+    },
+    "./jsx": {
+      "types": "./dist/jsx/index.d.ts",
+      "import": "./dist/jsx/index.js"
+    },
+    "./jsx-runtime": {
+      "types": "./dist/jsx/jsx-runtime.d.ts",
+      "import": "./dist/jsx/jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "types": "./dist/jsx/jsx-runtime.d.ts",
+      "import": "./dist/jsx/jsx-runtime.js"
+    },
+    "./tailwind": {
+      "types": "./dist/tailwind/index.d.ts",
+      "import": "./dist/tailwind/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
     }
   },
   "scripts": {

@@ -71,6 +71,6 @@ pnpm exec pptx-ui preview rhythm.tsx
 
 - [Compose a deck](../packages/pptx-ui/docs/authoring.md) with rows, text and slides.
 - [Set up typography](../packages/pptx-ui/docs/typography.md) and [bring a shadcn theme](../packages/pptx-ui/docs/theming.md).
-- [Serve a PowerPoint download](../packages/export/README.md) from a React, Vue, Solid or Angular app.
+- [Serve a PowerPoint download](../packages/pptx-ui/README.md) from a React, Vue, Solid or Angular app.
 - [Edit one slide by ID](../packages/pptx-ui/docs/editing.md) and keep the undo patch.
 - [Give an agent the installed guide](../packages/pptx-ui/docs/llms.txt).

@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const work = await mkdtemp(join(tmpdir(), "pptx-ui-review-"));
 const run = promisify(execFile);
 try {
-  const names = new Set(["@pptx-ui/cli", "@pptx-ui/jsx", "@pptx-ui/core"]);
+  const names = new Set(["@pptx-ui/cli", "@pptx-ui/core/jsx", "@pptx-ui/core"]);
   const dependencies: Record<string, string> = {};
   const archive = new JSZip();
   const date = new Date("1980-01-01T00:00:00Z");

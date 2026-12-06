@@ -7,38 +7,10 @@
   },
   "include": ["src/**/*.ts"],
   "references": [
-    {
-      "path": "../core"
-    },
-    {
-      "path": "../create"
-    },
-    {
-      "path": "../components"
-    },
-    {
-      "path": "../layout"
-    },
-    {
-      "path": "../text"
-    },
-    {
-      "path": "../render-pptx"
-    },
-    {
-      "path": "../render-html"
-    },
-    {
-      "path": "../registry"
-    },
-    {
-      "path": "../testing"
-    },
-    {
-      "path": "../mcp"
-    },
-    {
-      "path": "../pptx-ui"
-    }
+    { "path": "../core" },
+    { "path": "../react" },
+    { "path": "../create" },
+    { "path": "../mcp" },
+    { "path": "../pptx-ui" }
   ]
 }

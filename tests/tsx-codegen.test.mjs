@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { API, JsxEmit, ModuleKind, ScriptTarget } from "typescript/sync";
 import { computeDeckRevision, generatePrimitiveTsx, toDeckSpec } from "@pptx-ui/core";
-import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
+import { Box, Deck, Image, Slide, Text } from "@pptx-ui/core/jsx";
 
 function fixture() {
   return toDeckSpec(
@@ -44,7 +44,7 @@ test("primitive TSX generation is deterministic and semantically round-trips", a
   const second = generatePrimitiveTsx(JSON.parse(JSON.stringify(document)));
   assert.equal(first.ok, true);
   assert.equal(first.code, second.code);
-  assert.match(first.code, /import \{ Box, Deck, Image, Slide, Text \} from "@pptx-ui\/jsx"/u);
+  assert.match(first.code, /import \{ Box, Deck, Image, Slide, Text \} from "@pptx-ui\/core\/jsx"/u);
   assert.match(first.code, /\{"Safe <\/Text> \{copy\}\\u2028next"\}/u);
 
   using compiler = new API();
@@ -53,7 +53,7 @@ test("primitive TSX generation is deterministic and semantically round-trips", a
       target: ScriptTarget.ES2022,
       module: ModuleKind.ESNext,
       jsx: JsxEmit.ReactJSX,
-      jsxImportSource: "@pptx-ui/jsx",
+      jsxImportSource: "@pptx-ui/core",
     },
     fileName: "generated.tsx",
   }).outputText;

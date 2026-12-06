@@ -238,8 +238,8 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
   const body = emit(document.structure.rootId, 0);
   const importList = [...imports].sort().join(", ");
   const code = [
-    "/** @jsxImportSource @pptx-ui/jsx */",
-    `import { ${importList} } from "@pptx-ui/jsx";`,
+    "/** @jsxImportSource @pptx-ui/core */",
+    `import { ${importList} } from "@pptx-ui/core/jsx";`,
     "",
     "export const deck = (",
     body

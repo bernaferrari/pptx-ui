@@ -19,7 +19,7 @@ Product review, 2026-12-01. The best first customer to test with is a team that 
 
 ## The first integration to share
 
-React Email gives an existing application a template and a render function. The equivalent here is a developer adding “Download PowerPoint” to a report their customers already use. The first launch example should show someone changing a week in a dashboard, downloading that week's report, and editing a cell in their presentation app. [React Email introduction](https://react.email/docs/introduction) · [PPTX UI report route](../../packages/export/examples/weekly-report.mjs)
+React Email gives an existing application a template and a render function. The equivalent here is a developer adding “Download PowerPoint” to a report their customers already use. The first launch example should show someone changing a week in a dashboard, downloading that week's report, and editing a cell in their presentation app. [React Email introduction](https://react.email/docs/introduction) · [PPTX UI report route](../../packages/pptx-ui/examples/weekly-report.mjs)
 
 We tried the same route from React 19, Vue 3, Angular 22 and Solid 1 in Chrome. Changing the week changed the total from 500 to 610. All four downloaded identical bytes for the same week, including a native PowerPoint table. The Node server ran from packed packages without React. This tests client integration. React component authoring inside a deck has a separate peer dependency.
 

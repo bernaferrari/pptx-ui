@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
+import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 
@@ -333,7 +333,7 @@ test("compiler canvas selection follows stable IDs and generated TSX remains ava
 
   await page.getByRole("tab", { name: "Code", exact: true }).click();
   await page.getByRole("button", { name: "React", exact: true }).click();
-  await expect(page.getByLabel("Generated React source")).toContainText('from "@pptx-ui/jsx"');
+  await expect(page.getByLabel("Generated React source")).toContainText('from "@pptx-ui/core/jsx"');
   await expect(page.getByRole("button", { name: "Data", exact: true })).toBeEnabled();
 });
 

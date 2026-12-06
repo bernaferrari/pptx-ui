@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
 import { toDeckSpec } from "@pptx-ui/core";
-import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
+import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/core/jsx";
 import { renderPresentation } from "pptx-ui/node";
 import { readOwnedPptx } from "pptx-ui/studio";
 import { startStudioServer } from "@pptx-ui/cli";
@@ -20,7 +20,7 @@ import {
   embedDeckSpecInPptx,
   inspectPptxZip,
   serializeOwnedSourceEnvelope,
-} from "@pptx-ui/render-pptx";
+} from "pptx-ui/render-pptx";
 
 function sourceDocument() {
   return toDeckSpec(

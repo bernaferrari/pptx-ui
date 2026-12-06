@@ -1,7 +1,7 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { startStudioServer } from "@pptx-ui/cli";
-import { studioStarterDeckSpec } from "@pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/components";
 import { applyDeckPatch, fromDeckSpec } from "@pptx-ui/core";
 import { isStudioCompileResponse } from "@pptx-ui/core/studio";
 

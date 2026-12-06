@@ -1,6 +1,6 @@
-/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { Tailwind } from "@pptx-ui/tailwind";
+/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { Tailwind } from "@pptx-ui/core/tailwind";
 
 export const deck = <Tailwind><Deck id="cli-source-deck" layout={{ width: 320, height: 180 }} theme={{ slide: { padding: 0 } }}>
   <Slide id="cli-source-slide" style={{ padding: 0 }}>

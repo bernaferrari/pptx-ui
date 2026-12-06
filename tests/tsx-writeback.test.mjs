@@ -5,13 +5,13 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec, token } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/mcp/tsx-writeback";
-import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "@pptx-ui/components";
+import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "pptx-ui/components";
 
 const relativeFile = "src/deck.tsx";
-const source = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+const source = `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 export const deck = <Deck id="write-deck"><Slide id="write-slide" hidden={false}><Text id="write-title">Original</Text></Slide></Deck>;
 `;
 const hash = createHash("sha256").update(source).digest("hex");
@@ -163,9 +163,9 @@ test("analyzer names non-literal, dynamic-id, component-boundary, stale and mism
 });
 
 test("MetricGrid adapter owns literal invocation text, tone, add, remove and reorder edits", () => {
-  const metricSource = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck } from "@pptx-ui/jsx";
-import { MetricGridSlide } from "@pptx-ui/components";
+  const metricSource = `/** @jsxImportSource @pptx-ui/core */
+import { Deck } from "@pptx-ui/core/jsx";
+import { MetricGridSlide } from "pptx-ui/components";
 export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow="BOARD" title="Metrics" metrics={[{ id: "a", value: "1", label: "Alpha" }, { id: "b", value: "2", label: "Beta", tone: "accent" }]} /></Deck>;
 `;
   const metricHash = createHash("sha256").update(metricSource).digest("hex");
@@ -253,9 +253,9 @@ export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow
 });
 
 test("MetricGrid adapter still maps starter wide reorder and also derives invocation from metric node parents", () => {
-  const metricSource = `/** @jsxImportSource @pptx-ui/jsx */
-import { Deck } from "@pptx-ui/jsx";
-import { MetricGridSlide } from "@pptx-ui/components";
+  const metricSource = `/** @jsxImportSource @pptx-ui/core */
+import { Deck } from "@pptx-ui/core/jsx";
+import { MetricGridSlide } from "pptx-ui/components";
 export const deck = <Deck id="metric-deck"><MetricGridSlide id="metrics" eyebrow="BOARD" title="Metrics" metrics={[{ id: "a", value: "1", label: "Alpha" }, { id: "b", value: "2", label: "Beta" }]} /></Deck>;
 `;
   const metricHash = createHash("sha256").update(metricSource).digest("hex");

@@ -7,8 +7,8 @@ import test from "node:test";
 import JSZip from "jszip";
 import sharp from "sharp";
 import { applyDeckPatch, serializeRawElement, toDeckSpec, toDeckSpecWithSourceMap } from "@pptx-ui/core";
-import { Box, Chart, Deck, Slide, Text, compilePresentation, renderToPptx } from "@pptx-ui/export";
-import { renderChartSvg } from "@pptx-ui/render-html";
+import { Box, Chart, Deck, Slide, Text, compilePresentation, renderToPptx } from "pptx-ui/export";
+import { renderChartSvg } from "pptx-ui/render-html";
 import { DeckSourceLoader } from "../packages/cli/dist/source-loader.js";
 
 const options = { layout: "static", text: "heuristic" } as const;
@@ -82,7 +82,7 @@ test("native JS preview tracks transitive imports and reloads changed values", a
     const data = join(directory, "title.cjs");
     await writeFile(
       entry,
-      `import { Deck, Slide, Text } from ${JSON.stringify(import.meta.resolve("@pptx-ui/jsx"))}; import title from "./report.cjs"; export default Deck({children:Slide({children:Text({children:title})})});`,
+      `import { Deck, Slide, Text } from ${JSON.stringify(import.meta.resolve("@pptx-ui/core/jsx"))}; import title from "./report.cjs"; export default Deck({children:Slide({children:Text({children:title})})});`,
     );
     await writeFile(join(directory, "report.cjs"), 'module.exports = require("./title.cjs");');
     for (const title of ["First result", "New result"]) {

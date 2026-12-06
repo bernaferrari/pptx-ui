@@ -15,8 +15,8 @@ import {
 } from "@pptx-ui/core";
 import { isStudioCompileRequest } from "@pptx-ui/core/studio";
 import { compilePresentation } from "pptx-ui";
-import { Flowchart } from "@pptx-ui/components";
-import { Box, Connector, Deck, Slide } from "@pptx-ui/jsx";
+import { Flowchart } from "pptx-ui/components";
+import { Box, Connector, Deck, Slide } from "@pptx-ui/core/jsx";
 
 const left = { x: 0, y: 100, width: 100, height: 60 };
 const right = { x: 300, y: 100, width: 100, height: 60 };

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compile, defineTheme, normalizeDeck, token } from "@pptx-ui/core";
-import { Box, Deck, Grid, Shape, Slide, Text, ThemeProvider } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Box, Deck, Grid, Shape, Slide, Text, ThemeProvider } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 function findNode(nodes, id) {
   for (const node of nodes) {
@@ -142,7 +142,7 @@ test("Grid expands into deterministic equal columns without adding CSS Grid to t
 
 test("brand themes derive accessible neutral copy and presentation-specific ink tokens", async () => {
   const { colorContrastRatio } = await import("@pptx-ui/core");
-  const { createBrandTheme, themeContrastSummary } = await import("@pptx-ui/components");
+  const { createBrandTheme, themeContrastSummary } = await import("pptx-ui/components");
   const { midnightTheme } = await import("../examples/themes/midnight.ts");
   const theme = createBrandTheme({
     name: "Bright brand",

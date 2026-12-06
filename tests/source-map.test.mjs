@@ -10,7 +10,7 @@ import {
   toDeckSpecWithSourceMap,
   validateSourceMapSpec,
 } from "@pptx-ui/core";
-import { Deck, Slide, Text, jsxDEV } from "@pptx-ui/jsx";
+import { Deck, Slide, Text, jsxDEV } from "@pptx-ui/core/jsx";
 import { Deck as ReactDeck, Slide as ReactSlide, Text as ReactText, renderReactTree } from "@pptx-ui/react";
 
 const fileHash = createHash("sha256").update("fixture source").digest("hex");

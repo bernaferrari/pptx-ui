@@ -5,10 +5,10 @@ import { join } from "node:path";
 import test from "node:test";
 import JSZip from "jszip";
 import { DeckSourceLoader } from "../packages/cli/dist/source-loader.js";
-import { Deck, Slide, Shape } from "@pptx-ui/jsx";
+import { Deck, Slide, Shape } from "@pptx-ui/core/jsx";
 import { defineTheme, resolveColorToken, token } from "@pptx-ui/core";
-import { compileClassName, themeUtilities } from "@pptx-ui/tailwind";
-import { importShadcnTheme } from "@pptx-ui/shadcn";
+import { compileClassName, themeUtilities } from "@pptx-ui/core/tailwind";
+import { importShadcnTheme } from "pptx-ui/shadcn";
 import { readGuide, renderPresentation } from "pptx-ui/node";
 
 const css = `

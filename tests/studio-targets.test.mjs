@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyDeckPatch, compile, DECK_PATCH_SCHEMA_VERSION, toDeckSpec } from "@pptx-ui/core";
-import { Box, Deck, Slide, Text } from "@pptx-ui/jsx";
-import { YogaLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Box, Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { YogaLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import {
   MetricGridSlide,
   composeDocumentForTarget,
   isTargetLayoutId,
   presentationTargets,
   studioStarterDeckSpec,
-} from "@pptx-ui/components";
-import { assertNoTextOverflow, createLayoutSnapshot } from "@pptx-ui/testing";
+} from "pptx-ui/components";
+import { assertNoTextOverflow, createLayoutSnapshot } from "@pptx-ui/core/testing";
 
 const targets = ["wide", "standard", "portrait"];
 const measurer = new HeuristicTextMeasurer();

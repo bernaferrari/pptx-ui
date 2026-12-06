@@ -5,10 +5,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import sharp from "sharp";
 import { compile } from "@pptx-ui/core";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderHtml } from "@pptx-ui/render-html";
-import { renderPptx } from "@pptx-ui/render-pptx";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { renderHtml } from "pptx-ui/render-html";
+import { renderPptx } from "pptx-ui/render-pptx";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { rendererConformanceFixture } from "../tests/fixtures/renderer-conformance.mjs";
 
 const run = promisify(execFile);

@@ -274,7 +274,7 @@ type DeckSource =
 
 async function tsxWriteback(projectRoot: string) {
   const { TsxWritebackService } = await import("./tsx-writeback.js");
-  const { metricGridSourceEditAdapter } = await import("@pptx-ui/components");
+  const { metricGridSourceEditAdapter } = await import("pptx-ui/components");
   return {
     service: new TsxWritebackService({ projectRoot }),
     patternAdapters: [metricGridSourceEditAdapter],
@@ -604,8 +604,8 @@ export class McpToolHost {
     const key = `${deck.document.provenance.revision}|${engines.text}|${engines.layout}`;
     const cached = deck.compiled.get(key);
     if (cached) return cached;
-    const { StaticLayoutEngine, YogaLayoutEngine } = await import("@pptx-ui/layout");
-    const { HeuristicTextMeasurer, SkiaTextMeasurer } = await import("@pptx-ui/text");
+    const { StaticLayoutEngine, YogaLayoutEngine } = await import("pptx-ui/layout");
+    const { HeuristicTextMeasurer, SkiaTextMeasurer } = await import("pptx-ui/text");
     let layoutEngine;
     if (engines.layout === "static") {
       layoutEngine = new StaticLayoutEngine();
@@ -988,14 +988,14 @@ export class McpToolHost {
     };
     if (format === "layout") return ok({ ...base, nodes: slide.nodes.map(layoutTree) });
     if (format === "html") {
-      const { renderHtmlDocument } = await import("@pptx-ui/render-html");
+      const { renderHtmlDocument } = await import("pptx-ui/render-html");
       const html = await renderHtmlDocument(
         { ...compiled.deck, slides: [slide] },
         { diagnostics, cwd: this.workspace.root, embedImages: true, showFrames },
       );
       return ok({ ...base, html });
     }
-    const { renderSlideImage } = await import("@pptx-ui/render-image");
+    const { renderSlideImage } = await import("./render-image/index.js");
     const image = await renderSlideImage(compiled.deck, slideId, { scale, cwd: this.workspace.root, showFrames });
     return ok(
       {

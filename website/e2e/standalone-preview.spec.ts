@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { compile } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderHtml } from "@pptx-ui/render-html";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { renderHtml } from "pptx-ui/render-html";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 test("standalone preview uses the available width with a short slide title", async ({ page }, testInfo) => {
   const source = Deck({

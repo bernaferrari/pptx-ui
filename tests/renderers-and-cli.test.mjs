@@ -7,11 +7,11 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { compile } from "@pptx-ui/core";
-import { Box, Deck, Image, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
-import { renderHtml } from "@pptx-ui/render-html";
-import { prepareImage, renderPptx } from "@pptx-ui/render-pptx";
+import { Box, Deck, Image, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
+import { renderHtml } from "pptx-ui/render-html";
+import { prepareImage, renderPptx } from "pptx-ui/render-pptx";
 import { buildDeck, lintDeckModule, startDevServer, validateRegistry } from "@pptx-ui/cli";
 import { renderPresentation } from "pptx-ui/node";
 

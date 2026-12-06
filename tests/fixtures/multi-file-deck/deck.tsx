@@ -1,5 +1,5 @@
-/** @jsxImportSource @pptx-ui/jsx */
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { StatCard } from "./components/stat-card.tsx";
 import { accentColor } from "./theme.ts";
 

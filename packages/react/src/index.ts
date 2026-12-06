@@ -24,7 +24,7 @@ import type {
   ThemeOverride,
   ThemeScopeProps,
 } from "@pptx-ui/core";
-import { createElement as createPptxElement } from "@pptx-ui/jsx";
+import { createElement as createPptxElement } from "@pptx-ui/core/jsx";
 import { reactTreeEvaluator, sanitizeReactSource, unsupportedHtmlElement } from "./evaluator.js";
 
 const HOST = Symbol.for("pptx-ui.react-host");
@@ -381,3 +381,6 @@ export function renderReactTree(element: unknown): RawElement {
 export function renderReactDeck(element: unknown): DeckSpec {
   return toDeckSpec(renderReactTree(element), { source: "react" });
 }
+
+export { Tailwind, themeUtilities } from "./tailwind.js";
+export type { TailwindConfig } from "@pptx-ui/core/tailwind";

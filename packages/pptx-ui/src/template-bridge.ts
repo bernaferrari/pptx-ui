@@ -22,7 +22,7 @@ import {
   type TemplatePreservationReport,
   type TemplateSpec,
 } from "@pptx-ui/core/studio";
-import { inspectPptxZip, type OwnedPptxSafetyLimits } from "@pptx-ui/render-pptx";
+import { inspectPptxZip, type OwnedPptxSafetyLimits } from "pptx-ui/render-pptx";
 
 const OFFICE_KIT_VERSION = "0.30.0" as const;
 const EMU_PER_POINT = 12_700;

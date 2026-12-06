@@ -6,15 +6,15 @@
   "description": "Copies the slide-pattern collection containing a polished metric grid and its dependencies.",
   "type": "registry:component",
   "registryDependencies": ["base-primitives"],
-  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "dependencies": ["@pptx-ui/core"],
   "files": [
     {
-      "path": "../../packages/components/src/blocks.tsx",
+      "path": "../../packages/pptx-ui/src/components/blocks.tsx",
       "target": "components/presentation/blocks.tsx",
       "type": "registry:component"
     },
     {
-      "path": "../../packages/components/src/target-composition.ts",
+      "path": "../../packages/pptx-ui/src/components/target-composition.ts",
       "target": "components/presentation/target-composition.ts",
       "type": "registry:lib"
     }

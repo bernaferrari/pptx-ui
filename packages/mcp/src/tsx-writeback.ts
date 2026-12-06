@@ -123,7 +123,7 @@ function targetIdOf(operation: DeckOperation): string {
   return operation.type === "insert-child" ? operation.parentId : operation.targetId;
 }
 
-const primitiveModules = new Set(["pptx-ui", "pptx-ui/jsx", "@pptx-ui/jsx", "@pptx-ui/react"]);
+const primitiveModules = new Set(["pptx-ui", "pptx-ui/jsx", "@pptx-ui/core/jsx", "@pptx-ui/react"]);
 
 function importedPrimitives(sourceFile: SourceFile): Map<string, PrimitiveType> {
   const imports = new Map<string, PrimitiveType>();

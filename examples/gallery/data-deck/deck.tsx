@@ -1,8 +1,8 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 import type { RawElement } from "@pptx-ui/core";
 import { token } from "@pptx-ui/core";
-import { Chart, Column, Deck, Row, Slide, Table, Text } from "@pptx-ui/jsx";
-import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@pptx-ui/components";
+import { Chart, Column, Deck, Row, Slide, Table, Text } from "@pptx-ui/core/jsx";
+import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "pptx-ui/components";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const stats = [

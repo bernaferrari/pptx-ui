@@ -1,6 +1,6 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 import type { RawElement } from "@pptx-ui/core";
-import { Chart, Deck, Image, Slide, Table, Text } from "@pptx-ui/jsx";
+import { Chart, Deck, Image, Slide, Table, Text } from "@pptx-ui/core/jsx";
 
 export interface Review {
   company: string;

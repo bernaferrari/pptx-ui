@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
-import type { RegistryIndex, RegistryItem } from "@pptx-ui/registry";
+import type { RegistryIndex, RegistryItem } from "@pptx-ui/cli/registry";
 
 const root = resolve(import.meta.dirname, "..");
 const catalog = resolve(root, "registry/registry.json");

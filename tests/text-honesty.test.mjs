@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer, SkiaTextMeasurer, wrapText } from "@pptx-ui/text";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer, SkiaTextMeasurer, wrapText } from "pptx-ui/text";
 
 const baseStyle = {
   fontFamily: "Arial",
@@ -245,7 +245,7 @@ test("custom text roles inherit scoped body typography and accept local override
 
 test("Skia measures an installed family directly and gives an explicit alias precedence", async () => {
   const { createRequire } = await import("node:module");
-  const { Canvas, FontLibrary } = createRequire(import.meta.resolve("@pptx-ui/text"))("skia-canvas");
+  const { Canvas, FontLibrary } = createRequire(import.meta.resolve("pptx-ui/text"))("skia-canvas");
   const family = FontLibrary.families.find((name) => !name.startsWith("Liberation ")) ?? FontLibrary.families[0];
   assert.ok(family, "Skia needs at least one installed family for native text measurement");
   const sample = "Proof 104";

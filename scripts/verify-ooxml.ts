@@ -6,9 +6,9 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import JSZip from "jszip";
 import { compile } from "@pptx-ui/core";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderPptxBytes } from "@pptx-ui/render-pptx";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { renderPptxBytes } from "pptx-ui/render-pptx";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { rendererConformanceFixture } from "../tests/fixtures/renderer-conformance.mjs";
 
 const schemaUrl = "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip";

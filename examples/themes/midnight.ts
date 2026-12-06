@@ -1,4 +1,4 @@
-import { createBrandTheme } from "@pptx-ui/components";
+import { createBrandTheme } from "pptx-ui/components";
 
 /** Dark navy slides with light ink and a mint primary. This file is yours to change. */
 export const midnightTheme = createBrandTheme({

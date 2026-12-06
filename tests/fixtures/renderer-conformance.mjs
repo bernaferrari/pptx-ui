@@ -1,4 +1,4 @@
-import { Box, Chart, Deck, Image, Line, Notes, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
+import { Box, Chart, Deck, Image, Line, Notes, Shape, Slide, Table, Text } from "@pptx-ui/core/jsx";
 
 export function rendererConformanceFixture() {
   const shapes = ["rect", "roundRect", "ellipse", "triangle", "diamond", "hexagon", "arc", "chevron"];

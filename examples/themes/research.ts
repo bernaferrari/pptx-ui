@@ -1,4 +1,4 @@
-import { createBrandTheme } from "@pptx-ui/components";
+import { createBrandTheme } from "pptx-ui/components";
 
 /** Light gray paper, navy ink and a teal primary, for talks and briefings. This file is yours to change. */
 export const researchTheme = createBrandTheme({

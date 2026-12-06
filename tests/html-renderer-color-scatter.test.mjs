@@ -10,10 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { compile, token } from "@pptx-ui/core";
-import { Box, Chart, Connector, Deck, Slide } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderHtml } from "@pptx-ui/render-html";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Box, Chart, Connector, Deck, Slide } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { renderHtml } from "pptx-ui/render-html";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 
 const deck = Deck({
   id: "html-fix-deck",

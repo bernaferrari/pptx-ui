@@ -6,16 +6,7 @@
   "description": "Copies the complete eight-slide alpha showcase, optional Tailwind authoring example and compatibility asset as an editable starter.",
   "type": "registry:example",
   "registryDependencies": ["base-primitives", "evidence-gap-contribution", "agent-rules"],
-  "dependencies": [
-    "@pptx-ui/core",
-    "@pptx-ui/jsx",
-    "@pptx-ui/components",
-    "@pptx-ui/layout",
-    "@pptx-ui/text",
-    "@pptx-ui/render-pptx",
-    "@pptx-ui/render-html",
-    "@pptx-ui/tailwind"
-  ],
+  "dependencies": ["@pptx-ui/core", "pptx-ui"],
   "files": [
     {
       "path": "../../examples/research-deck/src/deck.tsx",

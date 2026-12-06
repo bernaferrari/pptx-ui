@@ -1,8 +1,8 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 import type { RawElement } from "@pptx-ui/core";
 import { token } from "@pptx-ui/core";
-import { Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/jsx";
-import { Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "@pptx-ui/components";
+import { Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/core/jsx";
+import { Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "pptx-ui/components";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const rounds = [

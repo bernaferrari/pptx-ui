@@ -5,15 +5,15 @@
   "title": "Presentation primitives",
   "description": "Copies the polished source-owned presentation primitives and content-budget utilities into the consumer project.",
   "type": "registry:component",
-  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "dependencies": ["@pptx-ui/core"],
   "files": [
     {
-      "path": "../../packages/components/src/primitives.tsx",
+      "path": "../../packages/pptx-ui/src/components/primitives.tsx",
       "target": "components/presentation/primitives.tsx",
       "type": "registry:component"
     },
     {
-      "path": "../../packages/components/src/budget.ts",
+      "path": "../../packages/pptx-ui/src/components/budget.ts",
       "target": "components/presentation/budget.ts",
       "type": "registry:lib"
     }

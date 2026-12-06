@@ -1,5 +1,5 @@
-/** @jsxImportSource @pptx-ui/jsx */
-import { Column, Text } from "@pptx-ui/jsx";
+/** @jsxImportSource @pptx-ui/core */
+import { Column, Text } from "@pptx-ui/core/jsx";
 import type { RawElement } from "@pptx-ui/core";
 import { themeLabel } from "../theme.ts";
 

@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyDeckPatch, compile, computeDeckRevision, DECK_PATCH_SCHEMA_VERSION } from "@pptx-ui/core";
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import {
   assertNoDiagnostics,
   assertNoTextOverflow,
   createLayoutSnapshot,
   diffLayoutSnapshots,
   findLayoutNode,
-} from "@pptx-ui/testing";
+} from "@pptx-ui/core/testing";
 
 function compileSource(source: Parameters<typeof compile>[0]) {
   return compile(source, {

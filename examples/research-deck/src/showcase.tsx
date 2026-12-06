@@ -1,17 +1,9 @@
-/** @jsxImportSource @pptx-ui/jsx */
+/** @jsxImportSource @pptx-ui/core */
 // Product-demo slides used only by this showcase deck. They carry PPTX UI's own
 // copy, so they live here rather than in the reusable @pptx-ui/components library.
 import { token, type RawElement } from "@pptx-ui/core";
-import { Box, Chart, Column, Image, Row, Shape, Slide, Table, Text } from "@pptx-ui/jsx";
-import {
-  CodeBlock,
-  FeatureRow,
-  Pill,
-  SlideFooter,
-  SlideHeader,
-  Surface,
-  type PatternFooter,
-} from "@pptx-ui/components";
+import { Box, Chart, Column, Image, Row, Shape, Slide, Table, Text } from "@pptx-ui/core/jsx";
+import { CodeBlock, FeatureRow, Pill, SlideFooter, SlideHeader, Surface, type PatternFooter } from "pptx-ui/components";
 
 function patternFooter(id: string, footer: PatternFooter | undefined): RawElement | null {
   if (!footer?.left && !footer?.right) return null;

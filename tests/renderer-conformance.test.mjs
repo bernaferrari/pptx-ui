@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "@pptx-ui/core";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
-import { renderHtml } from "@pptx-ui/render-html";
-import { renderPptx } from "@pptx-ui/render-pptx";
-import { HeuristicTextMeasurer } from "@pptx-ui/text";
+import { StaticLayoutEngine } from "pptx-ui/layout";
+import { renderHtml } from "pptx-ui/render-html";
+import { renderPptx } from "pptx-ui/render-pptx";
+import { HeuristicTextMeasurer } from "pptx-ui/text";
 import { rendererConformanceFixture } from "./fixtures/renderer-conformance.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));

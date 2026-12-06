@@ -5,7 +5,7 @@ import test from "node:test";
 import { loadDeckModule } from "@pptx-ui/cli";
 import { compilePresentation } from "pptx-ui";
 
-const readme = fileURLToPath(new URL("../packages/components/README.md", import.meta.url));
+const readme = fileURLToPath(new URL("../docs/COMPONENTS.md", import.meta.url));
 
 // Every semantic-JSX deck in the components README must compile without
 // errors or warnings, so a renamed or removed component cannot leave a
@@ -15,7 +15,7 @@ test("components README deck examples compile", async () => {
   const blocks = [...markdown.matchAll(/```tsx\n([\s\S]*?)```/gu)]
     .map((match) => match[1] ?? "")
     .filter(
-      (source) => source.startsWith("/** @jsxImportSource @pptx-ui/jsx */") && source.includes("export const deck"),
+      (source) => source.startsWith("/** @jsxImportSource @pptx-ui/core */") && source.includes("export const deck"),
     );
   assert.ok(blocks.length >= 3, "the README keeps its card, flowchart and pattern examples");
   for (const [index, source] of blocks.entries()) {

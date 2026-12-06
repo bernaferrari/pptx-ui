@@ -17,7 +17,7 @@ Both commands generate `package.json`, `deck.tsx`, `tsconfig.json`, `.gitignore`
 ## Library API
 
 ```ts
-import { scaffoldDeckProject } from "@pptx-ui/create";
+import { scaffoldDeckProject } from "create-pptx-ui";
 
 const result = await scaffoldDeckProject({
   name: "my-deck",

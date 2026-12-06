@@ -16,6 +16,9 @@ function invariant(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
+const isWorkspacePackage = (name: string) =>
+  name === "pptx-ui" || name === "create-pptx-ui" || name.startsWith("@pptx-ui/");
+
 try {
   await mkdir(packedDirectory, { recursive: true });
   const packageDirectories = (await readdir(resolve(root, "packages"), { withFileTypes: true }))
@@ -29,8 +32,7 @@ try {
     const packageJson = JSON.parse(await readFile(resolve(directory, "package.json"), "utf8"));
     if (packageJson.private === true) continue;
     invariant(
-      typeof packageJson.name === "string" &&
-        (packageJson.name === "pptx-ui" || packageJson.name.startsWith("@pptx-ui/")),
+      typeof packageJson.name === "string" && isWorkspacePackage(packageJson.name),
       `Unexpected package name in ${directory}.`,
     );
     invariant(
@@ -65,10 +67,9 @@ try {
       ]) {
         invariant(listing.includes(`package/docs/${file}`), `Missing installed agent guide ${file}.`);
       }
-    }
-    if (packageJson.name === "@pptx-ui/shadcn")
       invariant(listing.includes("package/css-raw.d.ts"), "Packed CSS import declarations are missing.");
-    if (packageJson.name === "@pptx-ui/create")
+    }
+    if (packageJson.name === "create-pptx-ui")
       invariant(listing.includes("package/templates/AGENTS.md"), "Missing scaffold agent instructions.");
     invariant(
       !listing.includes("node_modules") && !listing.includes(".tsbuildinfo"),
@@ -104,7 +105,7 @@ try {
       seen.add(current);
       const manifest = packedByName.get(current)?.manifest;
       for (const dependency of Object.keys(manifest?.dependencies ?? {})) {
-        if (dependency === "pptx-ui" || dependency.startsWith("@pptx-ui/")) visit(dependency);
+        if (isWorkspacePackage(dependency)) visit(dependency);
       }
     };
     visit(name);
@@ -128,10 +129,10 @@ try {
     for (const dependency of closure) {
       const manifest = packedByName.get(dependency)?.manifest;
       for (const [name, range] of Object.entries(manifest?.dependencies ?? {})) {
-        if (!(name === "pptx-ui" || name.startsWith("@pptx-ui/"))) isolatedDependencies[name] = range;
+        if (!isWorkspacePackage(name)) isolatedDependencies[name] = range;
       }
       for (const [name, range] of Object.entries(manifest?.peerDependencies ?? {})) {
-        if (!(name === "pptx-ui" || name.startsWith("@pptx-ui/"))) isolatedDependencies[name] = range;
+        if (!isWorkspacePackage(name)) isolatedDependencies[name] = range;
       }
     }
     await writeFile(
@@ -167,32 +168,16 @@ try {
         import { createRequire } from "node:module";
         await import("pptx-ui");
         const fromNode = createRequire(import.meta.resolve("pptx-ui"));
-        const fromRenderer = createRequire(import.meta.resolve("@pptx-ui/render-pptx"));
+        const fromRenderer = createRequire(import.meta.resolve("pptx-ui/render-pptx"));
         assert.throws(() => fromNode.resolve("typescript/sync"), { code: "MODULE_NOT_FOUND" });
         assert.equal(fromRenderer.cache[fromRenderer.resolve("sharp")], undefined, "Eager image processor");
-      `,
-        ],
-        { cwd: isolatedDirectory },
-      );
-    }
-    if (packageJson.name === "@pptx-ui/export") {
-      await run(
-        process.execPath,
-        [
-          "--input-type=module",
-          "-e",
-          `
-        import assert from "node:assert/strict";
-        import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
-        for (const framework of ["react", "react-dom", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
-          assert.throws(() => import.meta.resolve(framework), { code: "ERR_MODULE_NOT_FOUND" });
-        }
+        const { Deck, Slide, Text, renderToPptx } = await import("pptx-ui/export");
         const deck = Deck({ id: "report", children: Slide({ id: "overview",
           children: Text({ id: "headline", role: "title", children: "Weekly report" }) }) });
         const { bytes, mediaType } = await renderToPptx(deck, { text: "heuristic" });
         assert.equal(Buffer.from(bytes.subarray(0, 2)).toString(), "PK");
         assert.equal(new Response(bytes, { headers: { "Content-Type": mediaType } }).headers.get("Content-Type"), mediaType);
-        await import("./node_modules/@pptx-ui/export/examples/weekly-report.mjs");
+        await import("./node_modules/pptx-ui/examples/weekly-report.mjs");
       `,
         ],
         { cwd: isolatedDirectory },
@@ -207,7 +192,12 @@ try {
           `
         import assert from "node:assert/strict";
         import { createDeckSpec } from "@pptx-ui/core";
-        assert.throws(() => import.meta.resolve("react"), { code: "ERR_MODULE_NOT_FOUND" });
+        await import("@pptx-ui/core/jsx");
+        await import("@pptx-ui/core/tailwind");
+        await import("@pptx-ui/core/testing");
+        for (const framework of ["react", "react-dom", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
+          assert.throws(() => import.meta.resolve(framework), { code: "ERR_MODULE_NOT_FOUND" });
+        }
         const spec = createDeckSpec({ type: "deck", props: { id: "clean" }, children: [
           { type: "slide", props: { id: "one" }, children: [
             { type: "text", props: { id: "title" }, children: ["Editable"] }
@@ -245,7 +235,7 @@ try {
   await writeFile(
     resolve(consumerDirectory, "smoke.mjs"),
     `
-import { Deck, Slide, Text } from "@pptx-ui/jsx";
+import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import {
   Deck as ReactDeck,
   MetricCard as ReactMetricCard,

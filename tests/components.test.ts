@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { toDeckSpec } from "@pptx-ui/core";
-import { Deck } from "@pptx-ui/jsx";
-import { MetricGridSlide, SlideFooter, SlideHeader } from "@pptx-ui/components";
+import { Deck } from "@pptx-ui/core/jsx";
+import { MetricGridSlide, SlideFooter, SlideHeader } from "pptx-ui/components";
 
 function metricSlide(metrics: Parameters<typeof MetricGridSlide>[0]["metrics"]) {
   return MetricGridSlide({

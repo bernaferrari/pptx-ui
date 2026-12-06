@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Canvas } from "skia-canvas";
 import * as nodeBuild from "pptx-ui";
-import { CanvasTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
+import { CanvasTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
 
 const browserBuild = await import(new URL("../packages/pptx-ui/dist/browser.js", import.meta.url).href);
 

@@ -30,7 +30,7 @@ test("loadDeckModule rejects relative TSX imports instead of silently dropping t
   const path = resolve(directory, "split.tsx");
   await writeFile(
     path,
-    `/** @jsxImportSource @pptx-ui/jsx */\nimport { Deck } from "@pptx-ui/jsx";\nimport { extra } from "./extra.tsx";\nexport const deck = extra ?? Deck({ id: "split" });\n`,
+    `/** @jsxImportSource @pptx-ui/core */\nimport { Deck } from "@pptx-ui/core/jsx";\nimport { extra } from "./extra.tsx";\nexport const deck = extra ?? Deck({ id: "split" });\n`,
     "utf8",
   );
   await assert.rejects(() => loadDeckModule(path), /one source file|compiled JavaScript|extra\.tsx/u);

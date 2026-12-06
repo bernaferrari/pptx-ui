@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyDeckPatch } from "@pptx-ui/core";
 import { createSetPropsPatch } from "./patches";
-import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
+import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
 import { studioTestDocument } from "./test-fixture";
 import { inspectorLayoutKicker } from "./layout-mode";
 

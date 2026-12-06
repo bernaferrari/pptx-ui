@@ -1,5 +1,5 @@
-import { composeDocumentForTarget } from "@pptx-ui/components";
-import { studioStarterDeckSpec } from "@pptx-ui/components/studio-starter";
+import { composeDocumentForTarget } from "pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
 import { applyDeckPatch, type DeckSpec, type SourceMapSpec } from "@pptx-ui/core";
 import {
   createMemoryStudioMetricsSink,
@@ -591,7 +591,7 @@ describe("DeckSpec-backed editor", () => {
       document,
       target: "portrait" as const,
       revision: document.provenance.revision,
-      generator: { package: "@pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
+      generator: { package: "pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
       slideCount: 2,
     }));
     const onToast = vi.fn();
@@ -1660,7 +1660,7 @@ describe("DeckSpec-backed editor", () => {
     expect(await screen.findByText(/Generated TSX only —/u)).toHaveTextContent("NON_LITERAL");
     await user.click(screen.getByRole("tab", { name: "Code" }));
     await user.click(await screen.findByRole("button", { name: "React" }));
-    expect(screen.getByLabelText("Generated React source")).toHaveTextContent('from "@pptx-ui/jsx"');
+    expect(screen.getByLabelText("Generated React source")).toHaveTextContent('from "@pptx-ui/core/jsx"');
     expect(screen.getByRole("button", { name: "Data" })).toBeEnabled();
   });
 

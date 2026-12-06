@@ -5,7 +5,7 @@
   "title": "Midnight theme",
   "description": "Dark navy slides with light ink and a mint primary. Copied into themes/ as source you own.",
   "type": "registry:theme",
-  "dependencies": ["@pptx-ui/components"],
+  "dependencies": ["pptx-ui"],
   "files": [
     {
       "path": "../../examples/themes/midnight.ts",

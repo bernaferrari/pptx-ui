@@ -6,11 +6,11 @@ import { join } from "node:path";
 import sharp from "sharp";
 import JSZip from "jszip";
 import { compile } from "@pptx-ui/core";
-import { Box, Chart, Deck, Image, Slide, Table, Text } from "@pptx-ui/jsx";
-import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
-import { renderHtml } from "@pptx-ui/render-html";
-import { renderPptx } from "@pptx-ui/render-pptx";
-import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
+import { Box, Chart, Deck, Image, Slide, Table, Text } from "@pptx-ui/core/jsx";
+import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
+import { renderHtml } from "pptx-ui/render-html";
+import { renderPptx } from "pptx-ui/render-pptx";
+import { HeuristicTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
 
 function layout(children, compatibility = "portable") {
   return compile(
