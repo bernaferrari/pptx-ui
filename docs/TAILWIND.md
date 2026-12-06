@@ -1,6 +1,6 @@
 # Optional Tailwind authoring
 
-PPTX UI supports an optional Tailwind-like authoring layer through `@pptx-ui/tailwind`.
+PPTX UI supports an optional Tailwind-like authoring layer (`<Tailwind>` from `pptx-ui`, `@pptx-ui/react`, or `@pptx-ui/core/tailwind`).
 It is intentionally a **presentation-safe utility compiler**, not a browser CSS runtime.
 
 The goal is to preserve the useful ergonomics of Tailwind—compact utility strings,
@@ -46,7 +46,7 @@ without introducing a browser renderer or CSS cascade.
 
 ## Bring a shadcn theme
 
-To expose a theme's colors and radii as utilities, wrap the deck with `themeUtilities(theme)`. To reuse an app's shadcn/ui palette, read it with `@pptx-ui/shadcn` first. The React entry point for the wrapper is `@pptx-ui/tailwind/react`. See the [runnable example and supported variables](../packages/pptx-ui/docs/theming.md) or run `pptx-ui guide theming`.
+To expose a theme's colors and radii as utilities, wrap the deck with `themeUtilities(theme)`. To reuse an app's shadcn/ui palette, read it with `pptx-ui/shadcn` first. In React, import `Tailwind` and `themeUtilities` directly from `pptx-ui` (or `@pptx-ui/react`). See the [runnable example and supported variables](../packages/pptx-ui/docs/theming.md) or run `pptx-ui guide theming`.
 
 ## The contract
 

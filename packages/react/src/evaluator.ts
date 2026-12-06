@@ -272,7 +272,7 @@ function wrapNode(
   slotKey?: string | number,
 ): ReactNode {
   if (value === null || value === undefined || typeof value === "boolean") return null;
-  if (typeof value === "string" || typeof value === "number") {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint") {
     return createElement(EmitText, {
       ...(slotKey === undefined ? {} : { key: slotKey }),
       session,

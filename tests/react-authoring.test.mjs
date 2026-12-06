@@ -437,10 +437,12 @@ test("supports React 19 Context, Context.Consumer, use(Context), useReducer, and
         ReactSlide,
         { id: "modern-hooks-slide" },
         createElement(ToneContext, { value: "editorial" }, createElement(ConsumerBody)),
+        createElement(ReactText, { id: "bigint-text" }, 42n),
       ),
     ),
   );
   assert.equal(document.data["modern-hooks-text"], "editorial:editorial:7:true");
+  assert.equal(document.data["bigint-text"], "42");
 });
 
 test("React.lazy and conditional render-phase state updates fail explicitly", () => {

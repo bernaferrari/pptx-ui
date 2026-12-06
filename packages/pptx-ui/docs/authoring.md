@@ -1,6 +1,6 @@
 # Author a deck
 
-Keep the existing deck's authoring runtime. In a React 19.3 project, import deck primitives and slide patterns from `pptx-ui`. A file starting with `/** @jsxImportSource @pptx-ui/core */` uses semantic JSX. In that file, import primitives from `@pptx-ui/jsx` and patterns from `@pptx-ui/components`.
+Keep the existing deck's authoring runtime. In a React 18 or 19 project, import deck primitives, `<Tailwind>`, and slide patterns from `pptx-ui`. A file starting with `/** @jsxImportSource @pptx-ui/core */` uses semantic JSX. In that file, import primitives from `@pptx-ui/core/jsx` and patterns from `pptx-ui/components`.
 
 ## Choose a starting point
 

@@ -94,7 +94,7 @@ function assertClassNameResolved(
   if (typeof props.className === "string" && props.className.trim().length > 0) {
     throw new AuthoringError(
       `<${type}> received className="${props.className}" but no utility-style adapter resolved it. ` +
-        `Wrap the deck in <Tailwind> from @pptx-ui/tailwind or remove className.`,
+        `Wrap the deck in <Tailwind> from "pptx-ui" (or "@pptx-ui/react" / "@pptx-ui/core/tailwind") or remove className.`,
       {
         element: type,
         ...(props.id === undefined ? {} : { id: props.id }),

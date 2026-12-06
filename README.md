@@ -57,9 +57,13 @@ npx pptx-ui build deck.tsx --out dist
 The same deck becomes a file anywhere: a server route, a script or a button in the browser.
 
 ```ts
-import { toPptx } from "pptx-ui";
+import { render, toPptx, toPptxResponse } from "pptx-ui";
 
-const bytes = await toPptx(deck); // a .pptx, ready to send or download
+const bytes = await render(deck); // editable .pptx bytes (same as toPptx(deck))
+const html = await render(deck, { html: true }); // standalone HTML preview
+
+// Or return directly from a Next.js, Hono, Remix, Bun, Deno, or Cloudflare route:
+export const GET = () => toPptxResponse(deck, { filename: "review.pptx" });
 ```
 
 ## Why PPTX UI

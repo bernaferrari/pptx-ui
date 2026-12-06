@@ -1,14 +1,14 @@
-# @pptx-ui/components
+# Components
 
 Slide parts, patterns and themes that export as native, editable PowerPoint objects. The model is shadcn/ui: small parts that read semantic theme tokens, take a `variant` instead of literal colors, and compose freely. Copy any of them into your project from the registry when you want to own the source.
 
 ## Choose an entry point
 
-| How you write the deck     | Where to import components                                                                |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| React 19.3 in a Node build | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`. |
-| React 19.3                 | Import primitives, components and their prop types from `pptx-ui`.                        |
-| Semantic JSX               | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes.   |
+| How you write the deck     | Where to import components                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------- |
+| React 19.3 in a Node build | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`.   |
+| React 19.3                 | Import primitives, components and their prop types from `pptx-ui`.                          |
+| Semantic JSX               | `@pptx-ui/core/jsx` for deck primitives and `pptx-ui/components` for components and themes. |
 
 Both entry points produce the same deck tree and the same IDs.
 
@@ -164,7 +164,7 @@ That writes `themes/zinc.ts`. Import it and pass it to the deck: `<Deck theme={z
 | `research-theme` | Light gray paper with navy ink, for talks and briefings   |
 | `midnight-theme` | Dark navy slides with light ink                           |
 
-To start from your own colors, build a theme with `createBrandTheme({ primary, background, … })`. It derives readable text and border colors for you. Components read semantic tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To reuse your app's shadcn/ui palette, see [`@pptx-ui/shadcn`](../packages/pptx-ui/docs/theming.md).
+To start from your own colors, build a theme with `createBrandTheme({ primary, background, … })`. It derives readable text and border colors for you. Components read semantic tokens such as `colors.card`, `colors.border` and `colors.mutedForeground`, so switching the deck's theme restyles every part. To reuse your app's shadcn/ui palette, see [`pptx-ui/shadcn`](../packages/pptx-ui/docs/theming.md).
 
 ## Own the source
 

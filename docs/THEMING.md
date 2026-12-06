@@ -276,7 +276,7 @@ Recipes return plain style objects. Consumers own the source and can change them
 
 ## Tailwind utilities share the same theme
 
-`@pptx-ui/tailwind` is a syntax adapter over this semantic theme, not a separate color system. The built-in point-based preset maps familiar utilities to token references:
+`<Tailwind>` (`@pptx-ui/core/tailwind`, re-exported from `pptx-ui` and `@pptx-ui/react`) is a syntax adapter over this semantic theme, not a separate color system. The built-in point-based preset maps familiar utilities to token references:
 
 ```text
 bg-background        → token("colors.background")

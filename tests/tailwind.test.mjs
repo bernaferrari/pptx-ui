@@ -124,7 +124,7 @@ test("className without the Tailwind wrapper is rejected instead of silently ign
     }),
   });
 
-  assert.throws(() => normalizeDeck(source), /Wrap the deck in <Tailwind> from @pptx-ui\/tailwind/iu);
+  assert.throws(() => normalizeDeck(source), /Wrap the deck in <Tailwind> from "pptx-ui"/iu);
 });
 
 test("the zero-dependency JSX runtime resolves a whole Tailwind subtree", () => {

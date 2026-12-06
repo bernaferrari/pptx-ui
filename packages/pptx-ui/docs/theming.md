@@ -1,6 +1,6 @@
 # Use your app's shadcn palette
 
-`@pptx-ui/shadcn` reads the stylesheet your shadcn/ui app already has and turns it into a deck theme. Your slides then use the same colors and radii as your product. Add it to the deck project and point the import at the CSS file with your `:root` (and optional `.dark`) variables. The PPTX UI CLI reads a relative `.css?raw` import as text and reloads the preview when it changes.
+`pptx-ui/shadcn` reads the stylesheet your shadcn/ui app already has and turns it into a deck theme. Your slides then use the same colors and radii as your product. Point the import at the CSS file with your `:root` (and optional `.dark`) variables. The PPTX UI CLI reads a relative `.css?raw` import as text and reloads the preview when it changes.
 
 ```tsx
 import { Box, Deck, Slide, Text, token } from "pptx-ui";
@@ -37,10 +37,10 @@ shadcn color variables, Tailwind v4 `--color-*` aliases and `--radius` / `--radi
 
 ## With Tailwind classes
 
-If you author slides with `@pptx-ui/tailwind`, wrap the deck with `themeUtilities(theme)`. It sets the theme and turns every theme color and radius into utilities, including custom ones like `bg-event` and `fill-event`:
+If you author slides with `<Tailwind>`, wrap the deck with `themeUtilities(theme)`. It sets the theme and turns every theme color and radius into utilities, including custom ones like `bg-event` and `fill-event`:
 
 ```tsx
-import { Tailwind, themeUtilities } from "@pptx-ui/react";
+import { Tailwind, themeUtilities } from "pptx-ui";
 
 <Tailwind config={themeUtilities(theme)}>
   <Deck id="studio">…</Deck>

@@ -10,7 +10,7 @@ The central design rule is separation:
 JSX / React adapter
         ↓
 Raw semantic tree
-        ↓ optional source transforms (`@pptx-ui/tailwind`)
+        ↓ optional source transforms (`<Tailwind>`, `@pptx-ui/core/tailwind`)
 Style-resolved semantic tree
         ↓ normalize themes, ids, roles
 Normalized semantic IR
@@ -55,7 +55,7 @@ The compiler never treats microscopic text as a successful layout.
 ### Target-composition contract
 
 Studio target selection is a pure compilation derivation owned by
-`@pptx-ui/components`. The canonical browser document remains one `DeckSpec`;
+`pptx-ui/components`. The canonical browser document remains one `DeckSpec`;
 switching among `wide` (960 × 540 pt), `standard` (720 × 540 pt), and `portrait`
 (540 × 960 pt) returns a revision-checked `DeckPatch` and a separate compiled
 document. That derived patch is disposable compile state and never enters the
@@ -89,29 +89,31 @@ Keeping one canonical unit avoids browser-pixel and PowerPoint-inch drift.
 ## Package graph
 
 ```text
-                  ┌──────────────────┐
-                  │ @pptx-ui/core    │
-                  └────────┬─────────┘
-                           │ contracts / IR
-          ┌────────────────┼──────────────────────────────┐
-          │                │                  │             │
-┌─────────▼────────┐ ┌─────▼────────┐ ┌──────▼──────────┐ ┌▼─────────────────┐
-│ @pptx-ui/jsx     │ │ layout       │ │ text            │ │ @pptx-ui/tailwind│
-└─────────┬────────┘ └─────┬────────┘ └──────┬──────────┘ └────────┬─────────┘
-          │                └──────────┬───────┘                     │ tree transform
-┌─────────▼────────┐                  │                      ┌──────▼─────────┐
-│ components       │          ┌───────▼──────────────┐       │ raw tree       │
-└──────────────────┘          │ compiled LayoutDeck │
-                              └───────┬──────────────┘
-                          ┌───────────┼───────────────┐
-                          │           │               │
-                    ┌─────▼────┐ ┌────▼─────┐  ┌─────▼────┐
-                    │ PPTX     │ │ HTML     │  │ lint /   │
-                    │ renderer │ │ preview  │  │ manifest │
-                    └──────────┘ └──────────┘  └──────────┘
+                  ┌──────────────────────────────────────────┐
+                  │ @pptx-ui/core                            │
+                  │ IR · compiler · ./jsx · ./tailwind · ./testing │
+                  └────────────────────┬─────────────────────┘
+                                       │
+                  ┌────────────────────┴─────────────────────┐
+                  │                                          │
+          ┌───────▼────────┐                       ┌─────────▼──────────┐
+          │ @pptx-ui/react │                       │ pptx-ui            │
+          │ React 18/19    │──────────────────────►│ layout · text ·    │
+          │ adapter        │                       │ components · shadcn│
+          └────────────────┘                       │ PPTX & HTML render │
+                                                   └─────────┬──────────┘
+                                                             │
+                                            ┌────────────────┼────────────────┐
+                                            │                │                │
+                                    ┌───────▼──────┐ ┌───────▼──────┐ ┌──────▼─────────┐
+                                    │ @pptx-ui/cli │ │ @pptx-ui/mcp │ │ create-pptx-ui │
+                                    │ preview ·    │ │ MCP server · │ │ project        │
+                                    │ studio ·     │ │ slide images │ │ scaffolder     │
+                                    │ registry     │ └──────────────┘ └────────────────┘
+                                    └──────────────┘
 ```
 
-`@pptx-ui/cli` orchestrates the graph. `@pptx-ui/registry` distributes source-owned patterns without becoming a runtime dependency. `@pptx-ui/tailwind` is an optional authoring transform: the core compiler and renderers do not depend on it.
+Six public packages ([ADR 0020](decisions/0020-six-package-architecture.md)). `@pptx-ui/cli` orchestrates the graph and distributes source-owned registry patterns without becoming a runtime dependency. `<Tailwind>` (`@pptx-ui/core/tailwind`) is an optional authoring transform: the core compiler and renderers do not depend on it.
 
 The CLI preview server builds each generation in a separate temporary directory
 and swaps the served artifacts after a successful render. It watches the entry
@@ -139,13 +141,13 @@ partial output, and release the queue. Studio explicitly selects the static
 layout engine and heuristic measurer inside that worker; this is a deliberate
 service choice, not Yoga-unavailability fallback.
 
-| Owner                 | Responsibility                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------ |
-| `@pptx-ui/core`       | Documents, patches, request validation, and the Studio protocol.                     |
-| `@pptx-ui/components` | Addressable patterns, content budgets, and target composers.                         |
-| `pptx-ui`             | Render-to-run-directory facade over compilation and artifacts.                       |
-| `@pptx-ui/cli`        | HTTP, authorization, scheduling, temporary-run lifecycle, and fixed artifact routes. |
-| `website`             | Interaction state, patch authoring, and display of compiler artifacts.               |
+| Owner                | Responsibility                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `@pptx-ui/core`      | Documents, patches, request validation, and the Studio protocol.                     |
+| `pptx-ui/components` | Addressable patterns, content budgets, and target composers.                         |
+| `pptx-ui`            | Render-to-run-directory facade over compilation and artifacts.                       |
+| `@pptx-ui/cli`       | HTTP, authorization, scheduling, temporary-run lifecycle, and fixed artifact routes. |
+| `website`            | Interaction state, patch authoring, and display of compiler artifacts.               |
 
 `@pptx-ui/cli` may depend on `pptx-ui`. The website may depend only on
 `@pptx-ui/core` and browser UI libraries: it must not import `pptx-ui`,
@@ -155,7 +157,7 @@ the CLI, renderer packages, `node:*` modules, or direct filesystem APIs.
 
 ### Zero-dependency JSX runtime
 
-`@pptx-ui/jsx` implements the automatic JSX runtime for presentation elements. It evaluates pure function components directly and emits frozen `RawElement` values.
+`@pptx-ui/core/jsx` implements the automatic JSX runtime for presentation elements. It evaluates pure function components directly and emits frozen `RawElement` values.
 
 Benefits:
 
@@ -182,7 +184,7 @@ the lightweight expansion path and cannot run hooks or context. See
 
 ### Optional source transforms
 
-The authoring tree supports narrowly scoped transforms that run after user components are expanded but before normalization. `@pptx-ui/tailwind` uses this boundary to compile static utility classes into typed PPTX UI props.
+The authoring tree supports narrowly scoped transforms that run after user components are expanded but before normalization. `<Tailwind>` (`@pptx-ui/core/tailwind`, re-exported from `pptx-ui` and `@pptx-ui/react`) uses this boundary to compile static utility classes into typed PPTX UI props.
 
 The transform boundary is deliberately generic and internal:
 

@@ -19,7 +19,7 @@ supported contract is:
 - initial `useState` / `useReducer` values, `useMemo`, `useCallback`, `useRef`,
   and `useId`;
 - keyed children, primitive source locations, component invocation provenance,
-  and `@pptx-ui/tailwind` tree transforms;
+  and `<Tailwind>` tree transforms;
 - deterministic output when the authored components are deterministic.
 
 Matching standard React static rendering (like `react-email`), client-only

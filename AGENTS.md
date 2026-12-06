@@ -16,7 +16,7 @@ For deck authoring, target discovery and patch examples, read the [installed age
 8. Generated files must be reproducible from source. Do not hand-edit `.pptx` artifacts.
 9. Pixel WYSIWYG — treating the preview iframe, browser layout, or freeform x/y as a document — is out of scope. Experimental Studio may offer this closed verb set, each emitting a revision-checked `DeckPatch` against an explicit id, gated by `survivesCompose`, with a declared write-back class: `select`, `set-text`, `reorder`, `set-gap`, `set-padding`, `return-to-flow`, `place` (already-placed hosts only). New verbs require an ADR 0009 addendum. The kill switch is `localStorage["pptx-ui.studio.semanticCanvas"] === "0"` (default on). Flag-off is inspector-only editing plus a view-only outline (Alternative A), not a restore of implicit drag-to-place. Promotion of Studio past the experimental boundary remains gated by ROADMAP § 1.x. Withdrawal: `pnpm verify` red on compiler packages, `tests/lint-and-patch.test.mjs` + `tests/schema-contracts.test.mjs`, or the compatibility/viewer suite. Owner: Studio maintainers (`website` + `@pptx-ui/components`).
 10. Do not introduce arbitrary CSS as the public layout contract.
-11. A non-empty `className` must be inside `@pptx-ui/tailwind` and must compile without ignored utilities in production.
+11. A non-empty `className` must be inside `<Tailwind>` (`@pptx-ui/core/tailwind`) and must compile without ignored utilities in production.
 12. Do not invent responsive, hover, dark-mode or browser-only utility variants for a fixed presentation canvas.
 
 ## Package boundaries

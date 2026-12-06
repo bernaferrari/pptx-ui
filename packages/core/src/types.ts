@@ -193,7 +193,7 @@ export interface DeckProps extends SourceProps {
 }
 
 export interface ClassNameProps {
-  /** Optional utility-class source consumed by a style adapter such as @pptx-ui/tailwind. */
+  /** Optional utility-class source consumed by the `<Tailwind>` style adapter (`@pptx-ui/core/tailwind`). */
   className?: string;
 }
 

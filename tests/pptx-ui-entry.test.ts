@@ -51,6 +51,12 @@ test("toPptx, toHtml, render, and toPptxResponse work from the single pptx-ui en
   assert.equal(response.headers.get("content-disposition"), 'attachment; filename="quarterly review.pptx"');
   const responseBytes = new Uint8Array(await response.arrayBuffer());
   assert.deepEqual([...responseBytes.subarray(0, 2)], [0x50, 0x4b]);
+
+  const unicodeResponse = await toPptxResponse(deck, { filename: "Q3 — 季度报告" });
+  assert.equal(
+    unicodeResponse.headers.get("content-disposition"),
+    `attachment; filename="Q3 _ ____.pptx"; filename*=UTF-8''${encodeURIComponent("Q3 — 季度报告.pptx")}`,
+  );
   assert.equal(typeof Tailwind, "function");
 });
 

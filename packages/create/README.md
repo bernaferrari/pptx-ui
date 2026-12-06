@@ -1,4 +1,4 @@
-# @pptx-ui/create
+# create-pptx-ui
 
 Scaffold ready-to-edit PPTX UI deck projects.
 
@@ -6,7 +6,7 @@ Scaffold ready-to-edit PPTX UI deck projects.
 
 ```sh
 # Standalone scaffold (once the package is published; writes ^0.0.0-alpha.3 dependency versions)
-npx --yes @pptx-ui/create my-deck
+npm create pptx-ui my-deck
 
 # Inside the pptx-ui workspace (writes workspace:* versions)
 pnpm exec pptx-ui init examples/my-deck

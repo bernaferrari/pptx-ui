@@ -53,7 +53,7 @@ export const deck = (
 
 A new role such as `quote` inherits the current scope’s `body` settings. Here it uses the body’s line height, minimum size and overflow policy. A slide or `ThemeProvider` can override a role for its descendants. An explicit `Text.style` wins last. A misspelled or out-of-scope role fails compilation and the error lists the available names.
 
-In plain JavaScript, import `defineTheme`, `token`, and the constructors from `@pptx-ui/export`. Pass the same theme to `Deck({ id: "press", theme: press, children: ... })` and the same role to `Text({ id: "note", role: "quote", children: "…" })`.
+In plain JavaScript, import `defineTheme`, `token`, and the constructors from `pptx-ui/export`. Pass the same theme to `Deck({ id: "press", theme: press, children: ... })` and the same role to `Text({ id: "note", role: "quote", children: "…" })`.
 
 ## Size, fit and fonts
 
