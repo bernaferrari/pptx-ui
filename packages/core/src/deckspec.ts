@@ -127,11 +127,14 @@ function stripAuthoringKeys(props: Readonly<Record<string, unknown>>): Record<st
  * form carries the `PPTX_UI_ELEMENT` symbol, which is not JSON-safe; the stanza
  * form is, so DeckSpec documents survive JSON transport losslessly.
  */
-const ENCODED_ELEMENT_KEY = "$$pptx-ui-element";
+export const ENCODED_ELEMENT_KEY = "$$pptx-ui-element";
 
-function isEncodedElement(
-  value: unknown,
-): value is { readonly type: PrimitiveType; readonly props: unknown; readonly children: unknown } {
+function isEncodedElement(value: unknown): value is {
+  readonly type: PrimitiveType;
+  readonly props: unknown;
+  readonly children: unknown;
+  readonly key?: string;
+} {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -140,42 +143,62 @@ function isEncodedElement(
   );
 }
 
-function encodePropValue(value: unknown): unknown {
+export function encodePropValue(value: unknown, seen: Set<object> = new Set()): unknown {
   if (isRawElement(value)) {
-    return Object.freeze({
-      [ENCODED_ELEMENT_KEY]: true,
-      type: value.type,
-      // Nested semantic elements (masters and placeholder content) are not
-      // visited as top-level graph nodes, so their image sources must remain
-      // embedded in the JSON-safe stanza. Top-level image sources are removed
-      // by the caller and stored in `assets` instead.
-      props: encodePropValue(value.props as Record<string, unknown>),
-      children: Object.freeze(flattenChildren(value.children).map(encodePropValue)),
-    });
+    if (seen.has(value)) throw new Error("Prop value contains a cycle.");
+    seen.add(value);
+    try {
+      return Object.freeze({
+        [ENCODED_ELEMENT_KEY]: true,
+        type: value.type,
+        ...(value.key === undefined ? {} : { key: value.key }),
+        // Nested semantic elements (masters and placeholder content) are not
+        // visited as top-level graph nodes, so their image sources must remain
+        // embedded in the JSON-safe stanza. Top-level image sources are removed
+        // by the caller and stored in `assets` instead.
+        props: encodePropValue(value.props as Record<string, unknown>, seen),
+        children: Object.freeze(flattenChildren(value.children).map((child) => encodePropValue(child, seen))),
+      });
+    } finally {
+      seen.delete(value);
+    }
   }
-  if (Array.isArray(value)) return Object.freeze(value.map(encodePropValue));
+  if (Array.isArray(value)) {
+    if (seen.has(value)) throw new Error("Prop value contains a cycle.");
+    seen.add(value);
+    try {
+      return Object.freeze(value.map((entry) => encodePropValue(entry, seen)));
+    } finally {
+      seen.delete(value);
+    }
+  }
   if (typeof value === "object" && value !== null) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) result[key] = encodePropValue(entry);
-    return Object.freeze(result);
+    if (seen.has(value)) throw new Error("Prop value contains a cycle.");
+    seen.add(value);
+    try {
+      return Object.freeze(
+        Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, encodePropValue(entry, seen)])),
+      );
+    } finally {
+      seen.delete(value);
+    }
   }
   return value;
 }
 
-function decodePropValue(value: unknown): unknown {
+export function decodePropValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(decodePropValue);
   if (isEncodedElement(value)) {
     return {
       $$typeof: PPTX_UI_ELEMENT,
-      type: value.type as PrimitiveType,
+      type: value.type,
+      ...(value.key === undefined ? {} : { key: value.key }),
       props: decodePropValue(value.props) as Record<string, unknown>,
       children: decodePropValue(value.children) as readonly RawChild[],
     } as unknown as RawElement;
   }
   if (typeof value === "object" && value !== null) {
-    const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) result[key] = decodePropValue(entry);
-    return result;
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, decodePropValue(entry)]));
   }
   return value;
 }
@@ -189,9 +212,9 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
   if (root.type !== "deck") throw new Error("DeckSpec root must be a <Deck>.");
 
   const nextId = createIdFactory();
-  const nodes: Record<string, DeckSpecNode> = {};
-  const data: Record<string, unknown> = {};
-  const assets: Record<string, DeckSpecAsset> = {};
+  const nodes: Record<string, DeckSpecNode> = Object.create(null);
+  const data: Record<string, unknown> = Object.create(null);
+  const assets: Record<string, DeckSpecAsset> = Object.create(null);
 
   function visit(element: RawElement): string {
     const id = nextId(element.type, explicitId(element));
@@ -204,7 +227,7 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
     } else {
       for (const child of flattenChildren(identified.children)) {
         if (isRawElement(child)) childIds.push(visit(child));
-        else if (typeof child === "string" || typeof child === "number") {
+        else if ((typeof child === "string" && child.trim()) || typeof child === "number") {
           const textId = nextId("text");
           data[textId] = String(child);
           nodes[textId] = Object.freeze({
@@ -248,10 +271,10 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
     format: DECK_SPEC_FORMAT,
     structure: Object.freeze({
       rootId,
-      nodes: Object.freeze(nodes),
+      nodes: Object.freeze({ ...nodes }),
     }),
-    data: Object.freeze(data),
-    assets: Object.freeze(assets),
+    data: Object.freeze({ ...data }),
+    assets: Object.freeze({ ...assets }),
     provenance: Object.freeze({
       revision: "",
       ...(options.source === undefined ? {} : { source: options.source }),
@@ -279,7 +302,7 @@ function materializeDeckSpec(spec: DeckSpec): RawElement {
     visiting.add(id);
 
     const mutableProps = decodePropValue({ ...node.props, id: node.id }) as Record<string, unknown>;
-    const asset = spec.assets[id];
+    const asset = Object.hasOwn(spec.assets, id) ? spec.assets[id] : undefined;
     if (asset) {
       mutableProps.src = asset.src;
       if (asset.alt !== undefined) mutableProps.alt = asset.alt;
@@ -364,20 +387,16 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
 
   // Validate the graph as a strict rooted tree. A dangling, orphaned, or
   // cyclic node would otherwise fail much later during layout/materialization.
-  const visiting = new Set<string>();
   const visited = new Set<string>();
-  const visit = (id: string): boolean => {
-    if (visiting.has(id)) return false;
-    if (visited.has(id)) return true;
-    const node = nodes[id] as DeckSpecNode | undefined;
-    if (!node) return false;
-    visiting.add(id);
-    for (const childId of node.childIds) if (!visit(childId)) return false;
-    visiting.delete(id);
+  const pending = [candidate.structure.rootId];
+  while (pending.length > 0) {
+    const id = pending.pop()!;
+    if (visited.has(id)) return false;
     visited.add(id);
-    return true;
-  };
-  if (!visit(candidate.structure.rootId) || visited.size !== nodeIds.size) return false;
+    const node = nodes[id] as DeckSpecNode;
+    for (const childId of node.childIds) pending.push(childId);
+  }
+  if (visited.size !== nodeIds.size) return false;
 
   const data = candidate.data as Record<string, unknown>;
   for (const id of Object.keys(data)) {

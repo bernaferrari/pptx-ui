@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import JSZip from "jszip";
 import sharp from "sharp";
-import { applyDeckPatch, serializeRawElement, toDeckSpecWithSourceMap } from "@pptx-ui/core";
+import { applyDeckPatch, serializeRawElement, toDeckSpec, toDeckSpecWithSourceMap } from "@pptx-ui/core";
 import { Box, Chart, Deck, Slide, Text, compilePresentation, renderToPptx } from "@pptx-ui/export";
 import { renderChartSvg } from "@pptx-ui/render-html";
 import { DeckSourceLoader } from "../packages/cli/dist/source-loader.js";
@@ -19,6 +19,7 @@ test("undo preserves numeric and mixed text children across JSON transport", () 
     const edit = applyDeckPatch(source, {
       schemaVersion: 1,
       id: "edit",
+      baseRevision: toDeckSpec(source).provenance.revision,
       operations: [{ type: "set-text", targetId: "text", text: "updated" }],
     });
     const undo = applyDeckPatch(edit.root, JSON.parse(JSON.stringify(edit.inverse)));

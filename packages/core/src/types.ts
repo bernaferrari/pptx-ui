@@ -269,6 +269,7 @@ export type ConnectorArrowSize = "sm" | "md" | "lg";
  */
 export interface ConnectorProps extends ClassNameProps, SourceProps {
   id?: string;
+  style?: Pick<BaseStyle, "opacity" | "zIndex" | "allowOverlap" | "allowOutside">;
   from: ConnectorEndpoint;
   to: ConnectorEndpoint;
   /** Defaults to `straight`. */
@@ -577,6 +578,8 @@ export interface ResolvedEdges {
 }
 
 export interface ComputedText {
+  /** Preserve authored paragraphs unless layout must lock specific lines. */
+  lockLines?: boolean;
   maxLines?: number;
   text: string;
   lines: string[];
@@ -648,6 +651,8 @@ export interface LayoutNode {
   };
   chart?: {
     kind: ChartKind;
+    ink?: string;
+    gridColor?: string;
     title?: string;
     categories: string[];
     series: Array<{ name: string; values: number[]; color?: string }>;

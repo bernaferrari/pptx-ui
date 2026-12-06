@@ -42,8 +42,8 @@ async function render(input: StudioRenderWorkerInput): Promise<StudioRenderWorke
       targetComposerVersion: input.targetComposerVersion,
       patterns: input.patterns,
     },
-    layout: "static",
-    text: "heuristic",
+    layout: "yoga",
+    text: "skia",
     strict: input.strict,
     lint: true,
   });

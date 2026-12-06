@@ -64,14 +64,16 @@ export interface PptxExportResult extends PptxBytesResult {
 }
 
 async function resolveLayout(selection: LayoutSelection | undefined): Promise<LayoutEngine> {
-  if (typeof selection === "object") return selection;
+  if (typeof selection === "object" && selection !== null) return selection;
   if (selection === "static") return new StaticLayoutEngine();
   return YogaLayoutEngine.create();
 }
 
+let skiaText: SkiaTextMeasurer | undefined;
+
 function resolveText(selection: TextSelection | undefined): TextMeasurer {
-  if (typeof selection === "object") return selection;
-  return selection === "heuristic" ? new HeuristicTextMeasurer() : new SkiaTextMeasurer();
+  if (typeof selection === "object" && selection !== null) return selection;
+  return selection === "heuristic" ? new HeuristicTextMeasurer() : (skiaText ??= new SkiaTextMeasurer());
 }
 
 /** A React element whose type is a `@pptx-ui/react` component. */
@@ -106,7 +108,7 @@ async function semanticInput(input: PresentationInput): Promise<CompileInput> {
     react = (await import(specifier)) as typeof react;
   } catch (error) {
     throw new Error(
-      "This deck is a React element. Install @pptx-ui/react (or import renderToPptx from pptx-ui, which includes it).",
+      "This deck is a React element. Install @pptx-ui/react (or import toPptx from pptx-ui, which includes it).",
       { cause: error },
     );
   }

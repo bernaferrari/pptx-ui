@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,8 +107,9 @@ test("renderer conformance matrix covers every public visual property and enum v
   assert.deepEqual(variants.get("chart.legendPos"), ["b", "t", "l", "r"]);
 });
 
-test("HTML and PPTX preserve exact frames and the audited preview-equivalent structures", async () => {
+test("HTML and PPTX preserve exact frames and the audited preview-equivalent structures", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-conformance-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
   const compiled = compile(rendererConformanceFixture(), {
     layoutEngine: new StaticLayoutEngine(),
     textMeasurer: new HeuristicTextMeasurer(),
@@ -130,7 +131,7 @@ test("HTML and PPTX preserve exact frames and the audited preview-equivalent str
     ),
   );
   assert.match(html, /data-shape-kind="arc"/u);
-  assert.match(html, /<path data-shape-kind="arc"[^>]+ A [^>]+fill="#DDEEFF" stroke="#123456"/u);
+  assert.match(html, /<path[^>]+ C [^>]+fill="#DDEEFF" stroke="#123456"/u);
   assert.match(html, /data-node-id="arrow-line"[^>]+data-begin-arrow="triangle" data-end-arrow="oval"/u);
   // Arrowheads are drawn as shapes (core's arrowHeadShape), not SVG markers,
   // so every renderer sizes them the same way PowerPoint does.
@@ -184,7 +185,7 @@ test("HTML and PPTX preserve exact frames and the audited preview-equivalent str
       "u",
     ),
   );
-  assert.match(slideXml, /name="shape-arc"[\s\S]*?<a:prstGeom prst="arc"/u);
+  assert.match(slideXml, /name="shape-arc"[\s\S]*?<a:custGeom/u);
   assert.match(slideXml, /name="shape-arc"[\s\S]*?<a:solidFill><a:srgbClr val="DDEEFF"/u);
   assert.match(
     slideXml,

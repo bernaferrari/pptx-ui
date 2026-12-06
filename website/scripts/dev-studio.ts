@@ -22,7 +22,6 @@ const vite = spawn(packageManager, ["exec", "vite", "--host", viteHost, "--port"
     ...process.env,
     PPTX_UI_STUDIO_URL: studio.url,
     PPTX_UI_STUDIO_TOKEN: studio.token,
-    PPTX_UI_WEBSITE_ORIGIN: viteOrigin,
   },
   stdio: "inherit",
 });

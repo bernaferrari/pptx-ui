@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toDeckSpec } from "@pptx-ui/core";
@@ -50,8 +50,9 @@ async function post(handle, path, body) {
   return fetch(`${handle.url}${path}`, { method: "POST", headers: headers(handle), body: JSON.stringify(body) });
 }
 
-test("Studio source routes analyze, preview, cancel and hash-bound apply without accepting a browser path", async () => {
+test("Studio source routes analyze, preview, cancel and hash-bound apply without accepting a browser path", async (t) => {
   const projectRoot = await mkdtemp(join(tmpdir(), "pptx-ui-studio-source-"));
+  t.after(() => rm(projectRoot, { recursive: true, force: true }));
   await mkdir(join(projectRoot, "src"));
   const sourceFile = join(projectRoot, relativeFile);
   await writeFile(sourceFile, source, "utf8");
@@ -105,8 +106,9 @@ test("Studio source routes analyze, preview, cancel and hash-bound apply without
   }
 });
 
-test("Studio source routes reject disabled access, computed source, stale tokens and path escapes", async () => {
+test("Studio source routes reject disabled access, computed source, stale tokens and path escapes", async (t) => {
   const projectRoot = await mkdtemp(join(tmpdir(), "pptx-ui-studio-source-refusal-"));
+  t.after(() => rm(projectRoot, { recursive: true, force: true }));
   await mkdir(join(projectRoot, "src"));
   const sourceFile = join(projectRoot, relativeFile);
   await writeFile(sourceFile, source, "utf8");

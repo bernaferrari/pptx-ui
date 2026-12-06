@@ -70,6 +70,21 @@ export async function renderPptxBytes(deck: LayoutDeck, options: PptxBytesOption
       strokedLineIds(deck),
       marker,
       deck.slides,
+      async (svg) => {
+        let sharp: (typeof import("sharp"))["default"];
+        try {
+          ({ default: sharp } = await import("sharp"));
+        } catch (error) {
+          throw new Error(
+            'Rasterizing native SVG fallback PNGs requires the optional "sharp" dependency. Install "sharp" or embed PNG/JPEG images.',
+            { cause: error },
+          );
+        }
+        return sharp(svg)
+          .resize({ width: 1920, height: 1080, fit: "inside", withoutEnlargement: true })
+          .png()
+          .toBuffer();
+      },
     ),
     convertedAssets,
     ...(embeddedEnvelope === undefined
@@ -116,6 +131,7 @@ export async function renderPptx(deck: LayoutDeck, options: RenderPptxOptions): 
       slides: (deck.compatibility === "native" ? deck : revealFrames(deck)).slides.map((slide) => ({
         id: slide.id,
         ...(slide.title === undefined ? {} : { title: slide.title }),
+        ...(slide.section === undefined ? {} : { section: slide.section }),
         hidden: slide.hidden,
         ...(slide.reveals ? { reveals: slide.reveals } : {}),
         hasNotes: Boolean(slide.notes),

@@ -7,7 +7,7 @@ import { StaticLayoutEngine, YogaLayoutEngine, YogaUnavailableError } from "@ppt
 import { renderPresentation } from "pptx-ui/node";
 import { createLayoutEngine } from "@pptx-ui/cli";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createScratchDirectory } from "./helpers/scratch.mjs";
@@ -668,8 +668,9 @@ test("Yoga and static emit complete equivalent LayoutNode semantics", async () =
   });
 });
 
-test("shipped default layout selection is deterministically Yoga", async () => {
+test("shipped default layout selection is deterministically Yoga", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-default-layout-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const result = await renderPresentation(fixtureDeck(), {
     outputPath: join(dir, "default.pptx"),
     text: "heuristic",

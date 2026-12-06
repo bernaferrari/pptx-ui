@@ -3,7 +3,7 @@ import {
   CodeBlock, FeatureRow, Pill, Surface, TextBlock,
   type CodeBlockProps, type FeatureRowProps, type PillProps, type SurfaceProps, type TextBlockProps,
 } from "pptx-ui";
-import type { SurfaceProps as AdapterSurfaceProps } from "@pptx-ui/components/react";
+import type { SurfaceProps as AdapterSurfaceProps } from "pptx-ui";
 
 declare const child: ReactElement;
 const panel = { id: "panel", children: child } satisfies AdapterSurfaceProps;

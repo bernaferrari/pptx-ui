@@ -4,11 +4,11 @@ Slide parts, patterns and themes that export as native, editable PowerPoint obje
 
 ## Choose an entry point
 
-| How you write the deck                     | Where to import components                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| React 19.3 in a Node build                 | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`.                 |
-| React 19.3 with separate compiler packages | `@pptx-ui/react` for deck primitives and `@pptx-ui/components/react` for components and their prop types. |
-| Semantic JSX                               | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes.                   |
+| How you write the deck     | Where to import components                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| React 19.3 in a Node build | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`. |
+| React 19.3                 | Import primitives, components and their prop types from `pptx-ui`.                        |
+| Semantic JSX               | `@pptx-ui/jsx` for deck primitives and `@pptx-ui/components` for components and themes.   |
 
 Both entry points produce the same deck tree and the same IDs.
 
@@ -153,7 +153,7 @@ The smaller building blocks behind the patterns are exported too: `Surface`, `Te
 Themes are source you own, not library exports. Copy one into your project and change any value:
 
 ```bash
-pptx-ui add zinc-theme --registry registry/registry.json --root .
+pptx-ui add zinc-theme --root .
 ```
 
 That writes `themes/zinc.ts`. Import it and pass it to the deck: `<Deck theme={zincTheme}>`.
@@ -171,7 +171,7 @@ To start from your own colors, build a theme with `createBrandTheme({ primary, b
 Copy a component into your project to change it:
 
 ```bash
-pptx-ui add card --registry registry/registry.json --root .
+pptx-ui add card --root .
 ```
 
 The registry includes `card`, `metric-grid`, `quote-layout`, `connector-flow`, `data-table-chart`, `evidence-gap-contribution`, `research-deck` and the three themes.

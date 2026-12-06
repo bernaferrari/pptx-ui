@@ -2,6 +2,7 @@
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const CLI_VERSION = "0.0.0-alpha.3";
 
@@ -15,34 +16,35 @@ function parse(argv: readonly string[]): ParsedArgs {
   const [command, ...rest] = argv;
   if (command === "--help" || command === "-h") return { command: "help", positional: [], flags: new Map() };
   if (command === "--version" || command === "-v") return { command: "version", positional: [], flags: new Map() };
-  const positional: string[] = [];
+  const { values, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: {
+      help: { type: "boolean", short: "h" },
+      verbose: { type: "boolean" },
+      strict: { type: "boolean" },
+      frames: { type: "boolean" },
+      force: { type: "boolean" },
+      overwrite: { type: "boolean" },
+      "dry-run": { type: "boolean" },
+      out: { type: "string" },
+      name: { type: "string" },
+      layout: { type: "string" },
+      text: { type: "string" },
+      port: { type: "string" },
+      host: { type: "string" },
+      cwd: { type: "string" },
+      precision: { type: "string" },
+      tolerance: { type: "string" },
+      registry: { type: "string" },
+      root: { type: "string" },
+    },
+  });
   const flags = new Map<string, string | boolean>();
-  for (let index = 0; index < rest.length; index += 1) {
-    const value = rest[index];
-    if (!value) continue;
-    if (value === "-h") {
-      flags.set("help", true);
-      continue;
-    }
-    if (!value.startsWith("--")) {
-      positional.push(value);
-      continue;
-    }
-    const [rawKey, inline] = value.slice(2).split("=", 2);
-    if (!rawKey) continue;
-    if (inline !== undefined) {
-      flags.set(rawKey, inline);
-      continue;
-    }
-    const next = rest[index + 1];
-    if (next && !next.startsWith("--")) {
-      flags.set(rawKey, next);
-      index += 1;
-    } else {
-      flags.set(rawKey, true);
-    }
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined) flags.set(name, value);
   }
-  return { ...(command === undefined ? {} : { command }), positional, flags };
+  return { ...(command === undefined ? {} : { command }), positional: positionals, flags };
 }
 
 function stringFlag(args: ParsedArgs, name: string): string | undefined {
@@ -144,7 +146,7 @@ async function main(): Promise<void> {
       import("./source-loader.js"),
     ]);
     const loader = new DeckSourceLoader();
-    startMcpStdioServer({ loadSource: (path, onSource) => loader.load(path, onSource) });
+    startMcpStdioServer({ loadSource: (path, onSource, root) => loader.load(path, onSource, root) });
     return;
   }
 
@@ -267,7 +269,7 @@ async function main(): Promise<void> {
     const differences = await diffSnapshotFiles(beforePath, afterPath, tolerance);
     for (const difference of differences)
       console.log(
-        `${difference.kind.padEnd(20)} ${difference.slideId}${difference.nodeId ? `/${difference.nodeId}` : ""} · ${difference.message}`,
+        `${difference.kind.padEnd(20)} ${difference.slideId ?? "deck"}${difference.nodeId ? `/${difference.nodeId}` : ""} · ${difference.message}`,
       );
     console.log(`${differences.length} semantic layout differences`);
     if (differences.length > 0) process.exitCode = 2;
@@ -355,10 +357,15 @@ main().catch(async (error: unknown) => {
  */
 async function defaultRegistryPath(): Promise<string> {
   const local = resolve("registry/registry.json");
-  try {
-    await access(local);
-    return local;
-  } catch {
-    return fileURLToPath(new URL("../../../registry/registry.json", import.meta.url));
+  const bundled = fileURLToPath(new URL("./registry/registry.json", import.meta.url));
+  const sourceCatalog = fileURLToPath(new URL("../../../registry/registry.json", import.meta.url));
+  if (local !== sourceCatalog) {
+    try {
+      await access(local);
+      return local;
+    } catch {
+      // A consumer may use the catalog shipped with the CLI.
+    }
   }
+  return bundled;
 }

@@ -2,6 +2,9 @@ import { revealFrames } from "@pptx-ui/core";
 type ImageResolver = (node: LayoutNode) => Promise<string>;
 import {
   arrowHeadSize,
+  shapeArc,
+  shapePolygon,
+  resolveEdges,
   connectorDashArray,
   connectorHead,
   connectorHeadTrim,
@@ -40,7 +43,19 @@ function alphaHex(color: string, opacity = 1): string {
   const alpha = Math.round(Math.max(0, Math.min(1, opacity)) * 255)
     .toString(16)
     .padStart(2, "0");
-  return `#${color}${alpha}`;
+  return `#${safeHexColor(color)}${alpha}`;
+}
+
+function safeTextAlign(value: string | undefined): "left" | "center" | "right" | "justify" {
+  return value === "center" || value === "right" || value === "justify" ? value : "left";
+}
+
+function safeTableBorders(value: string | undefined): "rows" | "grid" | "none" {
+  return value === "grid" || value === "none" ? value : "rows";
+}
+
+function safeLegendPosition(value: string | undefined): "b" | "t" | "l" | "r" {
+  return value === "t" || value === "l" || value === "r" ? value : "b";
 }
 
 /** Keep user-provided theme values from becoming CSS/attribute syntax. */
@@ -81,55 +96,36 @@ function frameDeclarations(node: LayoutNode, parentOrigin: { x: number; y: numbe
 function surfaceDeclarations(node: LayoutNode): string[] {
   const style = node.style;
   return [
-    style.backgroundColor ? `background:#${style.backgroundColor}` : "background:transparent",
+    style.backgroundColor ? `background:#${safeHexColor(style.backgroundColor)}` : "background:transparent",
     style.borderColor && (style.borderWidth ?? 0) > 0
-      ? `border:${style.borderWidth}px solid #${style.borderColor}`
+      ? `border:${style.borderWidth}px solid #${safeHexColor(style.borderColor)}`
       : "border:0",
     `border-radius:${style.borderRadius ?? 0}px`,
     "box-sizing:border-box",
   ];
 }
 
-function shapeDeclarations(node: LayoutNode): string[] {
+function renderShape(node: LayoutNode, frame: readonly string[], debug: string): string {
   const shape = node.shape;
-  if (!shape) return [];
-  const declarations = [
-    shape.fill ? `background:#${shape.fill}` : "background:transparent",
-    shape.stroke && shape.strokeWidth > 0 ? `border:${shape.strokeWidth}px solid #${shape.stroke}` : "border:0",
-    "box-sizing:border-box",
-  ];
-  switch (shape.kind) {
-    case "ellipse":
-      declarations.push("border-radius:50%");
-      break;
-    case "roundRect":
-      declarations.push(`border-radius:${node.style.borderRadius ?? 14}px`);
-      break;
-    case "triangle":
-      declarations.push("clip-path:polygon(50% 0,100% 100%,0 100%)");
-      break;
-    case "diamond":
-      declarations.push("clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)");
-      break;
-    case "hexagon":
-      declarations.push("clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)");
-      break;
-    case "chevron":
-      declarations.push("clip-path:polygon(0 0,75% 0,100% 50%,75% 100%,0 100%,25% 50%)");
-      break;
-    default:
-      declarations.push(`border-radius:${node.style.borderRadius ?? 0}px`);
-  }
-  return declarations;
-}
-
-function renderArc(node: LayoutNode, frame: readonly string[], debug: string): string {
-  if (!node.shape) return "";
-  const width = Math.max(1, node.frame.width);
-  const height = Math.max(1, node.frame.height);
-  const inset = Math.max(0, node.shape.strokeWidth / 2);
-  const path = `M ${(width - inset).toFixed(2)} ${inset.toFixed(2)} A ${(width - inset * 2).toFixed(2)} ${(height - inset * 2).toFixed(2)} 0 0 0 ${inset.toFixed(2)} ${(height - inset).toFixed(2)}`;
-  return `<div class="node node-shape node-shape-arc" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:visible"])}><svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true"><path data-shape-kind="arc" d="${path}" fill="${node.shape.fill ? `#${node.shape.fill}` : "none"}" stroke="${node.shape.stroke ? `#${node.shape.stroke}` : "none"}" stroke-width="${node.shape.strokeWidth}"/></svg>${debug}</div>`;
+  if (!shape) return "";
+  const width = Math.max(0.01, node.frame.width);
+  const height = Math.max(0.01, node.frame.height);
+  const radius = Math.min(node.style.borderRadius ?? (shape.kind === "roundRect" ? 14 : 0), width / 2, height / 2);
+  const polygon = shapePolygon(shape.kind, width, height);
+  const paint = `fill="${shape.fill ? `#${safeHexColor(shape.fill)}` : "none"}" stroke="${shape.stroke ? `#${safeHexColor(shape.stroke)}` : "none"}" stroke-width="${shape.strokeWidth}"`;
+  const mark = polygon
+    ? `<polygon points="${polygon.map(({ x, y }) => `${x},${y}`).join(" ")}" ${paint}/>`
+    : shape.kind === "arc"
+      ? `<path d="${svgPathData(shapeArc({ x: 0, y: 0, width, height }, shape.strokeWidth), { x: 0, y: 0 })}" ${paint}/>`
+      : shape.kind === "ellipse"
+        ? `<ellipse cx="${width / 2}" cy="${height / 2}" rx="${width / 2}" ry="${height / 2}" ${paint}/>`
+        : `<rect width="${width}" height="${height}" rx="${Math.max(0, radius)}" ${paint}/>`;
+  const shadow = node.style.shadow;
+  const shadowFilter = shadow
+    ? `filter:drop-shadow(${Math.cos((shadow.angle * Math.PI) / 180) * shadow.distance}px ${Math.sin((shadow.angle * Math.PI) / 180) * shadow.distance}px ${shadow.blur}px ${alphaHex(shadow.color, shadow.opacity)})`
+    : "";
+  const declarations = [...frame.filter((value) => !value.startsWith("box-shadow:")), shadowFilter];
+  return `<div class="node node-shape" data-shape-kind="${escapeHtml(shape.kind)}" ${attributes(node, declarations)}><svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" style="overflow:visible" aria-hidden="true">${mark}</svg>${debug}</div>`;
 }
 
 function approximationReasons(node: LayoutNode): string[] {
@@ -192,14 +188,14 @@ function svgArrowHeads(
   const draw = (kind: ConnectorArrow, which: "begin" | "end"): string => {
     const head = connectorHead(kind, path, which, arrowSize, lineWidth);
     if (!head) return "";
-    const stroke = `stroke="#${color}" stroke-width="${head.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
+    const stroke = `stroke="#${safeHexColor(color)}" stroke-width="${head.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
     if (head.circle)
-      return `<circle cx="${(head.circle.cx - origin.x).toFixed(2)}" cy="${(head.circle.cy - origin.y).toFixed(2)}" r="${head.circle.r.toFixed(2)}" fill="#${color}" ${stroke}/>`;
+      return `<circle cx="${(head.circle.cx - origin.x).toFixed(2)}" cy="${(head.circle.cy - origin.y).toFixed(2)}" r="${head.circle.r.toFixed(2)}" fill="#${safeHexColor(color)}" ${stroke}/>`;
     const points = head.points
       .map((point) => `${(point.x - origin.x).toFixed(2)},${(point.y - origin.y).toFixed(2)}`)
       .join(" ");
     return head.closed
-      ? `<polygon points="${points}" fill="#${color}" ${stroke}/>`
+      ? `<polygon points="${points}" fill="#${safeHexColor(color)}" ${stroke}/>`
       : `<polyline points="${points}" fill="none" ${stroke}/>`;
   };
   return draw(begin, "begin") + draw(end, "end");
@@ -223,7 +219,7 @@ function svgStroke(
   );
   const pattern = connectorDashArray(dash, lineWidth);
   const dashArray = pattern.length ? pattern.map((value) => Number(value.toFixed(3))).join(" ") : "none";
-  return `<path d="${svgPathData(trimmed, origin)}" fill="none" stroke="#${color}" stroke-width="${lineWidth}" stroke-dasharray="${dashArray}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<path d="${svgPathData(trimmed, origin)}" fill="none" stroke="#${safeHexColor(color)}" stroke-width="${lineWidth}" stroke-dasharray="${dashArray}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
 function renderConnector(
@@ -274,9 +270,9 @@ function renderConnector(
   const swatch = (value: string) =>
     safeHexColor(resolveStringToken(deck.theme, value, value).replace(/^#/, ""), "FFFFFF");
   const label = connector.label
-    ? `<span class="node node-connector-label" data-node-id="${escapeHtml(`${node.id}:label`)}" style="position:absolute;left:${(midpoint.x - parentOrigin.x).toFixed(2)}px;top:${(midpoint.y - parentOrigin.y).toFixed(2)}px;transform:translate(-50%,-50%);font-size:10px;font-weight:700;color:#${swatch(theme.mutedForeground)};background:#${swatch(theme.background)};border:0.75px solid #${swatch(theme.border)};padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:5">${escapeHtml(connector.label)}</span>`
+    ? `<span class="node node-connector-label" data-node-id="${escapeHtml(`${node.id}:label`)}" style="position:absolute;left:${(midpoint.x - parentOrigin.x).toFixed(2)}px;top:${(midpoint.y - parentOrigin.y).toFixed(2)}px;transform:translate(-50%,-50%);font-size:10px;font-weight:700;color:#${swatch(theme.mutedForeground)};background:#${swatch(theme.background)};border:0.75px solid #${swatch(theme.border)};padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:${(node.style.zIndex ?? 0) + 2};opacity:${node.style.opacity ?? 1}">${escapeHtml(connector.label)}</span>`
     : "";
-  return `<svg class="node node-connector" data-node-id="${escapeHtml(node.id)}" data-node-type="connector" ${fidelityAttributes(node).join(" ")} data-connector-routing="${connector.routing}" data-line-dash="${connector.dash ?? "solid"}" data-begin-arrow="${connector.beginArrow}" data-end-arrow="${connector.endArrow}" data-arrow-size="${connector.arrowSize}" style="position:absolute;left:${(minX - parentOrigin.x).toFixed(2)}px;top:${(minY - parentOrigin.y).toFixed(2)}px;width:${Math.max(1, Math.ceil(maxX - minX))}px;height:${Math.max(1, Math.ceil(maxY - minY))}px;overflow:visible;z-index:${(node.style.zIndex ?? 0) + 1};pointer-events:none">${svgStroke(path, connector.beginArrow, connector.endArrow, connector.arrowSize, connector.dash, safeColor, width, origin)}${heads}</svg>${label}`;
+  return `<svg class="node node-connector" data-node-id="${escapeHtml(node.id)}" data-node-type="connector" ${fidelityAttributes(node).join(" ")} data-connector-routing="${escapeHtml(connector.routing)}" data-line-dash="${escapeHtml(connector.dash ?? "solid")}" data-begin-arrow="${escapeHtml(connector.beginArrow)}" data-end-arrow="${escapeHtml(connector.endArrow)}" data-arrow-size="${escapeHtml(connector.arrowSize)}" style="position:absolute;left:${(minX - parentOrigin.x).toFixed(2)}px;top:${(minY - parentOrigin.y).toFixed(2)}px;width:${Math.max(1, Math.ceil(maxX - minX))}px;height:${Math.max(1, Math.ceil(maxY - minY))}px;overflow:visible;opacity:${node.style.opacity ?? 1};z-index:${(node.style.zIndex ?? 0) + 1};pointer-events:none">${svgStroke(path, connector.beginArrow, connector.endArrow, connector.arrowSize, connector.dash, safeColor, width, origin)}${heads}</svg>${label}`;
 }
 
 async function renderNode(
@@ -299,15 +295,17 @@ async function renderNode(
     content = node.connector ? renderConnector(node, deck, parentOrigin) : "";
   } else if (node.type === "text" && node.text) {
     const text = node.text;
+    const padding = resolveEdges(node.style.padding);
     const textDeclarations = [
+      `padding:${padding.top}px ${padding.right}px ${padding.bottom}px ${padding.left}px`,
       `font-family:${JSON.stringify(text.fontFamily)},Arial,sans-serif`,
       `font-size:${text.fontSize}px`,
       `font-weight:${text.fontWeight}`,
       `font-style:${text.italic ? "italic" : "normal"}`,
       `line-height:${text.lineHeight}`,
       `letter-spacing:${text.letterSpacing}px`,
-      `color:#${text.color}`,
-      `text-align:${text.textAlign}`,
+      `color:#${safeHexColor(text.color)}`,
+      `text-align:${safeTextAlign(text.textAlign)}`,
       "white-space:pre-wrap",
       "overflow:hidden",
       "box-sizing:border-box",
@@ -316,10 +314,7 @@ async function renderNode(
     ];
     content = `<div class="node node-text${text.overflowed ? " node-overflow" : ""}" ${attributes(node, [...frame, ...surfaceDeclarations(node), ...textDeclarations])} data-font-family="${escapeHtml(text.fontFamily)}" data-font-weight="${text.fontWeight}" data-natural-width="${text.naturalWidth.toFixed(3)}" data-natural-height="${text.naturalHeight.toFixed(3)}"><span>${escapeHtml(text.lines.join("\n"))}</span>${debug}</div>`;
   } else if (node.type === "shape") {
-    content =
-      node.shape?.kind === "arc"
-        ? renderArc(node, frame, debug)
-        : `<div class="node node-shape" data-shape-kind="${escapeHtml(node.shape?.kind ?? "rect")}" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:visible"])}><span aria-hidden="true" style="display:block;width:100%;height:100%;${escapeHtml(shapeDeclarations(node).join(";"))}"></span>${debug}</div>`;
+    content = renderShape(node, frame, debug);
   } else if (node.type === "line" && node.line) {
     const { width, height } = node.frame;
     const linePath = [
@@ -335,14 +330,14 @@ async function renderNode(
       node.line.width,
       { x: 0, y: 0 },
     );
-    content = `<svg class="node node-line" data-node-id="${escapeHtml(node.id)}" data-node-type="line" ${fidelityAttributes(node).join(" ")} data-line-dash="${node.line.dash}" data-begin-arrow="${node.line.beginArrow}" data-end-arrow="${node.line.endArrow}" style="${[...frame, ...surfaceDeclarations(node), "overflow:visible"].join(";")}" viewBox="0 0 ${Math.max(1, width)} ${Math.max(1, height)}">${svgStroke(linePath, node.line.beginArrow, node.line.endArrow, node.line.arrowSize, node.line.dash, node.line.color, node.line.width, { x: 0, y: 0 })}${heads}</svg>`;
+    content = `<svg class="node node-line" data-node-id="${escapeHtml(node.id)}" data-node-type="line" ${fidelityAttributes(node).join(" ")} data-line-dash="${escapeHtml(node.line.dash)}" data-begin-arrow="${escapeHtml(node.line.beginArrow)}" data-end-arrow="${escapeHtml(node.line.endArrow)}" style="${escapeHtml([...frame, `width:${Math.max(1, width)}px`, `height:${Math.max(1, height)}px`, "overflow:visible"].join(";"))}" viewBox="0 0 ${Math.max(1, width)} ${Math.max(1, height)}">${svgStroke(linePath, node.line.beginArrow, node.line.endArrow, node.line.arrowSize, node.line.dash, node.line.color, node.line.width, { x: 0, y: 0 })}${heads}</svg>`;
   } else if (node.type === "image" && node.image) {
     const src = await imageSource(node);
-    content = `<div class="node node-image" ${attributes(node, [...frame, ...surfaceDeclarations(node)])} data-image-fit="${node.image.fit}"><img src="${escapeHtml(src)}" alt="${escapeHtml(node.image.alt)}" style="width:100%;height:100%;object-fit:${node.image.fit};display:block;border-radius:${node.style.borderRadius ?? 0}px"/>${debug}</div>`;
+    content = `<div class="node node-image" ${attributes(node, [...frame, ...surfaceDeclarations(node)])} data-image-fit="${escapeHtml(node.image.fit)}"><img src="${escapeHtml(src)}" alt="${escapeHtml(node.image.alt)}" style="width:100%;height:100%;object-fit:${["cover", "contain", "fill"].includes(node.image.fit) ? node.image.fit : "cover"};display:block;border-radius:${node.style.borderRadius ?? 0}px"/>${debug}</div>`;
   } else if (node.type === "table" && node.table) {
     content = renderTable(node, deck, frame, debug);
   } else if (node.type === "chart" && node.chart) {
-    content = renderChart(node, frame, debug, themeChartPalette(deck));
+    content = renderChart(node, frame, debug, themeChartPalette(deck), node.chart.ink ?? deck.theme.colors.foreground);
   }
 
   const children =
@@ -358,7 +353,7 @@ function renderTable(node: LayoutNode, deck: LayoutDeck, frame: readonly string[
   const fontSize = table.fontSize ?? 12;
   const borderColor = safeHexColor(table.borderColor ?? deck.theme.colors.border, "D9E0E5");
   const borderWidth = table.borderWidth ?? 0.75;
-  const borders = table.borders ?? "rows";
+  const borders = safeTableBorders(table.borders);
   const filledHeader = table.headerFill !== undefined;
   const headerFill = table.headerFill === undefined ? undefined : safeHexColor(table.headerFill, "EEF1F4");
   const headerColor = safeHexColor(table.headerColor ?? deck.theme.colors.mutedForeground, "626F7C");
@@ -380,11 +375,11 @@ function renderTable(node: LayoutNode, deck: LayoutDeck, frame: readonly string[
             const styles = [
               headerFill ? `background:#${headerFill}` : "background:transparent",
               `color:#${headerColor}`,
-              `text-align:${column.align ?? "left"}`,
+              `text-align:${safeTextAlign(column.align)}`,
               "font-weight:700",
               ...edges(filledHeader ? rule : `${Math.max(1.25, borderWidth * 2)}px solid #${borderColor}`),
             ];
-            return `<th style="${styles.join(";")}">${escapeHtml(column.header ?? "")}</th>`;
+            return `<th style="${escapeHtml(styles.join(";"))}">${escapeHtml(column.header ?? "")}</th>`;
           })
           .join("")}</tr></thead>`
       : "";
@@ -392,27 +387,27 @@ function renderTable(node: LayoutNode, deck: LayoutDeck, frame: readonly string[
     .map((row, rowIndex) => {
       const last = rowIndex === table.rows.length - 1;
       return `<tr>${row
-        .map((cell) => {
+        .map((cell, columnIndex) => {
           const fill = cell.fill ?? (table.striped && rowIndex % 2 === 1 ? stripeFill : undefined);
           const styles = [
-            `text-align:${cell.align ?? "left"}`,
+            `text-align:${safeTextAlign(cell.align ?? table.columns[columnIndex]?.align)}`,
             cell.bold ? "font-weight:700" : "",
-            fill ? `background:#${fill}` : "",
-            cell.color ? `color:#${cell.color}` : "",
+            fill ? `background:#${safeHexColor(resolveStringToken(deck.theme, fill, stripeFill))}` : "",
+            cell.color ? `color:#${safeHexColor(resolveStringToken(deck.theme, cell.color, foreground))}` : "",
             ...(borders === "rows" && last ? [] : edges(rule)),
           ]
             .filter(Boolean)
             .join(";");
-          return `<td style="${styles}">${escapeHtml(cell.text)}</td>`;
+          return `<td style="${escapeHtml(styles)}">${escapeHtml(cell.text)}</td>`;
         })
         .join("")}</tr>`;
     })
     .join("")}</tbody>`;
-  return `<div class="node node-table" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<table data-native="table" data-font-size="${fontSize}" data-borders="${borders}"${headerFill ? ` data-header-fill="${headerFill}"` : ""} data-header-color="${headerColor}" data-border-color="${borderColor}" style="width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-family:${escapeHtml(JSON.stringify(deck.theme.fonts.sans))},Arial,sans-serif;font-size:${fontSize}px;line-height:1.35;color:#${foreground}">${colgroup}${header}${body}</table></div>`;
+  return `<div class="node node-table" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<table data-native="table" data-font-size="${fontSize}" data-borders="${escapeHtml(borders)}"${headerFill ? ` data-header-fill="${headerFill}"` : ""} data-header-color="${headerColor}" data-border-color="${borderColor}" style="width:100%;height:100%;border-collapse:collapse;table-layout:fixed;font-family:${escapeHtml(JSON.stringify(deck.theme.fonts.sans))},Arial,sans-serif;font-size:${fontSize}px;line-height:1.35;color:#${foreground}">${colgroup}${header}${body}</table></div>`;
 }
 
 function chartPalette(node: LayoutNode): string[] {
-  return (node.chart?.series ?? []).map((series) => series.color ?? "176B68");
+  return (node.chart?.series ?? []).map((series) => safeHexColor(series.color ?? "176B68", "176B68"));
 }
 
 const DEFAULT_CATEGORY_PALETTE = ["176B68", "6657D9", "E99024", "3F6DE0", "D94B5B"];
@@ -427,7 +422,7 @@ export function themeChartPalette(deck: Pick<LayoutDeck, "theme">): string[] {
 }
 
 function sliceColors(node: LayoutNode, palette: readonly string[]): string[] {
-  const base = palette.length > 0 ? palette : DEFAULT_CATEGORY_PALETTE;
+  const base = (palette.length > 0 ? palette : DEFAULT_CATEGORY_PALETTE).map((value) => safeHexColor(value, "176B68"));
   return (node.chart?.categories ?? []).map((_, index) => base[index % base.length]!);
 }
 
@@ -445,7 +440,7 @@ function chartGeometry(
   chart: NonNullable<LayoutNode["chart"]>,
   base: { l: number; r: number; b: number },
 ): ChartGeometry {
-  const legendPos = chart.legendPos ?? "b";
+  const legendPos = safeLegendPosition(chart.legendPos);
   const titleHeight = chart.title ? 22 : 6;
   const showLegend = chart.showLegend !== false;
   const sideLegendWidth =
@@ -514,9 +509,6 @@ function niceStep(rough: number): number {
   return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * magnitude;
 }
 
-const AXIS_TEXT = "71717A";
-const GRID_LINE = "E4E4E7";
-
 function formatTick(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${Number((value / 1_000_000).toPrecision(3))}M`;
@@ -529,8 +521,8 @@ function gridLines(width: number, pad: ChartGeometry, ticks: readonly number[], 
   return ticks
     .map((tick) => {
       const at = y(tick).toFixed(2);
-      const stroke = tick === 0 ? "D4D4D8" : GRID_LINE;
-      return `<rect class="chart-grid" x="${pad.l}" y="${Math.round(y(tick) - 0.5)}" width="${(width - pad.r - pad.l).toFixed(2)}" height="1" fill="#${stroke}"/><text x="${pad.l - 6}" y="${at}" dy="3.5" text-anchor="end" fill="#${AXIS_TEXT}" font-size="10">${formatTick(tick)}</text>`;
+      const opacity = tick === 0 ? 0.48 : 0.2;
+      return `<rect class="chart-grid" x="${pad.l}" y="${Math.round(y(tick) - 0.5)}" width="${Math.max(0, width - pad.r - pad.l).toFixed(2)}" height="1" fill="currentColor" opacity="${opacity}"/><text x="${pad.l - 6}" y="${at}" dy="3.5" text-anchor="end" fill="currentColor" font-size="10">${formatTick(tick)}</text>`;
     })
     .join("");
 }
@@ -543,7 +535,7 @@ function renderBarChart(width: number, height: number, node: LayoutNode): string
   const groupW = plotW / Math.max(1, chart.categories.length);
   const barsPerGroup = chart.stacked ? 1 : Math.max(1, chart.series.length);
   // Clustered bars keep a hairline gap between series; groups breathe at ~45% of their slot.
-  const seriesGap = chart.stacked ? 0 : Math.min(4, groupW * 0.02);
+  const seriesGap = chart.stacked ? 0 : Math.min(4, groupW * 0.02, groupW / (4 * barsPerGroup));
   const barW = Math.min(44, (groupW * 0.55 - seriesGap * (barsPerGroup - 1)) / barsPerGroup);
   const clusterW = barW * barsPerGroup + seriesGap * (barsPerGroup - 1);
   const groupCenter = (index: number) => pad.l + (index + 0.5) * groupW;
@@ -573,9 +565,12 @@ function renderLineChart(width: number, height: number, node: LayoutNode): strin
     const color = colors[index] ?? "176B68";
     const points = values.map(({ end }, i) => `${x(i).toFixed(2)},${y(end).toFixed(2)}`).join(" ");
     const dots = values
-      .map(({ end }, i) => `<circle cx="${x(i).toFixed(2)}" cy="${y(end).toFixed(2)}" r="3" fill="#${color}"/>`)
+      .map(
+        ({ end }, i) =>
+          `<circle cx="${x(i).toFixed(2)}" cy="${y(end).toFixed(2)}" r="3" fill="#${safeHexColor(color)}"/>`,
+      )
       .join("");
-    return `<polyline fill="none" stroke="#${color}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="${points}"/>${dots}`;
+    return `<polyline fill="none" stroke="#${safeHexColor(color)}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round" points="${points}"/>${dots}`;
   });
   return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${polylines.join("")}${categoryLabels(pad, plotH, node, x)}`;
 }
@@ -593,7 +588,7 @@ function renderPieChart(width: number, height: number, node: LayoutNode, palette
   let angle = -Math.PI / 2;
   const slices = values.map((value, index) => {
     if (value > 0 && value === total) {
-      return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#${colors[index] ?? colors[0]}"/>`;
+      return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="#${safeHexColor(colors[index] ?? colors[0] ?? "176B68", "176B68")}"/>`;
     }
     const slice = (Math.max(0, value) / total) * Math.PI * 2;
     const start = angle;
@@ -604,7 +599,7 @@ function renderPieChart(width: number, height: number, node: LayoutNode, palette
     const y2 = cy + Math.sin(angle) * radius;
     const large = slice > Math.PI ? 1 : 0;
     const color = colors[index] ?? colors[0] ?? "176B68";
-    return `<path d="M ${cx.toFixed(2)} ${cy.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="#${color}"/>`;
+    return `<path d="M ${cx.toFixed(2)} ${cy.toFixed(2)} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="#${safeHexColor(color)}"/>`;
   });
   return `${chartChrome(width, height, pad, chart, colors, chart.categories)}${slices.join("")}`;
 }
@@ -615,7 +610,7 @@ function categoryLabels(pad: ChartGeometry, plotH: number, node: LayoutNode, xAt
   return chart.categories
     .map(
       (category, index) =>
-        `<text x="${xAt(index).toFixed(2)}" y="${(pad.t + plotH + 15).toFixed(2)}" text-anchor="middle" fill="#${AXIS_TEXT}" font-size="11">${escapeHtml(category)}</text>`,
+        `<text x="${xAt(index).toFixed(2)}" y="${(pad.t + plotH + 15).toFixed(2)}" text-anchor="middle" fill="currentColor" font-size="11">${escapeHtml(category)}</text>`,
     )
     .join("");
 }
@@ -630,7 +625,7 @@ function renderAreaChart(width: number, height: number, node: LayoutNode): strin
     const lower = values.map(({ start }, i) => `${x(i).toFixed(2)},${y(start).toFixed(2)}`).reverse();
     const points = [...upper, ...lower].join(" ");
     const color = colors[index] ?? "176B68";
-    return `<polygon class="chart-area" data-series="${escapeHtml(chart.series[index]?.name ?? "")}" points="${points}" fill="#${color}" fill-opacity="0.35" stroke="#${color}" stroke-width="2.25" stroke-linejoin="round"/>`;
+    return `<polygon class="chart-area" data-series="${escapeHtml(chart.series[index]?.name ?? "")}" points="${points}" fill="#${safeHexColor(color)}" fill-opacity="0.35" stroke="#${safeHexColor(color)}" stroke-width="2.25" stroke-linejoin="round"/>`;
   });
   return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${areas.join("")}${categoryLabels(pad, plotH, node, x)}`;
 }
@@ -649,7 +644,7 @@ function renderDoughnutChart(width: number, height: number, node: LayoutNode, pa
   let angle = -Math.PI / 2;
   const segments = values.map((value, index) => {
     if (value > 0 && value === total) {
-      return `<circle class="chart-doughnut-segment" data-series="${escapeHtml(chart.series[0]?.name ?? "")}" cx="${cx}" cy="${cy}" r="${(outer + inner) / 2}" fill="none" stroke="#${colors[index] ?? colors[0]}" stroke-width="${outer - inner}"/>`;
+      return `<circle class="chart-doughnut-segment" data-series="${escapeHtml(chart.series[0]?.name ?? "")}" cx="${cx}" cy="${cy}" r="${(outer + inner) / 2}" fill="none" stroke="#${safeHexColor(colors[index] ?? colors[0] ?? "176B68", "176B68")}" stroke-width="${outer - inner}"/>`;
     }
     const slice = (Math.max(0, value) / total) * Math.PI * 2;
     const start = angle;
@@ -664,7 +659,7 @@ function renderDoughnutChart(width: number, height: number, node: LayoutNode, pa
     const y4 = cy + Math.sin(start) * inner;
     const large = slice > Math.PI ? 1 : 0;
     const color = colors[index] ?? colors[0] ?? "176B68";
-    return `<path class="chart-doughnut-segment" data-series="${escapeHtml(chart.series[0]?.name ?? "")}" d="M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${outer.toFixed(2)} ${outer.toFixed(2)} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${inner.toFixed(2)} ${inner.toFixed(2)} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z" fill="#${color}"/>`;
+    return `<path class="chart-doughnut-segment" data-series="${escapeHtml(chart.series[0]?.name ?? "")}" d="M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${outer.toFixed(2)} ${outer.toFixed(2)} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${x3.toFixed(2)} ${y3.toFixed(2)} A ${inner.toFixed(2)} ${inner.toFixed(2)} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)} Z" fill="#${safeHexColor(color)}"/>`;
   });
   return `${chartChrome(width, height, pad, chart, colors, chart.categories)}${segments.join("")}`;
 }
@@ -673,7 +668,7 @@ function renderScatterChart(width: number, height: number, node: LayoutNode): st
   const chart = node.chart;
   if (!chart) return "";
   const colors = chartPalette(node);
-  const { pad, plotW, plotH, x, y } = cartesianPlot(width, height, chart);
+  const { pad, plotW, plotH, x, y, ticks } = cartesianPlot(width, height, chart);
   const xs = chart.xs ?? [];
   const min = xs.reduce((lowest, value) => Math.min(lowest, value), Infinity);
   const max = xs.reduce((highest, value) => Math.max(highest, value), -Infinity);
@@ -693,10 +688,10 @@ function renderScatterChart(width: number, height: number, node: LayoutNode): st
       ? Array.from({ length: tickCount }, (_, index) => {
           const value = min + ((max - min) * index) / Math.max(1, tickCount - 1);
           const label = Number(value.toPrecision(8));
-          return `<text class="chart-scatter-tick" data-value="${label}" x="${xValue(value).toFixed(2)}" y="${(pad.t + plotH + 14).toFixed(2)}" text-anchor="middle" fill="#${AXIS_TEXT}" font-size="11">${label}</text>`;
+          return `<text class="chart-scatter-tick" data-value="${label}" x="${xValue(value).toFixed(2)}" y="${(pad.t + plotH + 14).toFixed(2)}" text-anchor="middle" fill="currentColor" font-size="11">${label}</text>`;
         }).join("")
       : categoryLabels(pad, plotH, node, x);
-  return `${chartChrome(width, height, pad, chart, colors)}${dots}${labels}`;
+  return `${chartChrome(width, height, pad, chart, colors)}${gridLines(width, pad, ticks, y)}${dots}${labels}`;
 }
 
 function chartChrome(
@@ -708,7 +703,7 @@ function chartChrome(
   labels: readonly string[] = chart.series.map((series) => series.name),
 ): string {
   const title = chart.title
-    ? `<text x="${(width / 2).toFixed(2)}" y="14" text-anchor="middle" fill="#142231" font-size="11" font-weight="700">${escapeHtml(chart.title)}</text>`
+    ? `<text x="${(width / 2).toFixed(2)}" y="14" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">${escapeHtml(chart.title)}</text>`
     : "";
   if (chart.showLegend === false) return title;
   const position = geometry.legendPos;
@@ -723,20 +718,24 @@ function chartChrome(
     const x = horizontal ? cursor : position === "l" ? 6 : width - geometry.sideLegendWidth + 6;
     if (horizontal) cursor += itemWidths[index]! + 18;
     const y = horizontal ? (position === "t" ? (chart.title ? 24 : 4) : height - 13) : geometry.t + index * 18;
-    return `<rect x="${x.toFixed(2)}" y="${y}" width="${swatch}" height="${swatch}" rx="${swatch / 2}" fill="#${colors[index] ?? "176B68"}"/><text x="${(x + swatch + 6).toFixed(2)}" y="${y + 8}" fill="#${AXIS_TEXT}" font-size="${fontSize}">${escapeHtml(label)}</text>`;
+    return `<rect x="${x.toFixed(2)}" y="${y}" width="${swatch}" height="${swatch}" rx="${swatch / 2}" fill="#${safeHexColor(colors[index] ?? "176B68", "176B68")}"/><text x="${(x + swatch + 6).toFixed(2)}" y="${y + 8}" fill="currentColor" font-size="${fontSize}">${escapeHtml(label)}</text>`;
   });
-  return `${title}<g class="chart-legend" data-legend-position="${position}">${items.join("")}</g>`;
+  return `${title}<g class="chart-legend" data-legend-position="${escapeHtml(position)}">${items.join("")}</g>`;
 }
 
 /**
  * Standalone SVG for a laid-out chart node. Raster renderers share this markup
  * so the HTML preview and image previews cannot drift apart.
  */
-export function renderChartSvg(node: LayoutNode, palette: readonly string[] = DEFAULT_CATEGORY_PALETTE): string {
+export function renderChartSvg(
+  node: LayoutNode,
+  palette: readonly string[] = DEFAULT_CATEGORY_PALETTE,
+  ink = "142231",
+): string {
   if (!node.chart) return "";
   const width = Math.max(1, node.frame.width);
   const height = Math.max(1, node.frame.height);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Arial, sans-serif">${chartPlot(width, height, node, palette)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Arial, sans-serif" color="#${safeHexColor(ink)}">${chartPlot(width, height, node, palette)}</svg>`;
 }
 
 function chartPlot(width: number, height: number, node: LayoutNode, palette: readonly string[]): string {
@@ -754,14 +753,20 @@ function chartPlot(width: number, height: number, node: LayoutNode, palette: rea
             : renderBarChart(width, height, node);
 }
 
-function renderChart(node: LayoutNode, frame: readonly string[], debug: string, palette: readonly string[]): string {
+function renderChart(
+  node: LayoutNode,
+  frame: readonly string[],
+  debug: string,
+  palette: readonly string[],
+  ink: string,
+): string {
   const chart = node.chart;
   if (!chart) return "";
   const width = Math.max(1, node.frame.width);
   const height = Math.max(1, node.frame.height);
   const seriesNames = chart.series.map((series) => series.name).join(",");
   const plot = chartPlot(width, height, node, palette);
-  return `<div class="node node-chart" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<svg data-native="chart" data-chart-kind="${escapeHtml(chart.kind)}" data-chart-series="${escapeHtml(seriesNames)}" data-chart-legend="${chart.showLegend === false ? "off" : (chart.legendPos ?? "b")}" viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${plot}</svg></div>`;
+  return `<div class="node node-chart" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<svg color="#${safeHexColor(ink)}" data-native="chart" data-chart-kind="${escapeHtml(chart.kind)}" data-chart-series="${escapeHtml(seriesNames)}" data-chart-legend="${chart.showLegend === false ? "off" : safeLegendPosition(chart.legendPos)}" viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${plot}</svg></div>`;
 }
 
 function diagnosticsForSlide(diagnostics: readonly Diagnostic[], slideId: string): string {
@@ -775,6 +780,7 @@ function diagnosticsForSlide(diagnostics: readonly Diagnostic[], slideId: string
 function slideFidelityAttributes(slide: LayoutDeck["slides"][number]): string {
   const reasons = slide.hidden || slide.notes ? ["native-slide-state"] : [];
   return [
+    ...(slide.section === undefined ? [] : [`data-slide-section="${escapeHtml(slide.section)}"`]),
     `data-slide-hidden="${slide.hidden ? "true" : "false"}"`,
     `data-has-notes="${slide.notes ? "true" : "false"}"`,
     `data-preview-fidelity="${reasons.length > 0 ? "native-approximate" : "preview-equivalent"}"`,
@@ -795,7 +801,7 @@ export async function drawHtmlDocument(
     const slide = deck.slides[index];
     if (!slide) continue;
     const nodes = await Promise.all(slide.nodes.map((node) => renderNode(node, deck, imageSource)));
-    const flags = [slide.hidden ? "Hidden" : "", slide.notes ? "Notes" : ""].filter(Boolean);
+    const flags = [slide.section ?? "", slide.hidden ? "Hidden" : "", slide.notes ? "Notes" : ""].filter(Boolean);
     slides.push(`
       <section class="slide-card${slide.hidden ? " slide-card-hidden" : ""}" id="preview-${escapeHtml(slide.id)}" ${slideFidelityAttributes(slide)}>
         <header><div><strong>${String(index + 1).padStart(2, "0")}</strong><span>${escapeHtml(slide.title ?? slide.id)}</span>${flags.length > 0 ? `<span class="slide-flags">${escapeHtml(flags.join(" · "))}</span>` : ""}</div>${diagnosticsForSlide(diagnostics, slide.id)}</header>
@@ -811,6 +817,7 @@ export async function drawHtmlDocument(
 <html lang="${escapeHtml(deck.metadata.language)}">
 <head>
 <meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; base-uri 'none'; form-action 'none'"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${escapeHtml(deck.metadata.title ?? "PPTX UI Preview")}</title>
 <style>
@@ -822,7 +829,7 @@ main{display:grid;grid-template-columns:minmax(0,1040px);gap:32px;padding:32px 2
 .slide-card{width:min(100%,1040px)}.slide-card header{display:flex;justify-content:space-between;align-items:center;min-height:22px;margin:0 0 12px;color:#9cb0c1;font-size:12px}.slide-card header div{display:flex;gap:10px;align-items:center}.slide-card header strong{font-variant-numeric:tabular-nums;color:#dce8f3}
 .slide-card-hidden .slide-frame{opacity:.76}.slide-flags{border:1px solid #ffffff26;border-radius:999px;padding:2px 7px;color:#d4bd8c;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
 .slide-frame{container-type:inline-size;width:100%;aspect-ratio:var(--sw)/var(--sh);position:relative;overflow:hidden;border-radius:14px;box-shadow:0 28px 80px #0007;border:1px solid #ffffff18}
-.slide{position:absolute;top:0;left:0;overflow:hidden;transform-origin:top left;transform:scale(calc(100cqi / (var(--sw) * 1px)))}
+.slide{position:absolute;top:0;left:0;overflow:hidden;transform-origin:top left;transform:scale(tan(atan2(100cqi, calc(var(--sw) * 1px))));transform:scale(calc(100cqi / (var(--sw) * 1px)))}
 .node-text>span:first-child{width:100%}
 .node-table table{width:100%;height:100%}.node-table th,.node-table td{padding:7px 12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}.node-table th{letter-spacing:.02em}
 .node-chart{background:transparent}

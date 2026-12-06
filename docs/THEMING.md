@@ -357,7 +357,7 @@ The alpha showcase uses Arial and Courier New for broad availability.
 A theme can be distributed as source:
 
 ```bash
-pptx-ui add research-theme --registry registry/registry.json --root .
+pptx-ui add research-theme --root .
 ```
 
 The copied theme becomes normal project code. This is the intended customization path; the project should avoid a giant opaque theme package with hundreds of undocumented switches.

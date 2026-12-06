@@ -110,7 +110,7 @@ function stampInvocation(
   const element = value as RawElement;
   if (element.$$typeof !== PPTX_UI_ELEMENT) return value;
   const children = element.children.map((child) => stampInvocation(child, invocation)) as readonly RawChild[];
-  return Object.freeze({ ...element, children: Object.freeze(children), invocation });
+  return Object.freeze({ ...element, children: Object.freeze(children), invocation: element.invocation ?? invocation });
 }
 
 export function jsx<Props extends object>(

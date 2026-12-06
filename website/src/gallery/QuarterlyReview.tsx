@@ -44,10 +44,11 @@ export default function QuarterlyReview() {
     [exportError, setExportError] = useState("");
   const [index, setIndex] = useState(0),
     [sourceOpen, setSourceOpen] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [updating, setUpdating] = useState(true);
   useEffect(() => {
     let active = true;
-    setPreview(undefined);
+    setUpdating(true);
     setError("");
     setExportError("");
     async function update() {
@@ -67,11 +68,18 @@ export default function QuarterlyReview() {
         setIndex((i) => Math.min(i, slides.length - 1));
       }
     }
-    void update().catch((reason: Error) => {
-      if (active) setError(reason.message);
-    });
+    const timer = window.setTimeout(() => {
+      void update()
+        .catch((reason: Error) => {
+          if (active) setError(reason.message);
+        })
+        .finally(() => {
+          if (active) setUpdating(false);
+        });
+    }, 120);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [company, period, accent, csv, logo]);
   function preset(name: string) {
@@ -88,7 +96,7 @@ export default function QuarterlyReview() {
     setIndex(0);
   }
   async function exportDeck(native: boolean) {
-    if (!preview) return;
+    if (!preview || updating || error) return;
     setBusy(true);
     setExportError("");
     try {
@@ -152,6 +160,11 @@ export default function QuarterlyReview() {
                   reader.onerror = () => reject(reader.error);
                   reader.readAsDataURL(file);
                 });
+                const prefix = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+                const expected = file.type === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
+                if (!expected.every((byte, index) => prefix[index] === byte)) {
+                  throw new Error("The selected file is not a PNG or JPEG.");
+                }
                 const img = new Image();
                 img.src = data;
                 await img.decode();
@@ -215,10 +228,10 @@ export default function QuarterlyReview() {
               ledger editable.
             </p>
             <div className="review-actions">
-              <button disabled={busy} onClick={() => void exportDeck(false)}>
+              <button disabled={busy || updating || Boolean(error)} onClick={() => void exportDeck(false)}>
                 Download portable PPTX
               </button>
-              <button disabled={busy} onClick={() => void exportDeck(true)}>
+              <button disabled={busy || updating || Boolean(error)} onClick={() => void exportDeck(true)}>
                 Download PowerPoint animation
               </button>
               <button onClick={() => setSourceOpen(!sourceOpen)}>{sourceOpen ? "Hide TSX" : "View TSX"}</button>

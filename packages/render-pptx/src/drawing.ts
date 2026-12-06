@@ -2,6 +2,8 @@ import PptxGenJSImport from "pptxgenjs";
 import {
   toInches,
   arrowHeadSteps,
+  shapeArc,
+  resolveEdges,
   resolveStringToken,
   tableColumnWidths,
   type ConnectorArrow,
@@ -29,7 +31,8 @@ type PptxInstance = {
   title: string;
   theme: { headFontFace?: string; bodyFontFace?: string };
   lang?: string;
-  addSlide(): PptxSlide;
+  addSection(options: { title: string }): void;
+  addSlide(options?: { sectionTitle: string }): PptxSlide;
   write(options: { outputType: "uint8array"; compression: boolean }): Promise<Uint8Array>;
 };
 
@@ -85,6 +88,16 @@ function basePosition(node: LayoutNode): { x: number; y: number; w: number; h: n
   };
 }
 
+function xmlAttribute(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function cornerRadius(node: LayoutNode, fallback = 0): number {
+  return toInches(
+    Math.max(0, Math.min(node.style.borderRadius ?? fallback, node.frame.width / 2, node.frame.height / 2)),
+  );
+}
+
 function renderBackground(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): void {
   const style = node.style;
   if (!style.backgroundColor && !style.borderColor && !style.shadow) return;
@@ -96,12 +109,13 @@ function renderBackground(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance
     {
       ...position,
       objectName: `${node.id}__surface`,
+      rectRadius: cornerRadius(node),
       fill: style.backgroundColor
         ? { color: style.backgroundColor, transparency: transparency(style.opacity) }
         : { color: "FFFFFF", transparency: 100 },
       line:
         style.borderColor && (style.borderWidth ?? 0) > 0
-          ? { color: style.borderColor, width: style.borderWidth }
+          ? { color: style.borderColor, width: style.borderWidth, transparency: transparency(style.opacity) }
           : { color: "FFFFFF", transparency: 100 },
       ...(pptxShadow(style.shadow) === undefined ? {} : { shadow: pptxShadow(style.shadow) }),
       ...(style.rotate === undefined ? {} : { rotate: style.rotate }),
@@ -119,18 +133,21 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
     text.lines.length === 1 &&
     Math.fround(node.frame.width) === Math.fround(text.naturalWidth);
   const singleLine = text.lines.length === 1 && !text.overflowed && text.maxLines === 1;
-  slide.addText(text.lines.join("\n"), {
+  const padding = resolveEdges(node.style.padding);
+  const border = node.style.borderColor ? (node.style.borderWidth ?? 0) : 0;
+  slide.addText(text.lockLines ? text.lines.join("\n") : text.text, {
     ...basePosition(node),
     objectName: node.id,
     altText: node.role ? `${node.role}: ${text.text}` : text.text,
-    fontFace: text.fontFamily,
+    fontFace: xmlAttribute(text.fontFamily),
     fontSize: text.fontSize,
     bold: text.fontWeight >= 600,
     italic: text.italic,
     color: text.color,
     align: text.textAlign,
     valign: text.verticalAlign,
-    margin: 0,
+    // PptxGenJS maps text box `margin` as [left, right, bottom, top] (lIns, rIns, bIns, tIns).
+    margin: [padding.left + border, padding.right + border, padding.bottom + border, padding.top + border],
     fit: "none",
     wrap: !(intrinsicLine || singleLine),
     isTextBox: true,
@@ -144,7 +161,32 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
 
 function renderShape(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): void {
   if (!node.shape) return;
-  slide.addShape(shapeType(pptx, node.shape.kind), {
+  const kind = node.shape.kind;
+  const round = kind === "roundRect" || (kind === "rect" && (node.style.borderRadius ?? 0) > 0);
+  const w = Math.max(0.01, node.frame.width);
+  const h = Math.max(0.01, node.frame.height);
+  const [start, end] = shapeArc({ x: 0, y: 0, width: w, height: h }, node.shape.strokeWidth);
+  const type = kind === "arc" ? "custGeom" : shapeType(pptx, round ? "roundRect" : kind);
+  slide.addShape(type, {
+    ...(round ? { rectRadius: cornerRadius(node, 14) } : {}),
+    ...(kind === "arc"
+      ? {
+          points: [
+            { moveTo: true, x: toInches(start.x), y: toInches(start.y) },
+            {
+              x: toInches(end.x),
+              y: toInches(end.y),
+              curve: {
+                type: "cubic",
+                x1: toInches(end.c1x),
+                y1: toInches(end.c1y),
+                x2: toInches(end.c2x),
+                y2: toInches(end.c2y),
+              },
+            },
+          ],
+        }
+      : {}),
     ...basePosition(node),
     objectName: node.id,
     fill: node.shape.fill
@@ -152,7 +194,7 @@ function renderShape(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): vo
       : { color: "FFFFFF", transparency: 100 },
     line:
       node.shape.stroke && node.shape.strokeWidth > 0
-        ? { color: node.shape.stroke, width: node.shape.strokeWidth }
+        ? { color: node.shape.stroke, width: node.shape.strokeWidth, transparency: transparency(node.style.opacity) }
         : { color: "FFFFFF", transparency: 100 },
     ...(pptxShadow(node.style.shadow) === undefined ? {} : { shadow: pptxShadow(node.style.shadow) }),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
@@ -169,7 +211,7 @@ function renderLine(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): voi
       color: node.line.color,
       width: node.line.width,
       dashType: dashMap[node.line.dash],
-      ...lineEnds(node.line.beginArrow, node.line.endArrow, node.line.arrowSize),
+      ...lineEnds(node.line.beginArrow, node.line.endArrow),
       transparency: transparency(node.style.opacity),
     },
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
@@ -181,28 +223,31 @@ function labelColor(deck: LayoutDeck, value: string): string {
 }
 
 const ARROW_SIZE = { sm: "sm", md: "med", lg: "lg" } as const;
+const ALLOWED_ARROW_TYPES = new Set<Exclude<ConnectorArrow, "none">>([
+  "triangle",
+  "stealth",
+  "arrow",
+  "diamond",
+  "oval",
+]);
 
-/**
- * PptxGenJS writes `<a:headEnd type="…"/>` with no size, which PowerPoint
- * draws at medium. It interpolates the type verbatim, so the size attributes
- * ride along inside the value. Kinds and sizes are closed enums, never user text.
- */
-function lineEnds(
-  begin: ConnectorArrow,
-  end: ConnectorArrow,
-  size: ConnectorArrowSize,
-): { beginArrowType?: never; endArrowType?: never } {
-  const value = (kind: ConnectorArrow) => {
-    if (kind === "none") return undefined;
-    const steps = arrowHeadSteps(kind, size);
-    return `${kind}" w="${ARROW_SIZE[steps.width]}" len="${ARROW_SIZE[steps.length]}`;
-  };
-  const head = value(begin);
-  const tail = value(end);
+function safeArrowType(kind: ConnectorArrow): Exclude<ConnectorArrow, "none"> | undefined {
+  if (kind === "none") return undefined;
+  return ALLOWED_ARROW_TYPES.has(kind) ? kind : undefined;
+}
+
+function lineEnds(begin: ConnectorArrow, end: ConnectorArrow) {
+  const beginArrowType = safeArrowType(begin);
+  const endArrowType = safeArrowType(end);
   return {
-    ...(head === undefined ? {} : { beginArrowType: head }),
-    ...(tail === undefined ? {} : { endArrowType: tail }),
-  } as { beginArrowType?: never; endArrowType?: never };
+    ...(beginArrowType === undefined ? {} : { beginArrowType }),
+    ...(endArrowType === undefined ? {} : { endArrowType }),
+  };
+}
+
+export function nativeArrowDimensions(kind: ConnectorArrow, size: ConnectorArrowSize) {
+  const steps = arrowHeadSteps(kind, size);
+  return { width: ARROW_SIZE[steps.width], length: ARROW_SIZE[steps.length] };
 }
 
 /**
@@ -230,7 +275,8 @@ function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, p
     color,
     width: connector.width,
     dashType: dashMap[connector.dash ?? "solid"],
-    ...lineEnds(connector.beginArrow, connector.endArrow, connector.arrowSize),
+    ...lineEnds(connector.beginArrow, connector.endArrow),
+    transparency: transparency(node.style.opacity),
   };
   const path = connector.path ?? [
     { op: "move" as const, x: connector.x1, y: connector.y1 },
@@ -332,7 +378,7 @@ function renderConnector(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck, p
         fill: { color: labelColor(deck, deck.theme.colors.background) },
         line: { color: labelColor(deck, deck.theme.colors.border), width: 0.75 },
         color: labelColor(deck, deck.theme.colors.mutedForeground),
-        lang: deck.metadata.language,
+        lang: xmlAttribute(deck.metadata.language),
       });
     }
   }
@@ -369,7 +415,8 @@ async function renderImage(
     ...position,
     ...(prepared.path ? { path: prepared.path } : { data: prepared.data ?? "" }),
     objectName: node.id,
-    altText: node.image.alt,
+    altText: node.image.alt || " ",
+    ...(pptxShadow(node.style.shadow) === undefined ? {} : { shadow: pptxShadow(node.style.shadow) }),
     transparency: transparency(node.style.opacity),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
     ...cover,
@@ -385,13 +432,28 @@ async function renderNode(
   convertedAssets: ConvertedAsset[],
   marker: string,
 ): Promise<void> {
-  const groupOpacity = node.children.length > 0 ? (node.style.opacity ?? 1) : 1;
-  if (groupOpacity !== 1) {
-    slide.addShape("rect", { objectName: `${marker}start:${groupOpacity}:${node.id}`, x: 0, y: 0, w: 1, h: 1 });
-    node = { ...node, style: { ...node.style, opacity: 1 } };
+  const opacity = Number.isFinite(node.style.opacity) ? Math.max(0, Math.min(1, node.style.opacity!)) : 1;
+  const rotate = Number.isFinite(node.style.rotate) ? node.style.rotate! : 0;
+  const composite =
+    node.children.length > 0 || node.type === "table" || node.type === "chart" || node.type === "connector";
+  const grouped = composite && (opacity !== 1 || rotate !== 0);
+  if (grouped) {
+    const { x, y, width, height } = node.frame;
+    slide.addShape("rect", {
+      objectName: `${marker}start:${opacity}:${rotate}:${x}:${y}:${width}:${height}:${node.id}`,
+      ...basePosition(node),
+    });
+    node = { ...node, style: { ...node.style, opacity: 1, rotate: 0 } };
   }
-  renderBackground(slide, node, pptx);
-  if (node.type === "text") renderText(slide, node, deck.metadata.language);
+  if (node.type !== "shape")
+    renderBackground(
+      slide,
+      node.type === "image"
+        ? { ...node, style: Object.fromEntries(Object.entries(node.style).filter(([key]) => key !== "shadow")) }
+        : node,
+      pptx,
+    );
+  if (node.type === "text") renderText(slide, node, xmlAttribute(deck.metadata.language));
   else if (node.type === "shape") renderShape(slide, node, pptx);
   else if (node.type === "line") renderLine(slide, node, pptx);
   else if (node.type === "image") await renderImage(slide, node, deck, prepareImage, convertedAssets);
@@ -400,7 +462,7 @@ async function renderNode(
   else if (node.type === "connector") renderConnector(slide, node, deck, pptx);
   // Child frames are slide-relative, including inside native opacity groups.
   for (const child of node.children) await renderNode(slide, child, pptx, deck, prepareImage, convertedAssets, marker);
-  if (groupOpacity !== 1) slide.addShape("rect", { objectName: marker + "end", x: 0, y: 0, w: 1, h: 1 });
+  if (grouped) slide.addShape("rect", { objectName: marker + "end", x: 0, y: 0, w: 1, h: 1 });
 }
 
 function cellText(cell: { text: string }): string {
@@ -463,13 +525,14 @@ function renderTable(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck): void
       ? tableColumnWidths(table.columns, columnCount, node.frame.width).map((value) => toInches(value))
       : undefined;
   const rowCount = headerRow.length + body.length;
+  if (rowCount === 0 || columnCount === 0) throw new Error(`Table "${node.id}" must have at least one cell.`);
   slide.addTable([...headerRow, ...body], {
     ...basePosition(node),
     objectName: node.id,
     align: "left",
     valign: "middle",
     margin: [4, 12, 4, 12],
-    fontFace: deck.theme.fonts.sans,
+    fontFace: xmlAttribute(deck.theme.fonts.sans),
     fontSize: table.fontSize ?? 12,
     color: deck.theme.colors.foreground,
     ...(rowCount > 0 ? { rowH: toInches(node.frame.height / rowCount) } : {}),
@@ -487,6 +550,14 @@ function chartType(pptx: PptxInstance, kind: NonNullable<LayoutNode["chart"]>["k
 function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, deck: LayoutDeck): void {
   const chart = node.chart;
   if (!chart) return;
+  const ink = chart.ink ?? deck.theme.colors.foreground;
+  const chartInk = {
+    titleColor: ink,
+    legendColor: ink,
+    catAxisLabelColor: ink,
+    valAxisLabelColor: ink,
+    valGridLine: { color: chart.gridColor ?? deck.theme.colors.border, size: 0.75 },
+  };
   const chartColors = chart.series
     .map(
       (series, index) =>
@@ -525,6 +596,7 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
       {
         ...basePosition(node),
         objectName: node.id,
+        ...chartInk,
         showTitle: Boolean(chart.title),
         ...(chart.title === undefined ? {} : { title: chart.title }),
         showLegend: chart.showLegend ?? true,
@@ -546,6 +618,7 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
   slide.addChart(chartType(pptx, chart.kind), data, {
     ...basePosition(node),
     objectName: node.id,
+    ...chartInk,
     showTitle: Boolean(chart.title),
     ...(chart.title === undefined ? {} : { title: chart.title }),
     showLegend: chart.showLegend ?? true,
@@ -561,15 +634,11 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
     ...(chart.kind === "pie" || chart.kind === "doughnut"
       ? {}
       : {
-          catAxisLabelColor: "71717A",
           catAxisLabelFontSize: 11,
           catAxisLineShow: false,
-          valAxisLabelColor: "71717A",
           valAxisLabelFontSize: 10,
           valAxisLineShow: false,
-          valGridLine: { color: "E4E4E7", size: 0.75 },
         }),
-    legendColor: "71717A",
     legendFontSize: 11,
     // PptxGenJS picks a random existing color when it runs out of slice colors.
     // Slices are categories, so they take the theme chart palette in order (the HTML preview matches).
@@ -604,17 +673,29 @@ export async function drawPresentation(deck: LayoutDeck, prepareImage: ImageReso
   pptx.company = deck.metadata.company ?? "";
   pptx.subject = deck.metadata.subject ?? "";
   pptx.title = deck.metadata.title ?? "Untitled presentation";
-  pptx.lang = deck.metadata.language;
+  pptx.lang = xmlAttribute(deck.metadata.language);
   pptx.theme = {
-    headFontFace: deck.theme.fonts.display,
-    bodyFontFace: deck.theme.fonts.sans,
+    headFontFace: xmlAttribute(deck.theme.fonts.display),
+    bodyFontFace: xmlAttribute(deck.theme.fonts.sans),
   };
 
   const convertedAssets: ConvertedAsset[] = [];
-  const marker = crypto.randomUUID();
+  const marker = Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) =>
+    word.toString(16).padStart(8, "0"),
+  ).join("");
 
+  const hasSections = deck.slides.some((slide) => slide.section !== undefined);
+  let previousSectionTitle: string | undefined;
+  let sectionTitle: string | undefined;
+  let sectionIndex = 0;
   for (const layoutSlide of deck.slides) {
-    const slide = pptx.addSlide();
+    const section = layoutSlide.section || "Default";
+    if (hasSections && section !== previousSectionTitle) {
+      sectionTitle = `${marker}section:${++sectionIndex}:${section}`;
+      previousSectionTitle = section;
+      pptx.addSection({ title: sectionTitle });
+    }
+    const slide = pptx.addSlide(sectionTitle ? { sectionTitle } : undefined);
     slide.background = { color: layoutSlide.background };
     if (layoutSlide.hidden) slide.hidden = true;
     if (layoutSlide.notes) slide.addNotes(layoutSlide.notes);

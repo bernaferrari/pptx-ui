@@ -23,10 +23,6 @@
       "types": "./dist/blocks.d.ts",
       "import": "./dist/blocks.js"
     },
-    "./react": {
-      "types": "./dist/react.d.ts",
-      "import": "./dist/react.js"
-    },
     "./target-composition": {
       "types": "./dist/target-composition.d.ts",
       "import": "./dist/target-composition.js"
@@ -43,15 +39,7 @@
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
     "@pptx-ui/core": "workspace:*",
-    "@pptx-ui/jsx": "workspace:*",
-    "@pptx-ui/react": "workspace:*"
-  },
-  "devDependencies": {
-    "@types/react": "^19.3.3",
-    "react": "^19.3.1"
-  },
-  "peerDependencies": {
-    "react": "^19.3.1"
+    "@pptx-ui/jsx": "workspace:*"
   },
   "engines": {
     "node": ">=24.15"

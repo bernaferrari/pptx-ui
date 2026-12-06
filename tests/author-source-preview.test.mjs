@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +24,9 @@ test("loadDeckModule compiles a source .tsx deck through the JSX runtime", async
   assert.equal(headline.children[0], "Hello from PPTX UI");
 });
 
-test("loadDeckModule rejects relative TSX imports instead of silently dropping them", async () => {
+test("loadDeckModule rejects relative TSX imports instead of silently dropping them", async (t) => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-source-import-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
   const path = resolve(directory, "split.tsx");
   await writeFile(
     path,

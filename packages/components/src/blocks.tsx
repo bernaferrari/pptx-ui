@@ -65,6 +65,7 @@ export function HeroSlide({
     colors: {
       background: "081423",
       foreground: "F5F8FB",
+      primaryInk: "69E5CF",
       muted: "1A2B3E",
       mutedForeground: "D1DDE7",
       card: "102033",
@@ -107,7 +108,11 @@ export function HeroSlide({
             {brand ? (
               <Row style={{ alignItems: "center", gap: 12 }}>
                 <Mark id={`${id}--brand-mark`} size={30} tone="primary" />
-                <Text id={`${id}--brand`} role="heading" style={{ color: "FFFFFF", fontSize: 16, maxLines: 1 }}>
+                <Text
+                  id={`${id}--brand`}
+                  role="heading"
+                  style={{ color: token("colors.foreground"), fontSize: 16, maxLines: 1 }}
+                >
                   {brand}
                 </Text>
               </Row>
@@ -125,7 +130,11 @@ export function HeroSlide({
         <Row style={{ flexGrow: 1, gap: 40, alignItems: code ? "center" : "end", zIndex: 2 }}>
           <Column style={{ flexGrow: 1.08, flexBasis: 0, gap: 16 }}>
             {eyebrow ? (
-              <Text id={`${id}--eyebrow`} role="label" style={{ flexShrink: 0, color: "69E5CF", letterSpacing: 1.4 }}>
+              <Text
+                id={`${id}--eyebrow`}
+                role="label"
+                style={{ flexShrink: 0, color: token("colors.primaryInk"), letterSpacing: 1.4 }}
+              >
                 {eyebrow}
               </Text>
             ) : null}
@@ -134,7 +143,7 @@ export function HeroSlide({
               role="display"
               style={{
                 flexShrink: 0,
-                color: "FFFFFF",
+                color: token("colors.foreground"),
                 fontSize: code ? 44 : 54,
                 minFontSize: 32,
                 maxLines: 3,
@@ -151,7 +160,7 @@ export function HeroSlide({
                 style={{
                   flexShrink: 0,
                   maxWidth: 640,
-                  color: "B9CAD8",
+                  color: token("colors.mutedForeground"),
                   fontSize: 17,
                   minFontSize: 14,
                   lineHeight: 1.45,
@@ -342,6 +351,7 @@ export interface EvidenceGapContributionSlideProps {
   eyebrow?: string;
   title: string;
   evidence: Array<{ badge: string; text: string; tone?: "primary" | "accent" | "warning" | "danger" }>;
+  contributionLabel?: string;
   contributionTitle: string;
   contribution: string;
   validation?: string;
@@ -355,6 +365,7 @@ export function EvidenceGapContributionSlide({
   eyebrow = "SYNTHESIS",
   title,
   evidence,
+  contributionLabel = "Proposed contribution",
   contributionTitle,
   contribution,
   validation,
@@ -412,13 +423,13 @@ export function EvidenceGapContributionSlide({
                       : token("colors.primaryForeground");
               return (
                 <Box
-                  id={`${id}-evidence-${index + 1}`}
+                  id={`${id}--evidence-${index + 1}`}
                   style={{
                     minHeight: 62,
                     flexGrow: 1,
                     maxHeight: 78,
-                    backgroundColor: "102033",
-                    borderColor: "385066",
+                    backgroundColor: token("colors.card"),
+                    borderColor: token("colors.border"),
                     borderWidth: 1,
                     borderRadius: token("radii.md"),
                     padding: [12, 14],
@@ -437,6 +448,7 @@ export function EvidenceGapContributionSlide({
                       }}
                     >
                       <Text
+                        id={`${id}--evidence-${index + 1}--badge`}
                         role="label"
                         style={{
                           width: 54,
@@ -452,11 +464,12 @@ export function EvidenceGapContributionSlide({
                       </Text>
                     </Box>
                     <Text
+                      id={`${id}--evidence-${index + 1}--text`}
                       role="body"
                       style={{
                         flexGrow: 1,
                         height: 42,
-                        color: "EFF5FA",
+                        color: token("colors.cardForeground"),
                         fontSize: 13,
                         minFontSize: 12,
                         fontWeight: 600,
@@ -471,8 +484,9 @@ export function EvidenceGapContributionSlide({
               );
             })}
           </Column>
-          <Box style={{ width: 1, height: "100%", backgroundColor: "385066" }} />
+          <Box style={{ width: 1, height: "100%", backgroundColor: token("colors.border") }} />
           <Surface
+            id={`${id}--contribution`}
             tone="dark"
             style={{
               flexGrow: 0.78,
@@ -480,25 +494,34 @@ export function EvidenceGapContributionSlide({
               height: "100%",
               padding: 22,
               gap: 14,
-              borderColor: "6F8DA8",
+              borderColor: token("colors.mutedForeground"),
               shadow: token("shadows.lg"),
             }}
           >
-            <Pill tone="primary" style={{ width: 148 }}>
-              Proposed contribution
+            <Pill id={`${id}--contribution--label`} tone="primary" style={{ width: 148 }}>
+              {contributionLabel}
             </Pill>
             <Mark size={56} tone="primary" />
             <Text
+              id={`${id}--contribution--title`}
               role="heading"
-              style={{ height: 58, color: "FFFFFF", fontSize: 19, minFontSize: 17, maxLines: 3, overflow: "shrink" }}
+              style={{
+                height: 58,
+                color: token("colors.cardForeground"),
+                fontSize: 19,
+                minFontSize: 17,
+                maxLines: 3,
+                overflow: "shrink",
+              }}
             >
               {contributionTitle}
             </Text>
             <Text
+              id={`${id}--contribution--text`}
               role="body"
               style={{
                 flexGrow: 1,
-                color: "C5D4E0",
+                color: token("colors.mutedForeground"),
                 fontSize: 14,
                 minFontSize: 12,
                 lineHeight: 1.35,
@@ -510,8 +533,15 @@ export function EvidenceGapContributionSlide({
             </Text>
             {validation ? (
               <Text
+                id={`${id}--contribution--validation`}
                 role="caption"
-                style={{ height: 34, color: "8FA7BA", fontSize: 10, maxLines: 3, overflow: "shrink" }}
+                style={{
+                  height: 34,
+                  color: token("colors.mutedForeground"),
+                  fontSize: 10,
+                  maxLines: 3,
+                  overflow: "shrink",
+                }}
               >
                 {validation}
               </Text>

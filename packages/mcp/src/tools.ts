@@ -1,5 +1,5 @@
 import { readFile, realpath } from "node:fs/promises";
-import { relative, resolve, sep } from "node:path";
+import { relative, sep } from "node:path";
 import { guideTopics, isGuideTopic, readGuide } from "pptx-ui/guide";
 import {
   applyDeckPatch,
@@ -61,7 +61,11 @@ export interface McpToolDefinition {
 }
 
 /** Loads a TSX/JSX deck module. `pptx-ui mcp` injects the CLI's source loader. */
-export type DeckSourceLoaderFunction = (absolutePath: string, onSource: (file: string) => void) => Promise<RawElement>;
+export type DeckSourceLoaderFunction = (
+  absolutePath: string,
+  onSource: (file: string) => void,
+  projectRoot: string,
+) => Promise<RawElement>;
 
 export interface McpToolHostOptions {
   /** Directory every path argument is confined to. Defaults to `process.cwd()`. */
@@ -268,11 +272,11 @@ type DeckSource =
   | { readonly kind: "deckspec"; readonly path: string; readonly fileHash: string }
   | { readonly kind: "memory" };
 
-async function tsxWriteback() {
-  const { TsxWritebackService } = await import("pptx-ui/studio");
+async function tsxWriteback(projectRoot: string) {
+  const { TsxWritebackService } = await import("./tsx-writeback.js");
   const { metricGridSourceEditAdapter } = await import("@pptx-ui/components");
   return {
-    service: new TsxWritebackService({ projectRoot: process.cwd() }),
+    service: new TsxWritebackService({ projectRoot }),
     patternAdapters: [metricGridSourceEditAdapter],
   };
 }
@@ -288,7 +292,7 @@ interface OpenDeck {
   /** The document as it exists in the source file (or as created). */
   baseline: DeckSpec;
   source: DeckSource;
-  readonly undo: DeckPatch[];
+  readonly undo: { inverse: DeckPatch; baseline: string; pendingBefore: number }[];
   /** Every operation applied since the last save, in order, including undo inverses. */
   sinceSave: DeckOperation[];
   readonly compiled: Map<string, CompileResult>;
@@ -741,9 +745,9 @@ export class McpToolHost {
       input("Opening TSX decks needs the CLI's source loader. Start the server with `pptx-ui mcp`.");
     }
     const files = new Set<string>();
-    const root = await this.#loadSource(absolute, (file) => files.add(file));
+    const root = await this.#loadSource(absolute, (file) => files.add(file), this.workspace.root);
     const document = toDeckSpec(root, { source: "tsx" });
-    const cwd = process.cwd();
+    const cwd = this.workspace.root;
     const fileHashes: Record<string, string> = {};
     for (const file of files) {
       const hash = sha256(await readFile(file));
@@ -811,7 +815,7 @@ export class McpToolHost {
       return result;
     }
 
-    const { service, patternAdapters } = await tsxWriteback();
+    const { service, patternAdapters } = await tsxWriteback(this.workspace.root);
     const byFile = new Map<string, string[]>();
     for (const id of ids) {
       const location = source.sourceMap && mappedLocation(source.sourceMap, id);
@@ -830,20 +834,21 @@ export class McpToolHost {
     if (!source.sourceMap) return result;
     for (const [relativeFile, group] of byFile) {
       try {
-        const analyze = await service.prepareAnalysis({
-          document: deck.baseline,
-          sourceMap: source.sourceMap,
-          relativeFile,
-          patternAdapters,
-        });
-        for (const id of group) {
+        const patches = group.map((id): DeckPatch => {
           const text = deck.document.data[id];
-          const analysis = analyze({
+          return {
             schemaVersion: DECK_PATCH_SCHEMA_VERSION,
             id: "inspect-text",
             baseRevision: deck.baseline.provenance.revision,
             operations: [{ type: "set-text", targetId: id, text: typeof text === "string" ? text : "" }],
-          });
+          };
+        });
+        const analyses = await service.analyzePatches(
+          { document: deck.baseline, sourceMap: source.sourceMap, relativeFile, patternAdapters },
+          patches,
+        );
+        for (const [index, id] of group.entries()) {
+          const analysis = analyses[index]!;
           result.set(
             id,
             analysis.supported
@@ -914,8 +919,13 @@ export class McpToolHost {
       operations: args.operations as DeckOperation[],
     };
     const applied = applyDeckPatch(deck.document, patch);
+    const compiled = await this.#compile({ ...deck, document: applied.document }, this.#engines({}));
     deck.document = applied.document;
-    deck.undo.push(applied.inverse);
+    deck.undo.push({
+      inverse: applied.inverse,
+      baseline: deck.baseline.provenance.revision,
+      pendingBefore: deck.sinceSave.length,
+    });
     if (deck.undo.length > MAX_UNDO) deck.undo.shift();
     deck.sinceSave.push(...patch.operations);
 
@@ -925,7 +935,6 @@ export class McpToolHost {
       const slide = slideOf(applied.document, entry.targetId, parents) ?? slideOf(deck.baseline, entry.targetId);
       if (slide !== undefined) touched.add(slide);
     }
-    const compiled = await this.#compile(deck, this.#engines({}));
     const diagnostics = compiled.diagnostics.filter((item) => item.slideId !== undefined && touched.has(item.slideId));
     return ok({
       ...this.#describe(deck),
@@ -946,10 +955,12 @@ export class McpToolHost {
       input(`Only ${deck.undo.length} edit${deck.undo.length === 1 ? "" : "s"} can be undone.`);
     const undone: string[] = [];
     for (let index = 0; index < steps; index += 1) {
-      const inverse = deck.undo.pop()!;
-      const applied = applyDeckPatch(deck.document, inverse);
+      const undo = deck.undo.at(-1)!;
+      const applied = applyDeckPatch(deck.document, undo.inverse);
+      deck.undo.pop();
       deck.document = applied.document;
-      deck.sinceSave.push(...inverse.operations);
+      if (undo.baseline === deck.baseline.provenance.revision) deck.sinceSave.length = undo.pendingBefore;
+      else deck.sinceSave.push(...undo.inverse.operations);
       undone.push(...applied.audit.map((entry) => entry.summary));
     }
     return ok({ ...this.#describe(deck), undone });
@@ -1055,20 +1066,11 @@ export class McpToolHost {
       });
     }
     const net = netOperations(deck.sinceSave, deck.baseline);
-    if (net.structural) {
-      return ok({
-        ...this.#describe(deck),
-        saved: false,
-        reason: "UNSUPPORTED_OPERATION",
-        explanation:
-          "Inserted, removed or replaced nodes cannot be written into TSX automatically. Edit the source file directly, or export the deck.",
-      });
-    }
     if (net.operations.length === 0) {
       deck.sinceSave = [];
       return ok({ ...this.#describe(deck), saved: false, reason: "No net changes since the last save." });
     }
-    const { service, patternAdapters } = await tsxWriteback();
+    const { service, patternAdapters } = await tsxWriteback(this.workspace.root);
     const byFile = new Map<string, DeckOperation[]>();
     for (const operation of net.operations) {
       const targetId = operation.type === "insert-child" ? operation.parentId : operation.targetId;
@@ -1121,27 +1123,33 @@ export class McpToolHost {
       return ok({ ...this.#describe(deck), dryRun: true, files: previews.map((preview) => preview.file), diff });
     }
     const originals = new Map<string, string>();
-    for (const preview of previews) originals.set(preview.file, await readFile(preview.file, "utf8"));
-    for (const preview of previews) await service.apply(preview.token, true);
-
-    // Re-load the module and require the same semantic revision; restore on mismatch.
-    const absolute = await this.workspace.resolve(source.path, "path", SOURCE_EXTENSIONS);
-    let reloaded: { document: DeckSpec; source: DeckSource } | undefined;
-    let failure: string | undefined;
+    for (const { file } of previews) {
+      const path = await this.workspace.resolve(file, "source file", SOURCE_EXTENSIONS);
+      originals.set(path, await readFile(path, "utf8"));
+    }
+    const committed = new Map<string, string>();
+    let reloaded: { document: DeckSpec; source: DeckSource };
     try {
+      for (const { file, token } of previews) {
+        const path = await this.workspace.resolve(file, "source file", SOURCE_EXTENSIONS);
+        const saved = await service.apply(token, true);
+        if (!saved.applied || !saved.fileHash) throw new Error(`Could not commit ${file}.`);
+        committed.set(path, saved.fileHash);
+      }
+      const absolute = await this.workspace.resolve(source.path, "path", SOURCE_EXTENSIONS);
       reloaded = await this.#loadTsx(absolute, deck.handle);
       if (reloaded.document.provenance.revision !== deck.document.provenance.revision)
-        failure = "The rewritten source compiles to a different deck than the edited one.";
+        throw new Error("The rewritten source compiles to a different deck than the edited one.");
     } catch (error) {
-      failure = `The rewritten source no longer loads: ${error instanceof Error ? error.message : String(error)}`;
-    }
-    if (failure !== undefined || reloaded === undefined) {
-      for (const [file, text] of originals) await this.workspace.writeAtomic(resolve(process.cwd(), file), text);
+      const rollbacks = await Promise.allSettled(
+        [...committed].map(([path, hash]) => this.workspace.writeAtomic(path, originals.get(path)!, hash)),
+      );
+      const rollbackFailed = rollbacks.some((result) => result.status === "rejected");
       return ok({
         ...this.#describe(deck),
         saved: false,
         reason: "VERIFICATION_FAILED",
-        explanation: `${failure} The original files were restored.`,
+        explanation: `${error instanceof Error ? error.message : String(error)} ${rollbackFailed ? "Some source files changed during rollback and require inspection." : "The original files were preserved."}`,
         diff,
       });
     }
@@ -1174,6 +1182,7 @@ export class McpToolHost {
       cwd: this.workspace.root,
       layout: engines.layout,
       text: engines.text,
+      strict: true,
       writeManifest: sidecars,
       ...(sidecars ? {} : { previewPath: false, diagnosticsPath: false, layoutSnapshotPath: false }),
     });

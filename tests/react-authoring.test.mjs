@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
@@ -12,18 +12,22 @@ import {
   createContext,
   createElement,
   forwardRef,
+  lazy,
   memo,
+  use,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useState,
 } from "react";
 import { jsxDEV as reactJsxDEV } from "@pptx-ui/react/jsx-dev-runtime";
 import { applyDeckPatch, compile, createDeckSpec, normalizeDeck, toDeckSpec } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import * as semanticComponents from "@pptx-ui/components";
-import * as reactComponents from "@pptx-ui/components/react";
+import * as reactComponents from "pptx-ui";
 import {
   Deck as ReactDeck,
   Shape as ReactShape,
@@ -36,7 +40,7 @@ import {
 } from "@pptx-ui/react";
 import { Deck as NodeDeck, MetricCard as NodeMetricCard, Slide as NodeSlide, Text as NodeText } from "pptx-ui";
 import { renderPresentation } from "pptx-ui/node";
-import { Tailwind } from "@pptx-ui/tailwind";
+import { Tailwind } from "@pptx-ui/tailwind/react";
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { loadDeckModule } from "@pptx-ui/cli";
@@ -232,8 +236,9 @@ test("semantic JSX and React expose the same editable component parts", () => {
   }
 });
 
-test("the Node facade renders a real React tree in one call", async () => {
+test("the Node facade renders a real React tree in one call", async (t) => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-react-node-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
   const source = createElement(
     NodeDeck,
     { id: "node-react-deck", layout: { width: 320, height: 180 } },
@@ -256,8 +261,9 @@ test("the Node facade renders a real React tree in one call", async () => {
   assert.equal(result.compile.deck.id, "node-react-deck");
 });
 
-test("the CLI treats ordinary TSX as real React while retaining the explicit semantic JSX pragma", async () => {
+test("the CLI treats ordinary TSX as real React while retaining the explicit semantic JSX pragma", async (t) => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-react-cli-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
   const modulePath = resolve(directory, "deck.tsx");
   await writeFile(
     modulePath,
@@ -386,7 +392,7 @@ test("component errors propagate and the evaluator remains usable", () => {
   assert.equal(renderReactTree(createElement(HookDeck)).type, "deck");
 });
 
-test("effects are rejected before they execute and the root is disposed", () => {
+test("client effects never execute during static presentation evaluation", () => {
   let effectRuns = 0;
   function EffectDeck() {
     useEffect(() => {
@@ -395,18 +401,64 @@ test("effects are rejected before they execute and the root is disposed", () => 
     useLayoutEffect(() => {
       effectRuns += 1;
     }, []);
-    return createElement(ReactDeck, { id: "effect-deck" });
+    return createElement(
+      ReactDeck,
+      { id: "effect-deck" },
+      createElement(ReactSlide, { id: "effect-slide" }, createElement(ReactText, { id: "effect-title" }, "Static")),
+    );
   }
 
-  const originalError = console.error;
-  console.error = () => undefined;
-  try {
-    assert.throws(() => renderReactTree(createElement(EffectDeck)), /React effects are not supported/iu);
-  } finally {
-    console.error = originalError;
-  }
+  const document = renderReactDeck(createElement(EffectDeck));
+  assert.equal(document.data["effect-title"], "Static");
   assert.equal(effectRuns, 0);
   assert.equal(renderReactTree(createElement(HookDeck)).type, "deck");
+});
+
+test("supports React 19 Context, Context.Consumer, use(Context), useReducer, and useId without private internals", () => {
+  const ToneContext = createContext("neutral");
+  function ConsumerBody() {
+    const tone = use(ToneContext);
+    const [count] = useReducer((value) => value + 1, 7);
+    const generatedId = useId();
+    return createElement(ToneContext.Consumer, null, (fromConsumer) =>
+      createElement(
+        ReactText,
+        { id: "modern-hooks-text" },
+        `${tone}:${fromConsumer}:${count}:${generatedId.length > 0}`,
+      ),
+    );
+  }
+
+  const document = renderReactDeck(
+    createElement(
+      ReactDeck,
+      { id: "modern-hooks-deck" },
+      createElement(
+        ReactSlide,
+        { id: "modern-hooks-slide" },
+        createElement(ToneContext, { value: "editorial" }, createElement(ConsumerBody)),
+      ),
+    ),
+  );
+  assert.equal(document.data["modern-hooks-text"], "editorial:editorial:7:true");
+});
+
+test("React.lazy and conditional render-phase state updates fail explicitly", () => {
+  const LazyDeck = lazy(async () => ({ default: () => createElement(ReactDeck, { id: "lazy-deck" }) }));
+  assert.throws(
+    () => renderReactTree(createElement(LazyDeck)),
+    /Suspense and asynchronous rendering are not supported/iu,
+  );
+
+  function ConditionalUpdateDeck() {
+    const [value, setValue] = useState(0);
+    if (value === 0) setValue(1);
+    return createElement(ReactDeck, { id: "conditional-update-deck" });
+  }
+  assert.throws(
+    () => renderReactTree(createElement(ConditionalUpdateDeck)),
+    /state updates during presentation evaluation are not supported/iu,
+  );
 });
 
 test("async components fail explicitly instead of hanging", () => {
@@ -545,4 +597,15 @@ test("Text preserves a newline and explains how to replace an HTML break", () =>
     );
   assert.equal(renderReactDeck(deck("\n")).data.time, "Monday\n10 am");
   assert.throws(() => renderReactDeck(deck(createElement("br"))), /<br>.*newline string/u);
+});
+
+test("@pptx-ui/react stands solely on public React APIs with zero private internals or reconciler", async () => {
+  const { readdir, readFile } = await import("node:fs/promises");
+  const distDir = fileURLToPath(new URL("../packages/react/dist", import.meta.url));
+  const files = (await readdir(distDir)).filter((name) => name.endsWith(".js"));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const code = await readFile(resolve(distDir, file), "utf8");
+    assert.doesNotMatch(code, /__CLIENT_INTERNALS|__SECRET_INTERNALS|__SERVER_INTERNALS|react-reconciler/u, file);
+  }
 });

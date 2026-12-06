@@ -5,8 +5,8 @@
   "title": "Data table + chart combo",
   "description": "A quarterly review built from Card, Badge and an Office-native table, plus stacked area and stacked bar charts in cards. Tables and charts stay editable Office objects.",
   "type": "registry:component",
-  "registryDependencies": ["card", "zinc-theme"],
-  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx"],
+  "registryDependencies": ["zinc-theme"],
+  "dependencies": ["@pptx-ui/core", "@pptx-ui/jsx", "@pptx-ui/components"],
   "files": [
     {
       "path": "../../examples/gallery/data-deck/deck.tsx",

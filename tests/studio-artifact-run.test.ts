@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { applyDeckPatch, toDeckSpec } from "@pptx-ui/core";
@@ -28,7 +28,7 @@ function sourceDocument() {
   );
 }
 
-test("renderPresentationRun writes a fixed artifact set while preserving canonical source", async () => {
+test("renderPresentationRun writes a fixed artifact set while preserving canonical source", async (t) => {
   const source = sourceDocument();
   const derived = applyDeckPatch(source, {
     schemaVersion: 1,
@@ -45,6 +45,7 @@ test("renderPresentationRun writes a fixed artifact set while preserving canonic
     ],
   }).document;
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-studio-artifacts-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
 
   const result = await renderPresentationRun(derived, {
     outputDirectory: directory,

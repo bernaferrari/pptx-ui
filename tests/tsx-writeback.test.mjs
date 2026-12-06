@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec, token } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/jsx";
-import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "pptx-ui/studio";
+import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/mcp/tsx-writeback";
 import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "@pptx-ui/components";
 
 const relativeFile = "src/deck.tsx";
@@ -53,10 +53,15 @@ function patch(operations) {
 }
 
 test("analyzer returns exact literal text and prop edits without executing source", () => {
+  const sourceText = source.replace("export const", "/* 🎞 */ export const");
+  const sourceMap = map();
+  for (const entry of Object.values(sourceMap.sources)) {
+    entry.authored.fileHash = createHash("sha256").update(sourceText).digest("hex");
+  }
   const analysis = analyzeTsxWriteback({
     relativeFile,
-    sourceText: source,
-    sourceMap: map(),
+    sourceText,
+    sourceMap,
     document,
     patch: patch([
       { type: "set-text", targetId: "write-title", text: "Changed {safely}" },
@@ -65,10 +70,23 @@ test("analyzer returns exact literal text and prop edits without executing sourc
   });
   assert.equal(analysis.supported, true);
   assert.equal(analysis.edits.length, 2);
-  const next = applyTsxTextEdits(source, analysis.edits);
+  const next = applyTsxTextEdits(sourceText, analysis.edits);
   assert.match(next, /hidden=\{true\}/u);
   assert.match(next, /\{"Changed \{safely\}"\}/u);
-  assert.equal(source.includes("Changed"), false);
+  assert.equal(sourceText.includes("Changed"), false);
+});
+
+test("write-back rejects malformed TSX before proposing literal edits", () => {
+  const sourceText = source.replace("</Text>", "</Image>");
+  const analysis = analyzeTsxWriteback({
+    relativeFile,
+    sourceText,
+    sourceMap: map(),
+    document,
+    patch: patch([{ type: "set-text", targetId: "write-title", text: "Changed" }]),
+  });
+  assert.equal(analysis.reason, "PARSE_ERROR");
+  assert.match(analysis.explanation, /closing tag/u);
 });
 
 test("analyzer names non-literal, dynamic-id, component-boundary, stale and mismatch refusals", () => {

@@ -2,7 +2,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import MarkdownIt from "markdown-it";
-import ts from "@typescript/typescript6";
+import { createFileSystemLayer } from "typescript/fs";
+import {
+  API,
+  formatDiagnosticsWithColorAndContext,
+  JsxEmit,
+  ModuleKind,
+  SignatureKind,
+  SymbolFlags,
+  TypeFlags,
+  TypeFormatFlags,
+} from "typescript/sync";
 import { componentExamples } from "./component-examples.ts";
 
 interface Entry {
@@ -44,26 +54,38 @@ function componentPages(): CatalogPage[] {
     Object.values(componentExamples)
       .map(([, fragment]) => `void (${fragment});`)
       .join("\n");
-  const options = { module: ts.ModuleKind.NodeNext, strict: true, skipLibCheck: true, jsx: ts.JsxEmit.ReactJSX };
-  const host = ts.createCompilerHost(options);
-  const getSourceFile = host.getSourceFile.bind(host);
-  host.getSourceFile = (path, ...args) =>
-    path === exampleFile
-      ? ts.createSourceFile(path, examples, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-      : getSourceFile(path, ...args);
-  const program = ts.createProgram([file, exampleFile], options, host);
-  const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(exampleFile));
-  if (diagnostics.length) throw new Error(ts.formatDiagnosticsWithColorAndContext(diagnostics, host));
-  const checker = program.getTypeChecker();
+  using compiler = new API();
+  using snapshot = compiler.createSnapshot({
+    fileSystem: createFileSystemLayer([[exampleFile, examples]]),
+    createPrograms: [
+      {
+        rootFiles: [file, exampleFile],
+        compilerOptions: { module: ModuleKind.NodeNext, strict: true, skipLibCheck: true, jsx: JsxEmit.ReactJSX },
+      },
+    ],
+  });
+  const program = snapshot.operation.createdPrograms[0];
   const source = program.getSourceFile(file);
   if (!source) throw new Error("Build the workspace with pnpm build before starting the docs.");
+  const diagnostics = [
+    ...program.getProgramDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSyntacticDiagnostics(exampleFile),
+    ...program.getSemanticDiagnostics(exampleFile),
+  ];
+  if (diagnostics.length) throw new Error(formatDiagnosticsWithColorAndContext(diagnostics, program));
+  const checker = snapshot.getProject(program.id)?.checker;
+  if (!checker) throw new Error("Missing documentation type checker.");
   const pages: CatalogPage[] = [];
-  const moduleSymbol = checker.getSymbolAtLocation(source);
+  const moduleSymbol = checker.getSymbolOfSourceFile(file);
   if (!moduleSymbol) throw new Error("Missing authoring module symbol.");
   for (const symbol of checker.getExportsOfModule(moduleSymbol)) {
     const name = symbol.name;
     if (!/^[A-Z][a-z]/.test(name)) continue;
-    const signature = checker.getTypeOfSymbolAtLocation(symbol, source).getCallSignatures()[0];
+    const signature = checker.getSignaturesOfType(
+      checker.getTypeOfSymbolAtLocation(symbol, source),
+      SignatureKind.Call,
+    )[0];
     if (!signature) continue;
     const example = componentExamples[name];
     if (!example) throw new Error(`Document the new component ${name} in component-examples.ts.`);
@@ -72,23 +94,23 @@ function componentPages(): CatalogPage[] {
     const props = Object.fromEntries(
       checker.getPropertiesOfType(checker.getTypeOfSymbolAtLocation(parameter, source)).map((prop) => {
         const type = checker.getTypeOfSymbolAtLocation(prop, source);
+        const members = type.isUnionType() ? type.getTypes() : [];
         const display = checker
-          .typeToString(type, source, ts.TypeFormatFlags.NoTruncation)
+          .typeToString(type, source, TypeFormatFlags.NoTruncation)
           .replace(/import\("[^"]+"\)\./g, "")
           .replace(/ \| undefined$/, "");
         return [
           prop.name,
           {
             type: display,
-            typeDescription:
-              type.isUnion() && type.types.some((part) => part.isStringLiteral())
-                ? type.types
-                    .filter((part) => !(part.flags & ts.TypeFlags.Undefined))
-                    .map((part) => checker.typeToString(part))
-                    .join(" | ")
-                : display,
-            required: !(prop.flags & ts.SymbolFlags.Optional),
-            description: ts.displayPartsToString(prop.getDocumentationComment(checker)),
+            typeDescription: members.some((part) => part.isStringLiteralType())
+              ? members
+                  .filter((part) => !(part.flags & TypeFlags.Undefined))
+                  .map((part) => checker.typeToString(part))
+                  .join(" | ")
+              : display,
+            required: !(prop.flags & SymbolFlags.Optional),
+            description: prop.getDocumentationComment(checker),
           },
         ];
       }),

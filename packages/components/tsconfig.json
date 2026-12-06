@@ -8,5 +8,5 @@
     "jsxImportSource": "@pptx-ui/jsx"
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "references": [{ "path": "../core" }, { "path": "../jsx" }, { "path": "../react" }]
+  "references": [{ "path": "../core" }, { "path": "../jsx" }]
 }

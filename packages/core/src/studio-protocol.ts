@@ -1,3 +1,4 @@
+import { ENCODED_ELEMENT_KEY } from "./deckspec.js";
 import type { DeckSpec, DeckSpecAsset } from "./deckspec.js";
 import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION } from "./deckspec.js";
 import { isPrimitiveType, type Diagnostic, type PrimitiveType } from "./types.js";
@@ -257,6 +258,19 @@ function isValidMasterSpec(value: unknown): boolean {
   return true;
 }
 
+function hasSafeEmbeddedAssets(value: unknown): boolean {
+  if (Array.isArray(value)) return value.every(hasSafeEmbeddedAssets);
+  if (!isRecord(value)) return true;
+  if (value[ENCODED_ELEMENT_KEY] === true) {
+    if (!isPrimitiveType(value.type) || !isRecord(value.props) || !Array.isArray(value.children)) return false;
+    if (value.type === "image") {
+      const { src, alt, fit, exportAs } = value.props;
+      if (!isDeckSpecAsset({ src, alt, fit, exportAs })) return false;
+    }
+  }
+  return Object.values(value).every(hasSafeEmbeddedAssets);
+}
+
 /** Validates type-specific payload fields on a DeckSpec node's props. */
 function isNodePropsValid(type: PrimitiveType, props: Record<string, unknown>): boolean {
   if (type === "connector") return isValidConnectorProps(props);
@@ -310,7 +324,9 @@ function validateDeckSpec(value: unknown): value is DeckSpec {
     if (nodeValue.id !== key || !isPrimitiveType(nodeValue.type)) return false;
     if (nodeValue.key !== undefined && typeof nodeValue.key !== "string") return false;
     if (!isRecord(nodeValue.props) || !isJsonValue(nodeValue.props)) return false;
-    if (!isNodePropsValid(nodeValue.type as PrimitiveType, nodeValue.props)) return false;
+    if (!isNodePropsValid(nodeValue.type as PrimitiveType, nodeValue.props) || !hasSafeEmbeddedAssets(nodeValue.props))
+      return false;
+    if (nodeValue.type === "image" && Object.hasOwn(nodeValue.props, "src")) return false;
     if (!Array.isArray(nodeValue.childIds) || !nodeValue.childIds.every(isStableId)) return false;
     if (new Set(nodeValue.childIds).size !== nodeValue.childIds.length) return false;
     for (const childId of nodeValue.childIds) {
@@ -559,6 +575,46 @@ export function isStudioTemplateArtifactUrl(value: unknown, artifact?: "original
   );
 }
 
+function isTemplateSchematic(svg: string): boolean {
+  if (!/^<svg\s/u.test(svg) || !/(?:<\/svg>|\/>)$/u.test(svg)) return false;
+
+  // This endpoint carries a schematic with rectangles and labels. Limit it
+  // to the tags and attributes produced by the template renderer.
+  const attributes = new Set([
+    "xmlns",
+    "viewBox",
+    "role",
+    "aria-label",
+    "x",
+    "y",
+    "width",
+    "height",
+    "rx",
+    "fill",
+    "stroke",
+    "stroke-dasharray",
+    "font-family",
+    "font-size",
+  ]);
+  let start = 0;
+  for (const tag of svg.matchAll(/<[^<>]*>/gu)) {
+    if (svg.slice(start, tag.index).includes("<")) return false;
+    start = tag.index + tag[0].length;
+    const opening = /^<(?:svg|rect|text)(?=\s|\/?>)(.*?)(?:\/?>)$/u.exec(tag[0]);
+    if (!opening) {
+      if (!/^<\/(?:svg|text)>$/u.test(tag[0])) return false;
+      continue;
+    }
+    const fields = opening[1] ?? "";
+    if (!/^(?:\s+[a-zA-Z-]+="[^"<>]*")*\s*$/u.test(fields)) return false;
+    for (const field of fields.matchAll(/([a-zA-Z-]+)="([^"]*)"/gu)) {
+      if (!attributes.has(field[1] ?? "")) return false;
+      if ((field[1] === "fill" || field[1] === "stroke") && !/^#[0-9a-f]{3,6}$/iu.test(field[2] ?? "")) return false;
+    }
+  }
+  return start === svg.length;
+}
+
 export function isStudioTemplateInspectResponse(value: unknown): value is StudioTemplateInspectResponse {
   if (!isRecord(value) || typeof value.ok !== "boolean") return false;
   if (value.ok === false) return isTemplateFailure(value);
@@ -569,8 +625,7 @@ export function isStudioTemplateInspectResponse(value: unknown): value is Studio
     runId.test(value.templateId) &&
     isTemplateSpec(value.spec) &&
     typeof value.previewSvg === "string" &&
-    value.previewSvg.startsWith("<svg") &&
-    !/<script/iu.test(value.previewSvg) &&
+    isTemplateSchematic(value.previewSvg) &&
     isStudioTemplateArtifactUrl(value.originalUrl, "original") &&
     isRecord(value.adapter) &&
     value.adapter.package === "@office-kit/pptx" &&

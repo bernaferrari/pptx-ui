@@ -1,21 +1,31 @@
 import {
   resolveColorToken,
+  resolveEdges,
   type ComputedText,
   type Frame,
   type LayoutNode,
   type NormalizedNode,
   type TextMeasurer,
 } from "@pptx-ui/core";
-import { resolveChart, resolveComputedStyle, resolveTable, resolveTextVisuals, transformText } from "./style.js";
+import {
+  layoutBorder,
+  resolveChart,
+  resolveComputedStyle,
+  resolveTable,
+  resolveTextVisuals,
+  transformText,
+} from "./style.js";
 
 function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasurer): ComputedText {
   const visuals = resolveTextVisuals(node);
   const text = transformText(node.text ?? "", visuals.textTransform);
+  const padding = resolveEdges(node.style.padding);
+  const border = layoutBorder(node.style);
   const measured = textMeasurer.measure({
     textWrap: visuals.textWrap,
     text,
-    width: Math.max(0, frame.width),
-    height: Math.max(0, frame.height),
+    width: Math.max(0, frame.width - padding.left - padding.right - 2 * border),
+    height: Math.max(0, frame.height - padding.top - padding.bottom - 2 * border),
     ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
     style: {
       fontFamily: visuals.fontFamily,
@@ -33,6 +43,12 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
   return {
     text,
     lines: measured.lines,
+    ...(visuals.textWrap === "balance" ||
+    visuals.overflow === "clip" ||
+    measured.truncated ||
+    (visuals.maxLines !== undefined && measured.lines.length >= visuals.maxLines)
+      ? { lockLines: true }
+      : {}),
     ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
     fontFamily: visuals.fontFamily,
     fontSize: measured.fontSize,

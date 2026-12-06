@@ -44,7 +44,7 @@ test("shadcn themes resolve aliases, named colors, scoped overrides, legacy HSL 
   const style = compileClassName("bg-event rounded-xl", themeUtilities(light.theme), { nodeType: "box" }).style;
   assert.equal(style.backgroundColor.path, "colors.event");
   assert.equal(style.borderRadius.path, "radii.xl");
-  assert.throws(() => importShadcnTheme(css, { mode: "dark" }), /--border.*compositeOn/u);
+  assert.equal(importShadcnTheme(css, { mode: "dark" }).theme.colors.border, "404040");
   const dark = importShadcnTheme(css, { mode: "dark", compositeOn: "background" });
   assert.equal(dark.theme.colors.border, "404040");
   assert.deepEqual(
@@ -62,7 +62,7 @@ test("unresolved palette values, cycles and missing schemes identify the failing
     /--primary.*cycle/u,
   );
   assert.throws(() => importShadcnTheme(":root { --primary: red; --radius: 25%; }"), /--radius.*25%/u);
-  assert.throws(() => importShadcnTheme(":root { --primary: red; }", { mode: "dark" }), /no .dark palette/u);
+  assert.throws(() => importShadcnTheme(":root { --primary: red; }", { mode: "dark" }), /no dark palette/u);
 });
 
 test("native shape paints accept imported color names and diagnose unknown names", async (t) => {

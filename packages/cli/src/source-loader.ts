@@ -1,14 +1,31 @@
 import { Worker } from "node:worker_threads";
 import { deserializeRawElement, type SerializedRawElement } from "@pptx-ui/core";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "@typescript/typescript6";
 import { resolve as resolveImport } from "import-meta-resolve";
+import { SyntaxKind, type Node } from "typescript/ast";
+import {
+  isCallExpression,
+  isExportDeclaration,
+  isImportDeclaration,
+  isNoSubstitutionTemplateLiteral,
+  isStringLiteral,
+  isVariableDeclaration,
+} from "typescript/ast/is";
+import {
+  API,
+  DiagnosticCategory,
+  flattenDiagnosticMessage,
+  JsxEmit,
+  ModuleKind,
+  ModuleResolutionKind,
+  ScriptTarget,
+  type Diagnostic,
+} from "typescript/sync";
 import type { RawElement } from "@pptx-ui/core";
-import { importDeckExport } from "./deck-export.js";
 
 const COMPILED_DECK_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
 const SOURCE_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx"]);
@@ -20,20 +37,20 @@ export interface PreviewErrorDiagnostic {
 }
 
 function transpileFailures(
-  diagnostics: readonly ts.Diagnostic[],
+  diagnostics: readonly Diagnostic[],
   fileName: string,
 ): { text: string; entries: PreviewErrorDiagnostic[] } {
   const entries: PreviewErrorDiagnostic[] = [];
   const lines: string[] = [];
   for (const diagnostic of diagnostics) {
-    if (diagnostic.category !== ts.DiagnosticCategory.Error) continue;
-    const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
+    if (diagnostic.category !== DiagnosticCategory.Error) continue;
+    const message = flattenDiagnosticMessage(diagnostic, "\n");
     let text: string;
-    if (diagnostic.file && diagnostic.start !== undefined) {
-      const { line, character } = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
-      const located: PreviewErrorDiagnostic = { message, file: diagnostic.file.fileName, line: line + 1 };
+    if (diagnostic.startPosition) {
+      const { line, character } = diagnostic.startPosition;
+      const located: PreviewErrorDiagnostic = { message, file: fileName, line: line + 1 };
       entries.push(located);
-      text = `${diagnostic.file.fileName}:${line + 1}:${character + 1} ${message}`;
+      text = `${fileName}:${line + 1}:${character + 1} ${message}`;
     } else {
       entries.push({ message, file: fileName });
       text = `${fileName}: ${message}`;
@@ -62,16 +79,24 @@ function portableSourceFileName(absolute: string, projectRoot = process.cwd()): 
   return safeName || "deck.tsx";
 }
 
-function transpileDeckSource(source: string, fileName: string): string {
-  const transpiled = ts.transpileModule(source, {
-    fileName,
+function transpileDeckSource(
+  compiler: API,
+  source: string,
+  fileName: string,
+  jsxImportSource: string,
+): Pick<CompiledModule, "code" | "references"> {
+  // The native emitter roots JSX debug filenames. A source digest lets us
+  // identify its generated filename literal and restore the portable name.
+  const compilerFile = `/__pptx_ui__/${digest(source)}${extname(fileName).toLowerCase()}`;
+  const transpiled = compiler.transpileModule(source, {
+    fileName: compilerFile,
     reportDiagnostics: true,
     compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSXDev,
-      jsxImportSource: "@pptx-ui/react",
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      module: ModuleKind.ESNext,
+      target: ScriptTarget.ES2022,
+      jsx: JsxEmit.ReactJSXDev,
+      jsxImportSource,
+      moduleResolution: ModuleResolutionKind.Bundler,
       esModuleInterop: true,
       isolatedModules: true,
       skipLibCheck: true,
@@ -84,36 +109,128 @@ function transpileDeckSource(source: string, fileName: string): string {
     error.diagnostics = failures.entries;
     throw error;
   }
-  return transpiled.outputText;
+  return {
+    code: transpiled.outputText,
+    references: emittedReferences(compiler, transpiled.outputText, compilerFile, fileName),
+  };
 }
 
-/** Locations in emitted JS; type-only imports have already been erased by TypeScript. */
-interface ModuleSpecifier {
+/** Replacements in emitted JS, after TypeScript has erased type-only imports. */
+interface ModuleReference {
+  readonly kind: "import" | "source-file";
   readonly value: string;
   readonly start: number;
   readonly end: number;
 }
 
-function staticSpecifiers(code: string): ModuleSpecifier[] {
-  const file = ts.createSourceFile("deck.mjs", code, ts.ScriptTarget.ESNext, false, ts.ScriptKind.JS);
-  const result: ModuleSpecifier[] = [];
-  for (const statement of file.statements) {
-    if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
-    const literal = statement.moduleSpecifier;
-    if (literal && ts.isStringLiteral(literal)) {
-      result.push({ value: literal.text, start: literal.getStart(file), end: literal.end });
+function emittedReferences(compiler: API, code: string, compilerFile: string, fileName: string): ModuleReference[] {
+  using parsed = compiler.createSourceFile("deck.mjs", code);
+  const file = parsed.sourceFile;
+  const result: ModuleReference[] = [];
+  function visit(node: Node): void {
+    const specifier =
+      isImportDeclaration(node) || isExportDeclaration(node)
+        ? node.moduleSpecifier
+        : isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword
+          ? node.arguments[0]
+          : undefined;
+    if (specifier && (isStringLiteral(specifier) || isNoSubstitutionTemplateLiteral(specifier)))
+      result.push({ kind: "import", value: specifier.text, start: specifier.getStart(file), end: specifier.end });
+    if (
+      isVariableDeclaration(node) &&
+      node.initializer &&
+      isStringLiteral(node.initializer) &&
+      node.initializer.text === compilerFile
+    ) {
+      result.push({
+        kind: "source-file",
+        value: fileName,
+        start: node.initializer.getStart(file),
+        end: node.initializer.end,
+      });
     }
+    node.forEachChild(visit);
   }
+  visit(file);
   return result;
+}
+
+async function findJsxImportSource(compiler: API, directory: string): Promise<string> {
+  for (;;) {
+    const path = resolve(directory, "tsconfig.json");
+    const text = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT" && error.code !== "ENOTDIR" && error.code !== "EISDIR") throw error;
+    });
+    if (text !== undefined) {
+      const { config } = compiler.parseConfigFileTextToJson(path, text);
+      if (config && typeof config === "object" && "compilerOptions" in config) {
+        const options = config.compilerOptions;
+        if (
+          options &&
+          typeof options === "object" &&
+          "jsxImportSource" in options &&
+          typeof options.jsxImportSource === "string"
+        )
+          return options.jsxImportSource;
+      }
+      break;
+    }
+    const parent = dirname(directory);
+    if (parent === directory) break;
+    directory = parent;
+  }
+  return "@pptx-ui/react";
 }
 
 function relativeImport(specifier: string): boolean {
   return specifier.startsWith("./") || specifier.startsWith("../");
 }
 
-function relativeDependency(importer: string, specifier: string): string {
-  const path = specifier.endsWith(".css?raw") ? specifier.slice(0, -4) : specifier;
-  return resolve(dirname(importer), path);
+async function relativeDependency(
+  importer: string,
+  specifier: string,
+): Promise<{ authored: string; canonical: string } | undefined> {
+  const path = resolve(dirname(importer), specifier.endsWith(".css?raw") ? specifier.slice(0, -4) : specifier);
+  const extension = extname(path);
+  const candidates =
+    extension === ".js"
+      ? [path, `${path.slice(0, -3)}.ts`, `${path.slice(0, -3)}.tsx`]
+      : extension
+        ? [path]
+        : [path, ...[".ts", ".tsx", ".js", ".jsx", ".mjs", ".json"].map((suffix) => path + suffix)];
+  for (const candidate of candidates) {
+    const info = await stat(candidate).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+    });
+    if (info?.isFile()) return { authored: candidate, canonical: await realpath(candidate) };
+  }
+}
+
+function runDeckWorker(entry: string, trackSources: boolean, onSource?: (file: string) => void): Promise<RawElement> {
+  return new Promise((resolveDeck, reject) => {
+    const worker = new Worker(new URL("./compiled-preview-worker.js", import.meta.url), {
+      workerData: { entry, trackSources },
+      stdout: true,
+      ...(process.execArgv.some((arg) => arg.startsWith("--input-type")) ? { execArgv: [] } : {}),
+    });
+    worker.stdout.pipe(process.stderr, { end: false });
+    worker.on("message", (message: { file: string } | { element: SerializedRawElement }) => {
+      try {
+        if ("file" in message) onSource?.(message.file);
+        else {
+          resolveDeck(deserializeRawElement(message.element));
+          void worker.terminate();
+        }
+      } catch (error) {
+        reject(error);
+        void worker.terminate();
+      }
+    });
+    worker.once("error", reject);
+    worker.once("exit", (code) =>
+      reject(new Error(`Preview worker exited with code ${code} before returning a deck.`)),
+    );
+  });
 }
 
 function resolvePackage(specifier: string, importer: string): string {
@@ -144,7 +261,8 @@ interface CompiledModule {
   readonly source: string;
   readonly fileName: string;
   readonly code: string;
-  readonly specifiers: readonly ModuleSpecifier[];
+  readonly references: readonly ModuleReference[];
+  readonly jsxImportSource: string;
 }
 
 let transpileCount = 0;
@@ -163,84 +281,74 @@ export class DeckSourceLoader {
 
   constructor(private readonly emitDirectory?: string) {}
 
-  async load(modulePath: string, onSource?: (file: string) => void): Promise<RawElement> {
-    const entry = resolve(modulePath);
+  async load(modulePath: string, onSource?: (file: string) => void, projectRoot?: string): Promise<RawElement> {
+    const authoredEntry = resolve(modulePath);
+    const entry = await realpath(authoredEntry);
+    if (authoredEntry !== entry) onSource?.(authoredEntry);
     const extension = extname(entry).toLowerCase();
     onSource?.(entry);
-    if (COMPILED_DECK_EXTENSIONS.has(extension)) {
-      return new Promise<RawElement>((resolveDeck, reject) => {
-        const worker = new Worker(new URL("./compiled-preview-worker.js", import.meta.url), {
-          workerData: entry,
-          ...(process.execArgv.some((arg) => arg.startsWith("--input-type")) ? { execArgv: [] } : {}),
-        });
-        worker.on("message", (message: { file: string } | { element: SerializedRawElement }) => {
-          try {
-            if ("file" in message) onSource?.(message.file);
-            else {
-              resolveDeck(deserializeRawElement(message.element));
-              void worker.terminate();
-            }
-          } catch (error) {
-            reject(error);
-            void worker.terminate();
-          }
-        });
-        worker.once("error", reject);
-        worker.once("exit", (code) =>
-          reject(new Error(`Preview worker exited with code ${code} before returning a deck.`)),
-        );
-      });
-    }
+    if (COMPILED_DECK_EXTENSIONS.has(extension)) return runDeckWorker(entry, true, onSource);
     if (!SOURCE_DECK_EXTENSIONS.has(extension)) {
       throw new Error(`Deck module must be .tsx, .ts, .jsx, .js, .mjs or .cjs. Received ${entry}.`);
     }
+    const defaultRoot = await realpath(process.cwd()).catch(() => resolve(process.cwd()));
+    const root = projectRoot === undefined ? undefined : await realpath(projectRoot);
+    const authoredBase = dirname(authoredEntry);
+    const canonicalBase = dirname(entry);
+    using compiler = new API();
+    const jsxImportSource = await findJsxImportSource(compiler, dirname(entry));
     const graph = new Map<string, CompiledModule>();
-    const visiting = new Set<string>();
-    const visit = async (file: string, importedBy?: { specifier: string; importer: string }): Promise<void> => {
+    const dependencies = new Map<string, Map<string, string>>();
+    const visit = async (file: string): Promise<void> => {
       if (graph.has(file)) return;
-      if (visiting.has(file)) {
-        const chain = [...visiting, file]
-          .slice([...visiting].indexOf(file))
-          .map((path) => portableSourceFileName(path));
-        throw new Error(`Circular deck module import: ${chain.join(" -> ")}.`);
+      if (root !== undefined) {
+        const local = relative(root, file);
+        if (local === ".." || local.startsWith(`..${sep}`) || isAbsolute(local))
+          throw new Error("Deck source import is outside the workspace.");
       }
-      visiting.add(file);
       onSource?.(file);
-      let source: string;
-      try {
-        source = await readFile(file, "utf8");
-      } catch (error) {
-        if (importedBy && (error as NodeJS.ErrnoException).code === "ENOENT") {
-          throw new Error(
-            `Cannot resolve ${JSON.stringify(importedBy.specifier)} imported by ${portableSourceFileName(importedBy.importer)}: ${file} does not exist.`,
-            { cause: error },
-          );
-        }
-        throw error;
-      }
-      const fileName = portableSourceFileName(file);
+      if (authoredBase !== canonicalBase) onSource?.(resolve(authoredBase, relative(canonicalBase, file)));
+      const source = await readFile(file, "utf8");
+      const fileName = portableSourceFileName(file, root ?? defaultRoot);
       let compiled = this.compiled.get(file);
-      if (compiled?.source !== source || compiled.fileName !== fileName) {
-        if (file.endsWith(".css")) {
-          compiled = { source, fileName, code: `export default ${JSON.stringify(source)};`, specifiers: [] };
-        } else {
-          const code = transpileDeckSource(source, fileName);
-          compiled = { source, fileName, code, specifiers: staticSpecifiers(code) };
-          transpileCount++;
-        }
+      if (
+        compiled?.source !== source ||
+        compiled.fileName !== fileName ||
+        compiled.jsxImportSource !== jsxImportSource
+      ) {
+        const emitted = file.endsWith(".css")
+          ? { code: `export default ${JSON.stringify(source)};`, references: [] }
+          : file.endsWith(".json")
+            ? { code: source, references: [] }
+            : transpileDeckSource(compiler, source, fileName, jsxImportSource);
+        compiled = { source, fileName, jsxImportSource, ...emitted };
+        transpileCount++;
       }
-      for (const { value } of compiled.specifiers) {
-        if (!relativeImport(value)) continue;
-        const dependency = relativeDependency(file, value);
-        if (!value.endsWith(".css?raw") && !BUNDLED_DECK_EXTENSIONS.has(extname(dependency).toLowerCase())) {
-          throw new Error(
-            `Cannot bundle ${JSON.stringify(value)} imported by ${fileName}: supported relative dependencies are .ts, .tsx, .jsx, .mjs, .js and .css?raw.`,
-          );
-        }
-        await visit(dependency, { specifier: value, importer: file });
-      }
-      visiting.delete(file);
+
       graph.set(file, compiled);
+      const imports = new Map<string, string>();
+      dependencies.set(file, imports);
+      for (const { kind, value } of compiled.references) {
+        if (kind === "source-file") continue;
+        if (!relativeImport(value)) {
+          if (root !== undefined && /^(?:[a-z][a-z0-9+.-]*:|\/)/iu.test(value) && !value.startsWith("node:"))
+            throw new Error("Absolute deck source imports are unsupported in the workspace.");
+          continue;
+        }
+        const resolved = await relativeDependency(file, value);
+        if (!resolved) throw new Error(`Cannot resolve ${JSON.stringify(value)} imported by ${fileName}.`);
+        const dependency = resolved.canonical;
+        if (resolved.authored !== dependency) onSource?.(resolved.authored);
+        if (
+          !value.endsWith(".css?raw") &&
+          !BUNDLED_DECK_EXTENSIONS.has(extname(dependency).toLowerCase()) &&
+          !dependency.endsWith(".json")
+        ) {
+          throw new Error(`Cannot bundle ${JSON.stringify(value)} imported by ${fileName}.`);
+        }
+        imports.set(value, dependency);
+        await visit(dependency);
+      }
     };
     await visit(entry);
     this.compiled = graph;
@@ -248,35 +356,36 @@ export class DeckSourceLoader {
     const directory = this.emitDirectory ?? (await mkdtemp(resolve(tmpdir(), "pptx-ui-source-")));
     try {
       await mkdir(directory, { recursive: true });
-      // Children are visited before their importers. A parent's emitted bytes
-      // directly include each child's content version, including transitive edits.
-      const imports = new Map<string, string>();
+      const names = new Map(
+        [...graph.keys()].map((file) => [
+          file,
+          `${digest(relative(dirname(entry), file))}${file.endsWith(".json") ? ".json" : ".mjs"}`,
+        ]),
+      );
       for (const [file, compiled] of graph) {
         const chunks: string[] = [];
         let offset = 0;
-        for (const { value, start, end } of compiled.specifiers) {
-          const rewritten = relativeImport(value)
-            ? imports.get(relativeDependency(file, value))
-            : resolvePackage(value, file);
-          if (rewritten === undefined) throw new Error(`Missing bundled import ${value} in ${file}.`);
+        for (const { kind, value, start, end } of compiled.references) {
+          const dependency = dependencies.get(file)?.get(value);
+          const rewritten =
+            kind === "source-file"
+              ? value
+              : dependency !== undefined
+                ? `./${names.get(dependency)}`
+                : resolvePackage(value, file);
           chunks.push(compiled.code.slice(offset, start), JSON.stringify(rewritten));
           offset = end;
         }
         chunks.push(compiled.code.slice(offset));
         const text = chunks.join("");
         const version = digest(text);
-        // Hash the complete source identity including its extension. This works
-        // for sibling .ts/.js files, outside imports and URL-special filenames.
-        const name = `${digest(relative(dirname(entry), file))}.mjs`;
-        const path = resolve(directory, name);
+        const path = resolve(directory, names.get(file)!);
         if (!this.emitDirectory || this.emittedVersions.get(path) !== version) {
           await writeFile(path, text, "utf8");
           if (this.emitDirectory) this.emittedVersions.set(path, version);
         }
-        imports.set(file, `./${name}?pptx-ui=${version}`);
-        if (file === entry) return await importDeckExport(path, version);
       }
-      throw new Error(`Missing bundled deck entry ${entry}.`);
+      return await runDeckWorker(resolve(directory, names.get(entry)!), false);
     } finally {
       if (!this.emitDirectory) await rm(directory, { recursive: true, force: true });
     }

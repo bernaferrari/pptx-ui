@@ -2,6 +2,15 @@
 const SLIDE_WIDTH = 960;
 const SLIDE_HEIGHT = 540;
 
+const snapshotHead = `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden}.slide{position:absolute;inset:0;overflow:hidden}
+.node-table table{width:100%;height:100%;border-collapse:collapse}
+.node-table th,.node-table td{padding:7px 12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+.node-table th{letter-spacing:.02em}.debug-label{display:none}.node-chart{background:transparent}
+</style>`;
+
 export function SnapshotStage({ html, accessible = false }: { html: string; accessible?: boolean }) {
   return (
     <div
@@ -10,18 +19,14 @@ export function SnapshotStage({ html, accessible = false }: { html: string; acce
       data-slide-width={SLIDE_WIDTH}
       data-slide-height={SLIDE_HEIGHT}
     >
-      <div
+      <iframe
         className="gallery-snapshot-scale"
-        style={{
-          width: SLIDE_WIDTH,
-          // .gallery-snapshot is an inline-size container, so 100cqi is its
-          // rendered width; dividing by the slide width in px yields the
-          // unitless ratio scale() requires.
-          transform: `scale(calc(100cqi / ${SLIDE_WIDTH}px))`,
-        }}
-        // The markup is compiler output from our own build pipeline
-        // including escaped text and data cells from the live review.
-        dangerouslySetInnerHTML={{ __html: html }}
+        title="Slide preview"
+        sandbox=""
+        tabIndex={accessible ? undefined : -1}
+        width={SLIDE_WIDTH}
+        height={SLIDE_HEIGHT}
+        srcDoc={snapshotHead + html}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { fromDeckSpec, isDeckSpec, toDeckSpec } from "./deckspec.js";
+import { decodePropValue, encodePropValue, fromDeckSpec, isDeckSpec, toDeckSpec } from "./deckspec.js";
 import { computeDeckRevision } from "./revision.js";
 import {
   PPTX_UI_ELEMENT,
@@ -198,7 +198,7 @@ function serializeChild(child: RawChild): SerializedRawChild | undefined {
 
 /** Converts a JSX semantic node into a JSON-safe patch node. */
 export function serializeRawElement(element: RawElement): SerializedRawElement {
-  const props = jsonSafe(element.props, `props of <${element.type}>`, new Set<object>());
+  const props = jsonSafe(encodePropValue(element.props), `props of <${element.type}>`, new Set<object>());
   if (!isPlainObject(props)) throw new Error(`Props of <${element.type}> did not serialize to an object.`);
   return Object.freeze({
     type: element.type,
@@ -225,7 +225,7 @@ function deserializeChild(child: SerializedRawChild, path: string): RawChild {
 /** Restores a JSON-safe patch node to the internal immutable semantic element form. */
 export function deserializeRawElement(element: SerializedRawElement): RawElement {
   if (!isSerializedRawElement(element)) throw new Error("Invalid serialized semantic element.");
-  const props = jsonSafe(element.props, `props of <${element.type}>`, new Set<object>());
+  const props = decodePropValue(jsonSafe(element.props, `props of <${element.type}>`, new Set<object>()));
   if (!isPlainObject(props)) throw new Error(`Props of <${element.type}> are invalid.`);
   return Object.freeze({
     $$typeof: PPTX_UI_ELEMENT,
@@ -504,8 +504,12 @@ export function applyDeckPatch(
   const source = isDeckSpec(input) ? fromDeckSpec(input) : input;
   let root = canonicalize(source);
   collectExplicitIds(root);
-  const previousRevision = computeDeckRevision(root);
-  if ((options.enforceBaseRevision ?? true) && patch.baseRevision && patch.baseRevision !== previousRevision) {
+  const previousRevision = toDeckSpec(root).provenance.revision;
+  if (
+    (options.enforceBaseRevision ?? true) &&
+    patch.baseRevision !== previousRevision &&
+    (!patch.baseRevision || patch.baseRevision !== computeDeckRevision(root))
+  ) {
     throw new Error(
       `Deck revision conflict: patch expects ${patch.baseRevision}, current revision is ${previousRevision}.`,
     );
@@ -527,10 +531,11 @@ export function applyDeckPatch(
     });
   }
 
-  const revision = computeDeckRevision(root);
+  const document = toDeckSpec(root, { source: "patch" });
+  const revision = document.provenance.revision;
   return {
     root,
-    document: toDeckSpec(root, { source: "patch" }),
+    document,
     previousRevision,
     revision,
     inverse: {

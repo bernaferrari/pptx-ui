@@ -23,3 +23,26 @@ export interface ToPptxOptions extends CompilePresentationOptions {
   /** Node only: the folder relative image paths resolve against. Defaults to the working directory. */
   readonly cwd?: string;
 }
+
+export interface ToHtmlOptions extends CompilePresentationOptions {
+  /** Node only: the folder relative image paths resolve against. Defaults to the working directory. */
+  readonly cwd?: string;
+  /** Overlay layout frame outlines on the HTML preview. */
+  readonly showFrames?: boolean;
+  /** Node only: embed local images as data URLs. On by default. */
+  readonly embedImages?: boolean;
+}
+
+export interface RenderHtmlPreviewOptions extends ToHtmlOptions {
+  /** Return a standalone HTML preview instead of `.pptx` bytes. */
+  readonly html: true;
+}
+
+export interface ToPptxResponseOptions extends ToPptxOptions {
+  /** Attachment filename for `Content-Disposition`. Defaults to `"presentation.pptx"`. */
+  readonly filename?: string;
+  /** HTTP status code for the returned `Response`. Defaults to `200`. */
+  readonly status?: number;
+  /** Additional headers merged onto the returned `Response`. */
+  readonly headers?: HeadersInit;
+}

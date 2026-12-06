@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 import { compile } from "@pptx-ui/core";
-import { StaticLayoutEngine } from "@pptx-ui/layout";
+import { StaticLayoutEngine, YogaLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer, SkiaTextMeasurer } from "@pptx-ui/text";
 import { deck } from "../examples/research-deck/dist/deck.js";
 
@@ -19,8 +19,11 @@ function round(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-function runCase(name: string, createMeasurer: () => import("@pptx-ui/core").TextMeasurer) {
-  const layout = new StaticLayoutEngine();
+function runCase(
+  name: string,
+  layout: import("@pptx-ui/core").LayoutEngine,
+  createMeasurer: () => import("@pptx-ui/core").TextMeasurer,
+) {
   const measurer = createMeasurer();
   for (let index = 0; index < warmups; index += 1) {
     compile(deck, { layoutEngine: layout, textMeasurer: measurer });
@@ -61,8 +64,9 @@ const report = {
     arch: process.arch,
   },
   cases: [
-    runCase("static + heuristic text", () => new HeuristicTextMeasurer()),
-    runCase("static + Skia text (warm cache)", () => new SkiaTextMeasurer()),
+    runCase("static + heuristic text", new StaticLayoutEngine(), () => new HeuristicTextMeasurer()),
+    runCase("static + Skia text (warm cache)", new StaticLayoutEngine(), () => new SkiaTextMeasurer()),
+    runCase("Yoga + Skia text (warm cache)", await YogaLayoutEngine.create(), () => new SkiaTextMeasurer()),
   ],
 };
 

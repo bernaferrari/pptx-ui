@@ -18,7 +18,7 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
   }
 
   measure(request: TextMeasureRequest): TextMeasureResult {
-    const startingSize = Math.max(request.style.fontSize, request.style.minFontSize);
+    const startingSize = request.style.fontSize;
     const minimumSize = Math.min(startingSize, request.style.minFontSize);
     const width = request.width ?? Number.POSITIVE_INFINITY;
 
@@ -55,8 +55,9 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
       let low = minimumSize;
       let high = startingSize;
       let best = atSize(minimumSize);
-      for (let iteration = 0; iteration < 10; iteration += 1) {
-        const candidateSize = Math.round(((low + high) / 2) * 4) / 4;
+      for (let iteration = 0; best.fits && iteration < 10 && high - low >= 0.25; iteration += 1) {
+        const candidateSize = Math.floor(((low + high) / 2) * 4) / 4;
+        if (candidateSize <= low) break;
         const candidate = atSize(candidateSize);
         if (candidate.fits) {
           best = candidate;
@@ -66,8 +67,7 @@ export abstract class BaseTextMeasurer implements TextMeasurer {
         }
       }
       measured = best;
-      chosenSize = Math.max(minimumSize, low);
-      measured = atSize(chosenSize);
+      chosenSize = measured.style.fontSize;
     }
 
     let lines = measured.lines;

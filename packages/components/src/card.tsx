@@ -1,5 +1,13 @@
 /** @jsxImportSource @pptx-ui/jsx */
-import { token, type BaseStyle, type ColorValue, type RawChild, type RawElement, type TextStyle } from "@pptx-ui/core";
+import {
+  token,
+  type BaseStyle,
+  type ColorValue,
+  type RawChild,
+  type RawElement,
+  type TextStyle,
+  type ThemeOverride,
+} from "@pptx-ui/core";
 import { Box, Column, Row, Shape, Text } from "@pptx-ui/jsx";
 
 /**
@@ -32,6 +40,16 @@ export interface CardProps {
   style?: BaseStyle;
 }
 
+const invertedCardTheme: ThemeOverride = {
+  colors: {
+    card: "102033",
+    cardForeground: "F5F8FB",
+    foreground: "F5F8FB",
+    mutedForeground: "D1DDE7",
+    border: "385066",
+  },
+};
+
 const cardVariants: Record<NonNullable<CardProps["variant"]>, BaseStyle> = {
   default: {
     backgroundColor: token("colors.card"),
@@ -41,7 +59,7 @@ const cardVariants: Record<NonNullable<CardProps["variant"]>, BaseStyle> = {
   },
   muted: { backgroundColor: token("colors.muted"), borderColor: token("colors.muted"), borderWidth: 1 },
   ghost: {},
-  inverted: { backgroundColor: token("colors.foreground"), borderColor: token("colors.foreground"), borderWidth: 1 },
+  inverted: { backgroundColor: token("colors.card"), borderColor: token("colors.border"), borderWidth: 1 },
 };
 
 /** A bordered surface that stacks its header, content and footer. */
@@ -49,6 +67,7 @@ export function Card({ id, children, variant = "default", style }: CardProps): R
   return (
     <Column
       {...withId(id)}
+      {...(variant === "inverted" ? { theme: invertedCardTheme } : {})}
       style={{ ...cardVariants[variant], borderRadius: token("radii.lg"), padding: 22, gap: 16, ...style }}
     >
       {children}
@@ -135,7 +154,7 @@ export function CardDescription({ id, children, style }: CardTextProps): RawElem
 
 export interface BadgeProps {
   id?: string;
-  children: string | readonly string[];
+  children: string | number | readonly (string | number)[];
   /** `default` is solid primary; `secondary` is a quiet tint; `outline` is a hairline border; the rest carry status. */
   variant?: "default" | "secondary" | "outline" | "success" | "warning" | "destructive";
   style?: BaseStyle;
@@ -165,7 +184,7 @@ const badgeVariants: Record<
 export function Badge({ id, children, variant = "secondary", style }: BadgeProps): RawElement {
   const colors = badgeVariants[variant];
   // JSX hands text children over as an array; size from the joined string.
-  const text = typeof children === "string" ? children : children.join("");
+  const text = Array.isArray(children) ? children.join("") : String(children ?? "");
   const width = Math.round(text.length * 6.2 + 22);
   return (
     <Box

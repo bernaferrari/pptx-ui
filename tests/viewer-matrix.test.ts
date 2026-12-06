@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/jsx";
 import { renderPresentation } from "pptx-ui/node";
 import { createScratchDirectory } from "./helpers/scratch.mjs";
@@ -67,7 +68,7 @@ function structuralFingerprint(pptxPath: string) {
   };
 }
 
-test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are probed honestly", async () => {
+test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are probed honestly", async (t) => {
   const source = Deck({
     id: "viewer-deck",
     title: "Viewer matrix",
@@ -108,6 +109,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
   });
 
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-viewer-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const first = await renderPresentation(source, {
     outputPath: join(dir, "viewer.pptx"),
     layout: "static",
@@ -138,6 +140,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
     const converted = spawnSync(
       soffice.path,
       [
+        `-env:UserInstallation=${pathToFileURL(join(dir, "viewer-profile")).href}`,
         "--headless",
         "--norestore",
         "--nologo",
@@ -155,7 +158,7 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
       `${soffice.version}\n${converted.stdout}\n${converted.stderr}\nstatus=${converted.status}\n`,
       "utf8",
     );
-    assert.equal(converted.status, 0);
+    assert.equal(converted.status, 0, converted.error?.message ?? converted.stderr);
     assert.equal((await readFile(join(dir, "viewer.pdf"))).subarray(0, 5).toString(), "%PDF-");
   } else {
     await writeFile(
@@ -189,6 +192,7 @@ test("viewer matrix: Keynote leg validates report structure or skips honestly", 
   }
 
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-keynote-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const rendered = await renderViewerFixture(join(dir, "viewer.pptx"));
   const record = await keynoteProbe(rendered.outputPath, join(dir, "viewer.pdf"));
   assert.equal(record.target, "keynote-macos");
@@ -211,5 +215,12 @@ test("viewer matrix: Keynote leg validates report structure or skips honestly", 
     assert.ok(["verified", "unavailable", "error"].includes(entry.status));
     assert.equal(typeof entry.timestamp, "string");
     assert.ok(!Number.isNaN(Date.parse(entry.timestamp)));
+  }
+  if (record.status === "error") {
+    assert.fail(record.detail);
+  }
+  if (record.status !== "verified") {
+    if (process.env.PPTX_UI_REQUIRE_KEYNOTE === "1") assert.fail(record.detail);
+    t.skip(`Keynote did not verify this fixture: ${record.detail}`);
   }
 });

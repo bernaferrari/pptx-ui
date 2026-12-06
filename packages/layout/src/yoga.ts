@@ -14,7 +14,7 @@ import {
 import type { Yoga as YogaModule, YogaConfig, YogaNode } from "yoga-layout/load";
 import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
-import { resolveTextVisuals, transformText } from "./style.js";
+import { layoutBorder, resolveTextVisuals, transformText } from "./style.js";
 
 interface YogaRecord {
   node: NormalizedNode;
@@ -82,6 +82,8 @@ function enumValue(Yoga: YogaModule, ...names: string[]): number {
   throw new Error(`Yoga binding is missing enum ${names.join(" / ")}.`);
 }
 
+let yogaModule: Promise<YogaModule> | undefined;
+
 export class YogaLayoutEngine implements LayoutEngine {
   readonly name = "yoga-flex";
   private constructor(
@@ -91,10 +93,10 @@ export class YogaLayoutEngine implements LayoutEngine {
 
   static async create(options: YogaLayoutEngineOptions = {}): Promise<YogaLayoutEngine> {
     try {
-      const module = await import("yoga-layout/load");
-      const Yoga = await module.loadYoga();
-      return new YogaLayoutEngine(Yoga, options);
+      yogaModule ??= import("yoga-layout/load").then((module) => module.loadYoga());
+      return new YogaLayoutEngine(await yogaModule, options);
     } catch (error) {
+      yogaModule = undefined;
       throw new YogaUnavailableError(error);
     }
   }
@@ -160,6 +162,7 @@ export class YogaLayoutEngine implements LayoutEngine {
     textMeasurer: TextMeasurer,
   ): YogaRecord {
     const yogaNode = Yoga.Node.create(config);
+    parent.insertChild(yogaNode, parent.getChildCount());
     if (node.type === "connector") {
       // Connectors have no intrinsic box: pin them out of the flex flow at the
       // slide origin so they never perturb sibling layout.
@@ -197,7 +200,6 @@ export class YogaLayoutEngine implements LayoutEngine {
       });
     }
 
-    parent.insertChild(yogaNode, parent.getChildCount());
     const children = node.children.map((child) => this.build(child, yogaNode, config, Yoga, textMeasurer));
     return { node, yoga: yogaNode, children };
   }
@@ -244,6 +246,8 @@ export class YogaLayoutEngine implements LayoutEngine {
     yogaNode.setAlignItems(alignMap[style.alignItems ?? "stretch"]);
     if (style.alignSelf) yogaNode.setAlignSelf(alignMap[style.alignSelf]);
 
+    const border = layoutBorder(style);
+    if (border > 0) yogaNode.setBorder(enumValue(Yoga, "EDGE_ALL"), border);
     const padding = resolveEdges(style.padding);
     yogaNode.setPadding(enumValue(Yoga, "EDGE_TOP"), padding.top);
     yogaNode.setPadding(enumValue(Yoga, "EDGE_RIGHT"), padding.right);

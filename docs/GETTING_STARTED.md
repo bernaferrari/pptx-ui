@@ -4,7 +4,7 @@ Build an editable PowerPoint from a React component or a plain JavaScript functi
 
 ## Add slides to an existing React app
 
-Use Node 24.15+ (24.x) or Node 26+, React 19.3.1 and pnpm 12.25.1.
+Use Node 24.15+ (24.x) or Node 26+, React 18 or 19 (with `react-dom`), and pnpm 12.25.1.
 During the alpha, build the npm packages from a checkout once. From the checkout,
 set the path to your application and pack the libraries into its vendor directory.
 
@@ -13,7 +13,9 @@ APP=/absolute/path/to/your/react-app
 pnpm install --frozen-lockfile
 pnpm build
 mkdir -p "$APP/vendor/pptx-ui"
-pnpm pack --pack-destination "$APP/vendor/pptx-ui" ./packages/*
+for package_dir in packages/*; do
+  pnpm --dir "$package_dir" pack --pack-destination "$APP/vendor/pptx-ui"
+done
 cd "$APP"
 npm install ./vendor/pptx-ui/*.tgz
 ```

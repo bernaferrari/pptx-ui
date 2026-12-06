@@ -28,7 +28,9 @@
     "@pptx-ui/core": "workspace:*",
     "fast-xml-parser": "5.12.1",
     "jszip": "3.10.2",
-    "pptxgenjs": "^4.0.1",
+    "pptxgenjs": "4.0.1"
+  },
+  "optionalDependencies": {
     "sharp": "0.35.6"
   },
   "engines": {

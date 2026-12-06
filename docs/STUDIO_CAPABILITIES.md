@@ -50,10 +50,10 @@ that can be terminated at the request deadline. Both engines emit the same
 non-geometric `LayoutNode` contract and are differentially tested on the
 supported flex subset.
 
-`@pptx-ui/react` uses the React 19.3 synchronous evaluator. Real React elements
-support the synchronous hooks and context listed in
-[ADR 0010](decisions/0010-react-18-synchronous-evaluator.md). Effects, Suspense,
-class components and async components produce diagnostics.
+`@pptx-ui/react` evaluates React element trees through React's public
+`react-dom/server` static renderer with zero private internals (supporting React
+18 and 19). Supported hooks, context, and explicit rejections are documented in
+[ADR 0019](decisions/0019-public-react-static-evaluator.md).
 
 Every editable object needs a stable semantic ID. The compiler carries those IDs
 through diagnostics, layout, manifest records, PowerPoint object names, visual

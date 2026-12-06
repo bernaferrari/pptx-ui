@@ -15,7 +15,7 @@ import {
 } from "@pptx-ui/core";
 import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
-import { contentBox, resolveTextVisuals, transformText } from "./style.js";
+import { contentBox, layoutBorder, resolveTextVisuals, transformText } from "./style.js";
 
 interface IntrinsicSize {
   width: number;
@@ -92,13 +92,16 @@ function intrinsicSize(
   const maxHeight = explicitDimension(style.maxHeight, availableHeight);
 
   if (node.type === "text") {
+    const padding = resolveEdges(style.padding);
+    const horizontal = padding.left + padding.right + 2 * layoutBorder(style);
+    const vertical = padding.top + padding.bottom + 2 * layoutBorder(style);
     const visuals = resolveTextVisuals(node);
     const text = transformText(node.text ?? "", visuals.textTransform);
     const measured = textMeasurer.measure({
       textWrap: visuals.textWrap,
       text,
-      width: width ?? availableWidth,
-      ...(height === undefined ? {} : { height }),
+      width: Math.max(0, (width ?? availableWidth) - horizontal),
+      ...(height === undefined ? {} : { height: Math.max(0, height - vertical) }),
       ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
       style: {
         fontFamily: visuals.fontFamily,
@@ -114,8 +117,8 @@ function intrinsicSize(
       },
     });
     return {
-      width: clamp(width ?? Math.min(availableWidth, measured.width), minWidth, maxWidth),
-      height: clamp(height ?? measured.height, minHeight, maxHeight),
+      width: clamp(width ?? Math.min(availableWidth, measured.width + horizontal), minWidth, maxWidth),
+      height: clamp(height ?? measured.height + vertical, minHeight, maxHeight),
     };
   }
 
@@ -128,14 +131,17 @@ function intrinsicSize(
 
   const padding = resolveEdges(style.padding);
   const direction = style.flexDirection ?? "column";
-  const contentWidth = Math.max(0, (width ?? availableWidth) - padding.left - padding.right);
-  const contentHeight = Math.max(0, (height ?? availableHeight) - padding.top - padding.bottom);
+  const border = layoutBorder(style);
+  const contentWidth = Math.max(0, (width ?? availableWidth) - padding.left - padding.right - 2 * border);
+  const contentHeight = Math.max(0, (height ?? availableHeight) - padding.top - padding.bottom - 2 * border);
   const gap = gapFor(style, direction);
   let totalMain = 0;
   let maxCross = 0;
   let count = 0;
 
-  for (const child of node.children.filter((candidate) => candidate.style.position !== "absolute")) {
+  for (const child of node.children.filter(
+    (candidate) => candidate.style.position !== "absolute" && candidate.type !== "connector",
+  )) {
     const childSize = intrinsicSize(child, contentWidth, contentHeight, textMeasurer);
     const margin = resolveEdges(child.style.margin);
     if (direction === "row") {
@@ -149,10 +155,8 @@ function intrinsicSize(
   }
   if (count > 1) totalMain += gap * (count - 1);
 
-  const naturalWidth =
-    direction === "row" ? totalMain + padding.left + padding.right : maxCross + padding.left + padding.right;
-  const naturalHeight =
-    direction === "column" ? totalMain + padding.top + padding.bottom : maxCross + padding.top + padding.bottom;
+  const naturalWidth = (direction === "row" ? totalMain : maxCross) + padding.left + padding.right + 2 * border;
+  const naturalHeight = (direction === "column" ? totalMain : maxCross) + padding.top + padding.bottom + 2 * border;
 
   return {
     width: clamp(width ?? naturalWidth, minWidth, maxWidth),
@@ -168,16 +172,24 @@ function renderNode(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasur
 
 function layoutAbsolute(node: NormalizedNode, parent: Frame, textMeasurer: TextMeasurer): LayoutNode {
   const style = node.style;
-  const intrinsic = intrinsicSize(node, parent.width, parent.height, textMeasurer);
-  const width = explicitDimension(style.width, parent.width) ?? intrinsic.width;
-  const height = explicitDimension(style.height, parent.height) ?? intrinsic.height;
   const left = explicitDimension(style.left, parent.width);
   const right = explicitDimension(style.right, parent.width);
   const top = explicitDimension(style.top, parent.height);
   const bottom = explicitDimension(style.bottom, parent.height);
-  const x = parent.x + (left ?? (right === undefined ? 0 : parent.width - right - width));
-  const y = parent.y + (top ?? (bottom === undefined ? 0 : parent.height - bottom - height));
-  return renderNode(node, { x, y, width, height }, textMeasurer);
+  const width =
+    explicitDimension(style.width, parent.width) ??
+    (left !== undefined && right !== undefined ? Math.max(0, parent.width - left - right) : undefined);
+  const height =
+    explicitDimension(style.height, parent.height) ??
+    (top !== undefined && bottom !== undefined ? Math.max(0, parent.height - top - bottom) : undefined);
+  const sized = {
+    ...node,
+    style: { ...style, ...(width === undefined ? {} : { width }), ...(height === undefined ? {} : { height }) },
+  };
+  const intrinsic = intrinsicSize(sized, parent.width, parent.height, textMeasurer);
+  const x = parent.x + (left ?? (right === undefined ? 0 : parent.width - right - intrinsic.width));
+  const y = parent.y + (top ?? (bottom === undefined ? 0 : parent.height - bottom - intrinsic.height));
+  return renderNode(node, { x, y, ...intrinsic }, textMeasurer);
 }
 
 function layoutChildren(
@@ -203,7 +215,7 @@ function layoutChildren(
     const intrinsicMain = direction === "row" ? intrinsic.width : intrinsic.height;
     const intrinsicCross = direction === "row" ? intrinsic.height : intrinsic.width;
     const explicitMain =
-      explicitDimension(dimensions.main, mainAvailable) ?? explicitDimension(style.flexBasis, mainAvailable);
+      explicitDimension(style.flexBasis, mainAvailable) ?? explicitDimension(dimensions.main, mainAvailable);
     const minMain = explicitDimension(dimensions.minMain, mainAvailable);
     const maxMain = explicitDimension(dimensions.maxMain, mainAvailable);
     const minCross = explicitDimension(dimensions.minCross, crossAvailable);
@@ -321,6 +333,16 @@ function layoutChildren(
   const output: LayoutNode[] = [];
   for (const item of items) {
     const align = alignFor(item.node, parentStyle);
+    if (
+      direction === "row" &&
+      align !== "stretch" &&
+      item.node.type === "text" &&
+      explicitDimension(item.node.style.height, crossAvailable) === undefined &&
+      item.main !== item.baseMain
+    ) {
+      const sized = { ...item.node, style: { ...item.node.style, width: item.main } };
+      item.cross = intrinsicSize(sized, item.main, crossAvailable, textMeasurer).height;
+    }
     const mainBefore = direction === "row" ? item.margin.left : item.margin.top;
     const mainAfter = direction === "row" ? item.margin.right : item.margin.bottom;
     const crossBefore = direction === "row" ? item.margin.top : item.margin.left;
@@ -339,7 +361,21 @@ function layoutChildren(
     cursor += item.main + mainAfter + gap + extraGap;
   }
 
-  for (const node of absolute) output.push(layoutAbsolute(node, content, textMeasurer));
+  for (const node of absolute) {
+    const hasInsets =
+      Object.hasOwn(node.style, "left") ||
+      Object.hasOwn(node.style, "right") ||
+      Object.hasOwn(node.style, "top") ||
+      Object.hasOwn(node.style, "bottom");
+    const border = layoutBorder(parentStyle);
+    const paddingBox = {
+      x: parentFrame.x + border,
+      y: parentFrame.y + border,
+      width: Math.max(0, parentFrame.width - border * 2),
+      height: Math.max(0, parentFrame.height - border * 2),
+    };
+    output.push(layoutAbsolute(node, hasInsets ? paddingBox : content, textMeasurer));
+  }
   output.sort((a, b) => (a.style.zIndex ?? 0) - (b.style.zIndex ?? 0));
   // Connectors have no intrinsic box; give them a zero frame at parent origin and
   // append last so they render on top of (after) regular children.

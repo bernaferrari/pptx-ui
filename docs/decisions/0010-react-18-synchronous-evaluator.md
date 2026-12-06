@@ -1,7 +1,11 @@
 # ADR 0010: React 18 synchronous evaluator
 
-- Status: accepted
+- Status: superseded by [ADR 0019](0019-public-react-static-evaluator.md)
 - Date: 2026-08-23
+
+Superseded: `@pptx-ui/react` no longer uses `react-reconciler` or React 19
+private internals. See [ADR 0019](0019-public-react-static-evaluator.md) for the
+current `react-dom/server` static evaluator.
 
 ## Context
 

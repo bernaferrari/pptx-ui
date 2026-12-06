@@ -7,6 +7,10 @@ Updated: 2026-08-29
 
 Accepted
 
+The original decision used Office Kit 0.12.0. The current pin is 0.30.0 and the
+repository supports Node 24.15+ (24.x) or 26+. See [Compatibility](../COMPATIBILITY.md)
+for current viewer evidence.
+
 ## Context
 
 PPTX UI needs a preservation-oriented bridge for corporate templates without

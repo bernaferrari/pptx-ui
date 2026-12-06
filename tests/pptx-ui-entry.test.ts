@@ -8,18 +8,50 @@ const browserBuild = await import(new URL("../packages/pptx-ui/dist/browser.js",
 
 test("the browser and Node builds of pptx-ui export the same names", () => {
   assert.deepEqual(Object.keys(browserBuild).sort(), Object.keys(nodeBuild).sort());
-  for (const name of ["toPptx", "compilePresentation", "renderHtmlDocument", "Deck", "Slide", "Table", "Card"]) {
+  for (const name of [
+    "render",
+    "toPptx",
+    "toHtml",
+    "toPptxResponse",
+    "compilePresentation",
+    "renderHtmlDocument",
+    "Tailwind",
+    "Deck",
+    "Slide",
+    "Table",
+    "Card",
+  ]) {
     assert.equal(typeof (nodeBuild as Record<string, unknown>)[name], "function", name);
   }
+  assert.equal(nodeBuild.PPTX_MEDIA_TYPE, "application/vnd.openxmlformats-officedocument.presentationml.presentation");
 });
 
-test("toPptx returns the bytes of a PowerPoint file", async () => {
-  const { Deck, Slide, Text, toPptx } = nodeBuild;
-  const bytes = await toPptx(
-    Deck({ children: Slide({ children: Text({ role: "title", children: "Hello" }) }) }) as never,
-  );
+test("toPptx, toHtml, render, and toPptxResponse work from the single pptx-ui entry", async () => {
+  const { Deck, Slide, Tailwind, Text, PPTX_MEDIA_TYPE, render, toHtml, toPptx, toPptxResponse } = nodeBuild;
+  const deck = Deck({ children: Slide({ children: Text({ role: "title", children: "Hello" }) }) }) as never;
+
+  const bytes = await toPptx(deck);
   assert.ok(bytes instanceof Uint8Array);
   assert.deepEqual([...bytes.subarray(0, 2)], [0x50, 0x4b], "a .pptx is a ZIP archive");
+
+  const renderedBytes = await render(deck);
+  assert.ok(renderedBytes instanceof Uint8Array);
+  assert.deepEqual([...renderedBytes.subarray(0, 2)], [0x50, 0x4b]);
+
+  const html = await toHtml(deck);
+  assert.match(html, /<!doctype html>/iu);
+  assert.match(html, /Hello/u);
+
+  const renderedHtml = await render(deck, { html: true });
+  assert.equal(renderedHtml, html);
+
+  const response = await toPptxResponse(deck, { filename: "../quarterly review" });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), PPTX_MEDIA_TYPE);
+  assert.equal(response.headers.get("content-disposition"), 'attachment; filename="quarterly review.pptx"');
+  const responseBytes = new Uint8Array(await response.arrayBuffer());
+  assert.deepEqual([...responseBytes.subarray(0, 2)], [0x50, 0x4b]);
+  assert.equal(typeof Tailwind, "function");
 });
 
 test("the browser text measurer matches Skia when given the same canvas", () => {

@@ -1,6 +1,7 @@
-import type { LayoutSlide } from "@pptx-ui/core";
+import type { LayoutNode, LayoutSlide } from "@pptx-ui/core";
 import { applyRevealTiming } from "./reveal-timing.js";
 import JSZip from "jszip";
+import { nativeArrowDimensions } from "./drawing.js";
 
 // ZIP's DOS timestamp starts in 1980. DeckSpec has no creation or modification date.
 const zipEpoch = new Date("1980-01-01T00:00:00Z");
@@ -31,10 +32,13 @@ function chartPartNames(zip: JSZip): Map<string, string> {
  * named in `roundLines` get round caps and joins, so open arrowheads and
  * elbow bends draw with soft ends the way the previews do.
  */
-function roundLineEnds(xml: string, roundLines: ReadonlySet<string>): string {
+function roundLineEnds(xml: string, roundLines: ReadonlySet<string>, nodes: ReadonlyMap<string, LayoutNode>): string {
   return xml.replace(/<p:sp>[\s\S]*?<\/p:sp>/gu, (shape) => {
     const name = /<p:cNvPr id="\d+" name="([^"]*)"/u.exec(shape)?.[1];
-    if (name === undefined || !roundLines.has(name)) return shape;
+    const decoded = name === undefined ? undefined : decodeAttribute(name);
+    if (decoded === undefined || !roundLines.has(decoded)) return shape;
+    const node = nodes.get(decoded);
+    const arrows = node?.line ?? node?.connector;
     return shape.replace(/<a:ln( w="\d+")?>([\s\S]*?)<\/a:ln>/u, (_line, width: string | undefined, body: string) => {
       // A dash drawn with round caps grows by one line width; this custom
       // pattern matches core's connectorDashArray (five-width dashes, three-width gaps).
@@ -42,9 +46,17 @@ function roundLineEnds(xml: string, roundLines: ReadonlySet<string>): string {
         /<a:prstDash val="dash"\/>/u,
         '<a:custDash><a:ds d="400000" sp="400000"/></a:custDash>',
       );
-      const join = /<a:(?:prstDash [^>]*\/>|custDash>[\s\S]*?<\/a:custDash>)/u.test(dashed)
-        ? dashed.replace(/(<a:prstDash [^>]*\/>|<a:custDash>[\s\S]*?<\/a:custDash>)/u, "$1<a:round/>")
-        : dashed.replace(/(<a:headEnd|<a:tailEnd|$)/u, "<a:round/>$1");
+      const sized =
+        arrows === undefined
+          ? dashed
+          : dashed.replace(/<a:(headEnd|tailEnd) type="([^"]+)"\s*\/>/gu, (_tag, end: string, kind: string) => {
+              const arrow = end === "headEnd" ? arrows.beginArrow : arrows.endArrow;
+              const { width, length } = nativeArrowDimensions(arrow, arrows.arrowSize);
+              return `<a:${end} type="${kind}" w="${width}" len="${length}"/>`;
+            });
+      const join = /<a:(?:prstDash [^>]*\/>|custDash>[\s\S]*?<\/a:custDash>)/u.test(sized)
+        ? sized.replace(/(<a:prstDash [^>]*\/>|<a:custDash>[\s\S]*?<\/a:custDash>)/u, "$1<a:round/>")
+        : sized.replace(/(<a:headEnd|<a:tailEnd|$)/u, "<a:round/>$1");
       return `<a:ln${width ?? ""} cap="rnd">${join}</a:ln>`;
     });
   });
@@ -59,13 +71,90 @@ function groupOpacity(xml: string, marker: string): string {
     const name = props?.[2];
     if (!name?.startsWith(marker)) return shape;
     if (name === marker + "end") return "</p:grpSp>";
-    const match = /^start:([^:]+):(.*)$/u.exec(name.slice(marker.length));
+    const match = /^start:([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):([^:]+):(.*)$/u.exec(name.slice(marker.length));
     if (!match) return shape;
-    const opacity = Number(match[1]);
+    const [opacity, degrees, x, y, width, height] = match.slice(1, 7).map(Number);
+    const rotation = Math.round((degrees ?? 0) * 60_000);
+    const offset = `x="${Math.round((x ?? 0) * 12_700)}" y="${Math.round((y ?? 0) * 12_700)}"`;
+    const extent = `cx="${Math.max(1, Math.round((width ?? 0) * 12_700))}" cy="${Math.max(1, Math.round((height ?? 0) * 12_700))}"`;
     const effect =
-      opacity === 0 ? "" : `<a:effectDag><a:alphaModFix amt="${Math.round(opacity * 100000)}"/></a:effectDag>`;
-    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${props?.[1]}" name="${match[2]}"${opacity === 0 ? ' hidden="1"' : ""}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12700" cy="12700"/><a:chOff x="0" y="0"/><a:chExt cx="12700" cy="12700"/></a:xfrm>${effect}</p:grpSpPr>`;
+      opacity === undefined || opacity === 0 || opacity === 1
+        ? ""
+        : `<a:effectDag><a:alphaModFix amt="${Math.round(opacity * 100000)}"/></a:effectDag>`;
+    return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${props?.[1]}" name="${match[7]}"${opacity === 0 ? ' hidden="1"' : ""}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm${rotation === 0 ? "" : ` rot="${rotation}"`}><a:off ${offset}/><a:ext ${extent}/><a:chOff ${offset}/><a:chExt ${extent}/></a:xfrm>${effect}</p:grpSpPr>`;
   });
+}
+
+function decodeAttribute(text: string): string {
+  return text
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+}
+
+function nodeIndex(slide: LayoutSlide | undefined): Map<string, LayoutNode> {
+  const nodes = new Map<string, LayoutNode>();
+  function add(node: LayoutNode) {
+    nodes.set(node.id, node);
+    node.children.forEach(add);
+  }
+  slide?.nodes.forEach(add);
+  return nodes;
+}
+
+function roundPictures(xml: string, nodes: ReadonlyMap<string, LayoutNode>): string {
+  return xml.replace(/<p:pic>[\s\S]*?<\/p:pic>/gu, (picture) => {
+    const name = /<p:cNvPr\b[^>]* name="([^"]*)"/u.exec(picture)?.[1];
+    const node = name === undefined ? undefined : nodes.get(decodeAttribute(name));
+    const radius = node?.style.borderRadius ?? 0;
+    const ext = /<a:ext cx="(\d+)" cy="(\d+)"/u.exec(picture);
+    const shortest = Math.min(Number(ext?.[1]), Number(ext?.[2]));
+    if (!(radius > 0 && shortest > 0)) return picture;
+    const rounding = Math.min(50_000, Math.round((radius * 12_700 * 100_000) / shortest));
+    return picture.replace(
+      /<a:prstGeom prst="rect"><a:avLst\/><\/a:prstGeom>/u,
+      `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${rounding}"/></a:avLst></a:prstGeom>`,
+    );
+  });
+}
+
+function uniqueDrawingIds(xml: string): string {
+  const ids = [...xml.matchAll(/<p:cNvPr id="(\d+)"/gu)].map((match) => Number(match[1]));
+  let next = Math.max(1, ...ids) + 1;
+  const used = new Set<number>();
+  return xml.replace(/<p:cNvPr id="(\d+)"/gu, (tag, value: string) => {
+    const id = Number(value);
+    if (used.has(id)) return `<p:cNvPr id="${next++}"`;
+    used.add(id);
+    return tag;
+  });
+}
+
+async function replaceSvgFallbacks(
+  zip: JSZip,
+  slide: JSZip.JSZipObject,
+  xml: string,
+  rasterize: (svg: Uint8Array) => Promise<Uint8Array>,
+) {
+  if (!xml.includes("<asvg:svgBlip")) return;
+  const rels = zip.file(slide.name.replace(/([^/]+)$/u, "_rels/$1.rels"));
+  if (!rels) throw new Error(`Unable to resolve SVG images on ${slide.name}.`);
+  const relationships = new Map(
+    [...(await rels.async("string")).matchAll(/<Relationship Id="(rId\d+)"[^>]* Target="\.\.\/(media\/[^"]+)"/gu)].map(
+      (match) => [match[1], `ppt/${match[2]}`],
+    ),
+  );
+  for (const match of xml.matchAll(
+    /<a:blip r:embed="(rId\d+)"[^>]*>(?:(?!<\/a:blip>)[\s\S])*?<asvg:svgBlip [^>]*r:embed="(rId\d+)"/gu,
+  )) {
+    const fallback = relationships.get(match[1]);
+    const source = relationships.get(match[2]);
+    const vector = source ? zip.file(source) : null;
+    if (!fallback || !vector) throw new Error(`Unable to resolve SVG and PNG fallback on ${slide.name}.`);
+    zip.file(fallback, await rasterize(await vector.async("uint8array")));
+  }
 }
 
 /** Only for freshly generated Office files. A user's template retains its metadata. */
@@ -75,17 +164,41 @@ export async function serializeGeneratedPackage(
   roundLines: ReadonlySet<string> = new Set(),
   marker?: string,
   slides?: readonly LayoutSlide[],
+  rasterizeSvg?: (svg: Uint8Array) => Promise<Uint8Array>,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const zip = await JSZip.loadAsync(bytes);
   if (roundLines.size > 0 || marker) {
     for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
       const xml = await part.async("string");
-      const rounded = roundLines.size ? roundLineEnds(xml, roundLines) : xml;
-      const grouped = marker ? groupOpacity(rounded, marker) : rounded;
       const slide = slides?.[Number(/slide(\d+)\.xml$/u.exec(part.name)?.[1]) - 1];
+      const nodes = nodeIndex(slide);
+      const rounded = roundPictures(roundLines.size ? roundLineEnds(xml, roundLines, nodes) : xml, nodes);
+      const grouped = uniqueDrawingIds(marker ? groupOpacity(rounded, marker) : rounded);
       const updated = slide ? applyRevealTiming(grouped, slide) : grouped;
+      if (rasterizeSvg) await replaceSvgFallbacks(zip, part, updated, rasterizeSvg);
       if (updated !== xml) zip.file(part.name, updated);
     }
+  }
+  const presentation = zip.file("ppt/presentation.xml");
+  if (presentation) {
+    let index = 0;
+    const xml = await presentation.async("string");
+    // PptxGenJS writes notes masters after the slide list, while PML places
+    // all master lists before it.
+    const ordered = xml.replace(
+      /(<p:sldIdLst>[\s\S]*?<\/p:sldIdLst>)(<p:notesMasterIdLst>[\s\S]*?<\/p:notesMasterIdLst>)/u,
+      "$2$1",
+    );
+    const sections = marker
+      ? ordered.replace(/(<p14:section name=")[^"]*?section:\d+:/gu, (original, prefix: string) =>
+          original.startsWith(prefix + marker) ? prefix : original,
+        )
+      : ordered;
+    const stable = sections.replace(
+      /(<p14:section\b[^>]* id=")\{[0-9a-f-]+\}"/giu,
+      (_tag, prefix: string) => `${prefix}{00000000-0000-4000-8000-${(++index).toString(16).padStart(12, "0")}}"`,
+    );
+    if (xml !== stable) zip.file(presentation.name, stable);
   }
   const core = zip.file("docProps/core.xml");
   if (core) {
@@ -94,6 +207,24 @@ export async function serializeGeneratedPackage(
   }
   for (const workbook of zip.file(/^ppt\/embeddings\/[^/]+\.xlsx$/u)) {
     zip.file(workbook.name, await serializeGeneratedPackage(await workbook.async("uint8array"), true));
+  }
+  for (const part of zip.file(/^ppt\/charts\/chart\d+\.xml$/u)) {
+    const xml = await part.async("string");
+    const axes = new Set(
+      [...xml.matchAll(/<c:(?:cat|val|date|ser)Ax>\s*<c:axId val="(\d+)"\s*\/>/gu)].map((match) => match[1]),
+    );
+    // 2D bar charts from PptxGenJS can include an extra series axis reference.
+    const valid = xml
+      .replace(/<c:lineChart>(?!<c:grouping\b)/gu, '<c:lineChart><c:grouping val="standard"/>')
+      .replace(/<c:(bar|line|area|scatter|pie|doughnut)Chart>[\s\S]*?<\/c:\1Chart>/gu, (chart, type: string) => {
+        const plot = chart.replace(/<c:axId val="(\d+)"\s*\/>/gu, (entry, id: string) => (axes.has(id) ? entry : ""));
+        return type === "bar"
+          ? plot
+          : plot
+              .replace(/<c:invertIfNegative\b[^>]*\/>/gu, "")
+              .replace(/(<c:dLbls>[\s\S]*?<\/c:dLbls>)(\s*<c:marker>[\s\S]*?<\/c:marker>)/gu, "$2$1");
+      });
+    if (valid !== xml) zip.file(part.name, valid);
   }
   const names = chartPartNames(zip);
   if (names.size) {

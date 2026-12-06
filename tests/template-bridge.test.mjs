@@ -1,6 +1,7 @@
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -27,8 +28,12 @@ import { startStudioServer } from "@pptx-ui/cli";
 const tinyPng =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
+const tempDirs = [];
+test.after(() => Promise.all(tempDirs.map((directory) => rm(directory, { recursive: true, force: true }))));
+
 async function templateFixture(options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-template-"));
+  tempDirs.push(directory);
   const outputPath = join(directory, "corporate-template.pptx");
   const pptx = new PptxGenJS();
   if (options.size === "portrait") {
@@ -343,13 +348,18 @@ test("LibreOffice-produced copy remains inspectable as a template package", asyn
   await mkdir(converted);
   const conversion = spawnSync(
     executable,
-    ["--headless", "--convert-to", "pptx", "--outdir", converted, fixture.outputPath],
+    [
+      `-env:UserInstallation=${pathToFileURL(join(fixture.directory, "viewer-profile")).href}`,
+      "--headless",
+      "--convert-to",
+      "pptx",
+      "--outdir",
+      converted,
+      fixture.outputPath,
+    ],
     { encoding: "utf8", timeout: 90_000 },
   );
-  if (conversion.status !== 0) {
-    t.skip(`LibreOffice conversion unavailable: ${conversion.stderr}`);
-    return;
-  }
+  assert.equal(conversion.status, 0, conversion.error?.message ?? conversion.stderr);
   const saved = await readFile(join(converted, "corporate-template.pptx"));
   const inspected = await inspectForeignPptxTemplate(saved);
   assert.equal(inspected.status, "ok");

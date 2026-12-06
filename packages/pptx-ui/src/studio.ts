@@ -1,6 +1,6 @@
 /**
  * Server-side pieces of the experimental Studio: isolated artifact runs,
- * PPTX UI-owned file import, TSX source write-back and the foreign-template
+ * PPTX UI-owned file import and the foreign-template
  * bridge. Deck authors use the package root instead.
  */
 import { mkdir, stat, writeFile } from "node:fs/promises";
@@ -17,7 +17,6 @@ import {
 import type { LayoutSelection, TextSelection } from "./options.js";
 import { renderPresentation } from "./node.js";
 
-export * from "./tsx-writeback.js";
 export * from "./template-bridge.js";
 
 export type PresentationRunArtifactKind = "pptx" | "html" | "manifest" | "diagnostics" | "layout" | "deckspec";

@@ -5,7 +5,7 @@ import type { CompileResult } from "@pptx-ui/core";
 import { compilePresentation, type LayoutSelection, type PresentationInput, type TextSelection } from "@pptx-ui/export";
 import { renderHtml } from "@pptx-ui/render-html";
 import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "@pptx-ui/render-pptx";
-import { createLayoutSnapshot } from "@pptx-ui/testing";
+import { createLayoutSnapshot } from "@pptx-ui/core";
 
 export { readGuide, type GuideTopic } from "./guide.js";
 

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import sharp from "sharp";
 import { compile } from "@pptx-ui/core";
@@ -45,7 +45,8 @@ if (media.some((entry) => /\.(svg|webp|avif)$/iu.test(entry))) {
 
 await rm(renderDirectory, { recursive: true, force: true });
 await mkdir(renderDirectory, { recursive: true });
-await run("soffice", ["--headless", "--convert-to", "pdf", "--outdir", renderDirectory, pptx]);
+const writerProfile = `-env:UserInstallation=${pathToFileURL(resolve(renderDirectory, "viewer-profile")).href}`;
+await run("soffice", [writerProfile, "--headless", "--convert-to", "pdf", "--outdir", renderDirectory, pptx]);
 const pdf = resolve(renderDirectory, "pptx-ui-alpha-showcase.pdf");
 await run("pdftoppm", ["-png", "-r", "120", pdf, resolve(renderDirectory, "slide")]);
 const slides = (await readdir(renderDirectory))
@@ -59,6 +60,13 @@ if (slides.length !== expectedSlides) {
 const thumbnailWidth = 480;
 const gutter = 14;
 const columns = 2;
+async function assertPainted(path: string): Promise<void> {
+  const { channels } = await sharp(path).stats();
+  if (channels.slice(0, 3).every(({ min, max }) => max - min < 12))
+    throw new Error(`Viewer rendered a blank or nearly uniform image: ${path}.`);
+}
+await Promise.all(slides.map(assertPainted));
+
 const thumbnails = await Promise.all(
   slides.map((slide) =>
     sharp(slide)
@@ -102,7 +110,15 @@ const conformancePptx = resolve(renderDirectory, "renderer-conformance.pptx");
 const conformanceHtml = resolve(renderDirectory, "renderer-conformance.html");
 await renderPptx(conformance.deck, { outputPath: conformancePptx, writeManifest: true });
 await renderHtml(conformance.deck, { outputPath: conformanceHtml, diagnostics: conformance.diagnostics });
-await run("soffice", ["--headless", "--convert-to", "pdf", "--outdir", renderDirectory, conformancePptx]);
+await run("soffice", [
+  writerProfile,
+  "--headless",
+  "--convert-to",
+  "pdf",
+  "--outdir",
+  renderDirectory,
+  conformancePptx,
+]);
 const conformancePdf = resolve(renderDirectory, "renderer-conformance.pdf");
 await run("pdftoppm", [
   "-png",
@@ -116,7 +132,7 @@ await run("pdftoppm", [
   conformancePdf,
   resolve(renderDirectory, "renderer-conformance"),
 ]);
-await readFile(resolve(renderDirectory, "renderer-conformance.png"));
+await assertPainted(resolve(renderDirectory, "renderer-conformance.png"));
 
 console.log(
   `Verified PPTX package, rendered ${slides.length} showcase slides, and wrote the renderer-conformance HTML/PPTX/PDF/PNG artifacts to ${renderDirectory}.`,

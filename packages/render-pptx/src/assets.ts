@@ -1,5 +1,5 @@
-import { access, readFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
+import { extname } from "node:path";
+import { matchesImageMediaType, readImageFile } from "@pptx-ui/core/image-files";
 import type { CompatibilityProfile } from "@pptx-ui/core";
 
 export interface PreparedImage {
@@ -19,7 +19,6 @@ function isDataUri(value: string): boolean {
   return /^data:/iu.test(value);
 }
 
-const supportedExtensions = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]);
 const supportedDataMediaTypes = new Set([
   "image/png",
   "image/jpeg",
@@ -41,11 +40,9 @@ const extensionByMediaType: Readonly<Record<string, string>> = {
 interface NormalizedImageSource {
   readonly source: string;
   readonly manifestSource: string;
-  readonly transport: "data" | "file";
   readonly extension: string;
   readonly mediaType: string;
   readonly bytes: Uint8Array;
-  readonly path?: string;
 }
 
 function isRiskyImageContainer(prefix: Uint8Array): boolean {
@@ -96,41 +93,23 @@ function decodeDataUri(source: string): NormalizedImageSource {
   const bytes = metadataParts.some((part) => part.toLowerCase() === "base64")
     ? Buffer.from(payload, "base64")
     : decodePercentEncoded(payload);
+  if (mediaType !== "image/avif" && isRiskyImageContainer(bytes.subarray(0, 16))) {
+    throw new Error("ICNS, HEIF, AVIF-container, and JPEG XL bytes are refused before the PPTX dependency boundary.");
+  }
+  if (!matchesImageMediaType(bytes, mediaType)) throw new Error("Image bytes do not match the data media type.");
   return {
     source,
     manifestSource: `${source.slice(0, comma + 1)}[redacted]`,
-    transport: "data",
     extension,
     mediaType,
     bytes,
   };
 }
 
-function mediaTypeForExtension(extension: string): string {
-  if (extension === ".jpg" || extension === ".jpeg") return "image/jpeg";
-  if (extension === ".gif") return "image/gif";
-  if (extension === ".svg") return "image/svg+xml";
-  if (extension === ".webp") return "image/webp";
-  if (extension === ".avif") return "image/avif";
-  return "image/png";
-}
-
 async function normalizeImageSource(source: string, cwd: string): Promise<NormalizedImageSource> {
   if (isDataUri(source)) return decodeDataUri(source);
-
-  const absolute = resolve(cwd, source);
-  await access(absolute);
-  const extension = extname(absolute).toLowerCase();
-  if (!supportedExtensions.has(extension)) throw new Error(`Unsupported image extension: ${extension || "missing"}.`);
-  return {
-    source,
-    manifestSource: source,
-    transport: "file",
-    extension,
-    mediaType: mediaTypeForExtension(extension),
-    bytes: await readFile(absolute),
-    path: absolute,
-  };
+  const { bytes, mediaType } = await readImageFile(cwd, source);
+  return { source, manifestSource: source, extension: extname(source).toLowerCase(), mediaType, bytes };
 }
 
 function shouldRasterize(
@@ -145,6 +124,120 @@ function shouldRasterize(
     : false;
 }
 
+function readPngDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
+  if (bytes.byteLength < 24) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(12) !== 0x49484452) return undefined; // "IHDR"
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+function readGifDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
+  if (bytes.byteLength < 10) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getUint16(6, true);
+  const height = view.getUint16(8, true);
+  return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+function readJpegDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
+  if (bytes.byteLength < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 2;
+  while (offset + 1 < bytes.byteLength) {
+    while (offset < bytes.byteLength && bytes[offset] !== 0xff) offset += 1;
+    while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1;
+    if (offset >= bytes.byteLength) break;
+    const marker = bytes[offset]!;
+    offset += 1;
+    if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue; // standalone markers
+    if (offset + 2 > bytes.byteLength) break;
+    const segmentLength = view.getUint16(offset);
+    if (segmentLength < 2 || offset + segmentLength > bytes.byteLength) break;
+    const isSof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+    if (isSof && segmentLength >= 7) {
+      const height = view.getUint16(offset + 3);
+      const width = view.getUint16(offset + 5);
+      return width > 0 && height > 0 ? { width, height } : undefined;
+    }
+    offset += segmentLength;
+  }
+  return undefined;
+}
+
+function parseSvgLength(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const match = /^\s*([0-9]+(?:\.[0-9]+)?)(px|pt)?\s*$/iu.exec(value);
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  return match[2]?.toLowerCase() === "pt" ? amount * (96 / 72) : amount;
+}
+
+function readSvgDimensions(bytes: Uint8Array): { width: number; height: number } | undefined {
+  const text = Buffer.from(bytes.subarray(0, Math.min(bytes.byteLength, 65_536))).toString("utf8");
+  const tag = /<svg\b[^>]*>/iu.exec(text)?.[0];
+  if (!tag) return undefined;
+  const widthAttr = /\bwidth\s*=\s*["']([^"']+)["']/iu.exec(tag)?.[1];
+  const heightAttr = /\bheight\s*=\s*["']([^"']+)["']/iu.exec(tag)?.[1];
+  const width = parseSvgLength(widthAttr);
+  const height = parseSvgLength(heightAttr);
+  if (width !== undefined && height !== undefined) return { width, height };
+  const viewBox = /\bviewBox\s*=\s*["']([^"']+)["']/iu.exec(tag)?.[1];
+  if (viewBox) {
+    const parts = viewBox
+      .trim()
+      .split(/[\s,]+/u)
+      .map(Number);
+    if (
+      parts.length === 4 &&
+      Number.isFinite(parts[2]) &&
+      Number.isFinite(parts[3]) &&
+      parts[2]! > 0 &&
+      parts[3]! > 0
+    ) {
+      return { width: width ?? parts[2]!, height: height ?? parts[3]! };
+    }
+  }
+  return undefined;
+}
+
+export function readImageDimensions(
+  bytes: Uint8Array,
+  mediaType: string,
+): { width: number; height: number } | undefined {
+  switch (mediaType) {
+    case "image/png":
+      return readPngDimensions(bytes);
+    case "image/jpeg":
+      return readJpegDimensions(bytes);
+    case "image/gif":
+      return readGifDimensions(bytes);
+    case "image/svg+xml":
+      return readSvgDimensions(bytes);
+    default:
+      return undefined;
+  }
+}
+
+async function loadSharp(reason: string): Promise<(typeof import("sharp"))["default"]> {
+  try {
+    const { default: sharp } = await import("sharp");
+    return sharp;
+  } catch (error) {
+    throw new Error(
+      `${reason} requires the optional "sharp" dependency. Install "sharp" or provide a PNG/JPEG image.`,
+      { cause: error },
+    );
+  }
+}
+
 export async function prepareImage(
   source: string,
   exportAs: "native" | "safe-raster",
@@ -152,8 +245,8 @@ export async function prepareImage(
   cwd = process.cwd(),
 ): Promise<PreparedImage> {
   const normalized = await normalizeImageSource(source, cwd);
-  const { default: sharp } = await import("sharp");
   if (shouldRasterize(normalized.extension, exportAs, profile)) {
+    const sharp = await loadSharp(`Converting ${normalized.extension} images to PNG`);
     const { data, info } = await sharp(normalized.bytes)
       .png({ compressionLevel: 9, palette: false })
       .toBuffer({ resolveWithObject: true });
@@ -174,22 +267,22 @@ export async function prepareImage(
     throw new Error("ICNS, HEIF, AVIF-container, and JPEG XL bytes are refused before the PPTX dependency boundary.");
   }
 
-  const { width, height } = await sharp(normalized.bytes).metadata();
-  const metadata = {
-    width,
-    height,
+  let dimensions = readImageDimensions(normalized.bytes, normalized.mediaType);
+  if (!dimensions) {
+    const sharp = await loadSharp(`Reading ${normalized.mediaType} image dimensions`);
+    const meta = await sharp(normalized.bytes).metadata();
+    if (!meta.width || !meta.height) {
+      throw new Error(`Unable to determine dimensions for ${normalized.manifestSource}.`);
+    }
+    dimensions = { width: meta.width, height: meta.height };
+  }
+  return {
+    width: dimensions.width,
+    height: dimensions.height,
     converted: false,
     source: normalized.source,
     manifestSource: normalized.manifestSource,
     mediaType: normalized.mediaType,
+    data: `data:${normalized.mediaType};base64,${Buffer.from(normalized.bytes).toString("base64")}`,
   };
-  if (normalized.transport === "data" || normalized.extension === ".svg") {
-    return {
-      ...metadata,
-      data: `data:${normalized.mediaType};base64,${Buffer.from(normalized.bytes).toString("base64")}`,
-    };
-  }
-
-  if (!normalized.path) throw new Error("Normalized file image is missing its resolved path.");
-  return { ...metadata, path: normalized.path };
 }

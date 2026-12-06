@@ -1,3 +1,4 @@
+import { TsxWritebackService, type TsxWritebackServiceOptions } from "@pptx-ui/mcp/tsx-writeback";
 import { createReadStream } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { lstat, mkdtemp, rm } from "node:fs/promises";
@@ -40,9 +41,7 @@ import {
   readOwnedPptx,
   exportTemplateCopy,
   inspectForeignPptxTemplate,
-  TsxWritebackService,
   type PresentationRunArtifact,
-  type TsxWritebackServiceOptions,
 } from "pptx-ui/studio";
 import type { StudioRenderWorkerMessage, StudioRenderWorkerResult } from "./studio-render-worker.js";
 
@@ -290,7 +289,12 @@ function authorize(
   token: string,
   allowedOrigins: ReadonlySet<string>,
 ): string | undefined {
-  const origin = requestOrigin(request);
+  // Browsers omit Origin on same-origin GETs. Match the browser's fetch
+  // metadata and the original Host, which the Vite proxy preserves.
+  const sameOriginGet = request.method === "GET" && request.headers["sec-fetch-site"] === "same-origin";
+  const origin =
+    requestOrigin(request) ??
+    (sameOriginGet ? [...allowedOrigins].find((allowed) => new URL(allowed).host === request.headers.host) : undefined);
   if (origin === undefined || !allowedOrigins.has(origin)) {
     sendJson(response, 403, failure("UNAUTHORIZED", "Studio request origin is not allowed."));
     return undefined;

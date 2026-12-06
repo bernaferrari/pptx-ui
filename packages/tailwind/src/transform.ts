@@ -10,11 +10,6 @@ import {
 import { compileClassName, resolveTailwindConfig } from "./compiler.js";
 import type { ResolvedTailwindConfig, TailwindConfig } from "./types.js";
 
-const REACT_ELEMENT = Symbol.for("react.transitional.element");
-const REACT_TRANSFORM_HOST_TYPE = "pptx-ui-internal-transform";
-const REACT_SEMANTIC_PROPS_PROP = "__pptxUiProps";
-const REACT_TREE_TRANSFORM_PROP = "__pptxUiTreeTransform";
-
 export interface TailwindProps {
   readonly config?: TailwindConfig;
   readonly children?: RawChild | readonly RawChild[];
@@ -57,10 +52,14 @@ function transformElement(element: RawElement, config: ResolvedTailwindConfig, p
   let nextProps: Readonly<Record<string, unknown>>;
   if (className) {
     const compiled = compileClassName(className, config, { nodeType: element.type, path: currentPath });
-    const mergedStyle = { ...compiled.style, ...explicitStyle };
+    const authoredStyle = Object.fromEntries(
+      Object.entries(explicitStyle ?? {}).filter(([, value]) => value !== undefined),
+    );
+    const authoredRest = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
+    const mergedStyle = { ...compiled.style, ...authoredStyle };
     nextProps = Object.freeze({
       ...compiled.props,
-      ...rest,
+      ...authoredRest,
       ...(Object.keys(mergedStyle).length === 0 ? {} : { style: Object.freeze(mergedStyle) }),
     });
   } else {
@@ -106,33 +105,16 @@ export function transformTailwindTree(
   return transformed.length === 1 ? (transformed[0] ?? null) : transformed;
 }
 
-function applyTailwindTransform(props: Readonly<Record<string, unknown>>, children: readonly RawChild[]): RawChild {
+export function applyTailwindTransform(
+  props: Readonly<Record<string, unknown>>,
+  children: readonly RawChild[],
+): RawChild {
   const config = props.config as TailwindConfig | undefined;
   return transformTailwindTree(children, config);
 }
 
 function TailwindImpl({ config, children }: TailwindProps): RawChild {
-  const flat = flattenChildren(children);
-  if (flat.length === 0) return null;
-  const alreadySemantic =
-    flat.length > 0 &&
-    flat.every((child) => typeof child === "string" || typeof child === "number" || isRawElement(child));
-  // JSX runtime calls this with already-built RawElements. Real React calls it
-  // with React nodes; those pass through so the TREE_TRANSFORM can run after
-  // hooks/context expand user components.
-  if (alreadySemantic) return transformTailwindTree(children ?? [], config);
-  return {
-    $$typeof: REACT_ELEMENT,
-    type: REACT_TRANSFORM_HOST_TYPE,
-    key: null,
-    ref: null,
-    props: {
-      [REACT_SEMANTIC_PROPS_PROP]: { config },
-      [REACT_TREE_TRANSFORM_PROP]: applyTailwindTransform,
-      children: children ?? null,
-    },
-    _owner: null,
-  } as unknown as RawChild;
+  return transformTailwindTree(children ?? [], config);
 }
 
 Object.defineProperty(TailwindImpl, "displayName", { value: "PptxTailwind", enumerable: true });

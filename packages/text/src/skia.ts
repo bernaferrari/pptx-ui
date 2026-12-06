@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import type { ResolvedFontFamily } from "./fonts.js";
 import { BaseTextMeasurer } from "./base.js";
-import type { FontMeasureStyle } from "./wrap.js";
+import { graphemes, type FontMeasureStyle } from "./wrap.js";
 
 const CSS_PX_PER_POINT = 96 / 72;
 const require = createRequire(import.meta.url);
@@ -49,7 +49,10 @@ export class SkiaTextMeasurer extends BaseTextMeasurer {
     const fontStyle = style.italic ? "italic" : "normal";
     this.context.font = `${fontStyle} ${style.fontWeight} ${sizePx}px "${family}"`;
     const baseWidthPx = this.context.measureText(text).width;
-    const letterSpacingPx = Math.max(0, text.length - 1) * style.letterSpacing * CSS_PX_PER_POINT;
+    const letterSpacingPx =
+      Math.max(0, (style.letterSpacing === 0 ? 1 : graphemes(text).length) - 1) *
+      style.letterSpacing *
+      CSS_PX_PER_POINT;
     const widthPt = ((baseWidthPx + letterSpacingPx) / CSS_PX_PER_POINT) * style.horizontalSafety;
 
     if (this.cacheSize <= 0) return widthPt;

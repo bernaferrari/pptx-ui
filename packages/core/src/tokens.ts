@@ -20,7 +20,7 @@ export function resolveToken(theme: Theme, value: unknown): unknown {
   const parts = value.path.split(".");
   let current: unknown = theme;
   for (const part of parts) {
-    if (typeof current !== "object" || current === null || !(part in current)) {
+    if (typeof current !== "object" || current === null || !Object.hasOwn(current, part)) {
       throw new Error(`Unknown theme token: ${value.path}`);
     }
     current = (current as Record<string, unknown>)[part];

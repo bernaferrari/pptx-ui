@@ -176,13 +176,15 @@ function negateDimension(value: Dimension): Dimension {
 function parseNumber(value: string): number | undefined {
   const arbitrary = normalizeArbitrary(value);
   const input = arbitrary ?? value;
+  if (!/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:deg)?$/u.test(input)) return undefined;
   const parsed = Number(input.replace(/deg$/u, ""));
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function parseColor(value: string): ColorValue | undefined {
   const arbitrary = normalizeArbitrary(value);
-  const input = arbitrary ?? value;
+  if (arbitrary === undefined || (/^-?\d/u.test(arbitrary) && !/^[0-9a-f]{6}$/iu.test(arbitrary))) return undefined;
+  const input = arbitrary;
   const tokenRef = parseTokenRef(input);
   if (tokenRef?.path.startsWith("colors.")) return tokenRef as ColorValue;
   const hex = input.replace(/^#/, "");
@@ -195,7 +197,8 @@ function parseFont(value: string): FontValue | undefined {
   if (arbitrary === undefined) return undefined;
   const tokenRef = parseTokenRef(arbitrary);
   if (tokenRef?.path.startsWith("fonts.")) return tokenRef as FontValue;
-  return arbitrary.replace(/^['"]|['"]$/gu, "");
+  const family = arbitrary.replace(/^['"]|['"]$/gu, "").trim();
+  return family.length > 0 ? family : undefined;
 }
 
 function parseRadius(value: string): RadiusValue | undefined {
@@ -229,24 +232,28 @@ function setEdges(
   style[property] = current;
 }
 
+function own<T>(entries: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(entries, key) ? entries[key] : undefined;
+}
+
 function namedDimension(theme: ResolvedTailwindTheme, key: string): Dimension | undefined {
   if (key === "px") return 0.75;
-  return theme.sizing[key] ?? theme.spacing[key] ?? parseDimension(key);
+  return own(theme.sizing, key) ?? own(theme.spacing, key) ?? parseDimension(key);
 }
 
 function namedSpacing(theme: ResolvedTailwindTheme, key: string): number | undefined {
-  const direct = theme.spacing[key];
+  const direct = own(theme.spacing, key);
   if (direct !== undefined) return direct;
   const parsed = parseDimension(key);
   return typeof parsed === "number" ? parsed : undefined;
 }
 
 function namedColor(theme: ResolvedTailwindTheme, key: string): ColorValue | undefined {
-  return theme.colors[key] ?? parseColor(key);
+  return own(theme.colors, key) ?? parseColor(key);
 }
 
 function namedRadius(theme: ResolvedTailwindTheme, key: string): RadiusValue | undefined {
-  return theme.borderRadius[key] ?? parseRadius(key);
+  return own(theme.borderRadius, key) ?? parseRadius(key);
 }
 
 function fontSizeParts(value: TailwindFontSizeValue): {
@@ -293,7 +300,7 @@ function expandAlias(
   diagnostics: TailwindDiagnostic[],
   stack: readonly string[] = [],
 ): string[] {
-  const alias = config.aliases[tokenName];
+  const alias = own(config.aliases, tokenName);
   if (!alias) return [tokenName];
   if (stack.includes(tokenName)) {
     diagnostic(
@@ -364,7 +371,7 @@ function applyUtility(
     return true;
   }
 
-  const custom = config.utilities[rawClass];
+  const custom = own(config.utilities, rawClass);
   if (custom) {
     Object.assign(style, custom);
     return true;
@@ -375,6 +382,10 @@ function applyUtility(
   if (className.startsWith("-")) {
     negative = true;
     className = className.slice(1);
+    if (!/^(?:m[xytrbl]?|inset(?:-[xy])?|top|right|bottom|left|rotate|tracking|z)-/u.test(className)) {
+      diagnostic(diagnostics, config, context, rawClass, "invalid-value", "This utility cannot be negative.");
+      return true;
+    }
   }
 
   const exact: Record<string, () => void> = {
@@ -564,7 +575,7 @@ function applyUtility(
       props.fit = "fill";
     },
   };
-  const exactHandler = exact[className];
+  const exactHandler = own(exact, className);
   if (exactHandler) {
     const textOnly =
       /^(text-|font-|leading-|tracking-|italic$|not-italic$|uppercase$|lowercase$|normal-case$|align-|truncate$|whitespace-|pptx-overflow-)/u.test(
@@ -585,7 +596,7 @@ function applyUtility(
     const key = spacingMatch[2] ?? "";
     const value = namedSpacing(config.theme, key);
     if (value === undefined) return false;
-    if (negative && prefix?.startsWith("p")) {
+    if ((negative || value < 0) && prefix?.startsWith("p")) {
       diagnostic(diagnostics, config, context, rawClass, "invalid-value", "Padding cannot be negative.");
       return true;
     }
@@ -619,6 +630,7 @@ function applyUtility(
     }
     const value = namedSpacing(config.theme, gapMatch[2] ?? "");
     if (value === undefined) return false;
+    if (value < 0) return false;
     if (gapMatch[1] === "gap-x") style.columnGap = value;
     else if (gapMatch[1] === "gap-y") style.rowGap = value;
     else style.gap = value;
@@ -629,7 +641,7 @@ function applyUtility(
   if (sizeMatch) {
     const value = namedDimension(config.theme, sizeMatch[2] ?? "");
     if (value === undefined) return false;
-    if (negative) {
+    if (negative || String(value).startsWith("-")) {
       diagnostic(diagnostics, config, context, rawClass, "invalid-value", `${sizeMatch[1]} cannot be negative.`);
       return true;
     }
@@ -673,7 +685,7 @@ function applyUtility(
   if (textMatch) {
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = textMatch[1] ?? "";
-      const size = config.theme.fontSize[key];
+      const size = own(config.theme.fontSize, key);
       if (size !== undefined) {
         Object.assign(style, fontSizeParts(size));
         return;
@@ -687,6 +699,10 @@ function applyUtility(
         }
         const dimension = parseDimension(key);
         if (typeof dimension === "number") {
+          if (dimension <= 0) {
+            diagnostic(diagnostics, config, context, rawClass, "invalid-value", "Font size must be positive.");
+            return;
+          }
           style.fontSize = dimension;
           return;
         }
@@ -701,7 +717,7 @@ function applyUtility(
   if (fontMatch) {
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = fontMatch[1] ?? "";
-      const weight = config.theme.fontWeight[key] ?? parseNumber(key);
+      const weight = own(config.theme.fontWeight, key) ?? parseNumber(key);
       if (weight !== undefined) {
         const valid = asFontWeight(weight);
         if (valid === undefined)
@@ -716,7 +732,7 @@ function applyUtility(
         else style.fontWeight = valid;
         return;
       }
-      const family = config.theme.fontFamily[key] ?? parseFont(key);
+      const family = own(config.theme.fontFamily, key) ?? parseFont(key);
       if (family !== undefined) style.fontFamily = family;
       else
         diagnostic(diagnostics, config, context, rawClass, "unknown-utility", `Unknown font family or weight: ${key}.`);
@@ -727,7 +743,7 @@ function applyUtility(
   if (leadingMatch) {
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = leadingMatch[1] ?? "";
-      const value = config.theme.lineHeight[key] ?? parseNumber(key);
+      const value = own(config.theme.lineHeight, key) ?? parseNumber(key);
       if (value === undefined || value <= 0)
         diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid line height: ${key}.`);
       else style.lineHeight = value;
@@ -738,10 +754,10 @@ function applyUtility(
   if (trackingMatch) {
     return applyTextOnly(rawClass, config, context, diagnostics, () => {
       const key = trackingMatch[1] ?? "";
-      const value = config.theme.letterSpacing[key] ?? parseDimension(key);
+      const value = own(config.theme.letterSpacing, key) ?? parseDimension(key);
       if (typeof value !== "number")
         diagnostic(diagnostics, config, context, rawClass, "invalid-value", `Invalid letter spacing: ${key}.`);
-      else style.letterSpacing = value;
+      else style.letterSpacing = negative ? -value : value;
     });
   }
 
@@ -766,14 +782,9 @@ function applyUtility(
       style.borderColor = color;
       return true;
     }
-    const width = namedSpacing(config.theme, key);
-    if (width !== undefined && [0, 0.75, 1, 2, 4, 8].includes(width)) {
+    const width = key === "px" ? 0.75 : parseDimension(key);
+    if (typeof width === "number" && width >= 0) {
       style.borderWidth = width;
-      return true;
-    }
-    const numeric = parseNumber(key);
-    if (numeric !== undefined) {
-      style.borderWidth = numeric;
       return true;
     }
     return false;
@@ -782,14 +793,14 @@ function applyUtility(
   const roundedMatch = /^rounded-(.+)$/u.exec(className);
   if (roundedMatch) {
     const value = namedRadius(config.theme, roundedMatch[1] ?? "");
-    if (value === undefined) return false;
+    if (value === undefined || (typeof value === "number" && value < 0)) return false;
     style.borderRadius = value;
     return true;
   }
 
   const shadowMatch = /^shadow-(.+)$/u.exec(className);
   if (shadowMatch) {
-    const value = config.theme.boxShadow[shadowMatch[1] ?? ""];
+    const value = own(config.theme.boxShadow, shadowMatch[1] ?? "");
     if (value === undefined) return false;
     style.shadow = value;
     return true;
@@ -797,23 +808,32 @@ function applyUtility(
 
   const opacityMatch = /^opacity-(.+)$/u.exec(className);
   if (opacityMatch) {
-    const value = config.theme.opacity[opacityMatch[1] ?? ""] ?? parseNumber(opacityMatch[1] ?? "");
-    if (value === undefined) return false;
-    style.opacity = value > 1 ? value / 100 : value;
+    const key = opacityMatch[1] ?? "";
+    const configured = own(config.theme.opacity, key);
+    const numeric = parseNumber(key);
+    const opacity =
+      configured ??
+      (numeric === undefined
+        ? undefined
+        : normalizeArbitrary(key) === undefined || numeric > 1
+          ? numeric / 100
+          : numeric);
+    if (opacity === undefined || opacity < 0 || opacity > 1) return false;
+    style.opacity = opacity;
     return true;
   }
 
   const zMatch = /^z-(.+)$/u.exec(className);
   if (zMatch) {
-    const value = config.theme.zIndex[zMatch[1] ?? ""] ?? parseNumber(zMatch[1] ?? "");
+    const value = own(config.theme.zIndex, zMatch[1] ?? "") ?? parseNumber(zMatch[1] ?? "");
     if (value === undefined) return false;
-    style.zIndex = value;
+    style.zIndex = negative ? -value : value;
     return true;
   }
 
   const rotateMatch = /^rotate-(.+)$/u.exec(className);
   if (rotateMatch) {
-    const value = config.theme.rotate[rotateMatch[1] ?? ""] ?? parseNumber(rotateMatch[1] ?? "");
+    const value = own(config.theme.rotate, rotateMatch[1] ?? "") ?? parseNumber(rotateMatch[1] ?? "");
     if (value === undefined) return false;
     style.rotate = negative ? -value : value;
     return true;
@@ -831,9 +851,11 @@ function applyUtility(
 
   const strokeMatch = /^stroke-(.+)$/u.exec(className);
   if (strokeMatch) {
+    if (negative) return false;
     const key = strokeMatch[1] ?? "";
     const color = namedColor(config.theme, key);
-    const width = parseNumber(key);
+    const parsedWidth = parseNumber(key);
+    const width = parsedWidth !== undefined && parsedWidth >= 0 ? parsedWidth : undefined;
     if (context.nodeType === "line") {
       if (color !== undefined) props.color = color;
       else if (width !== undefined) props.width = width;

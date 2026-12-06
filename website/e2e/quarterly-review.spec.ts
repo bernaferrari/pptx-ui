@@ -26,7 +26,7 @@ test("a customer can edit, preview and download both reveal profiles", async ({ 
       "base64",
     ),
   });
-  await expect(page.locator(".review-output img")).toHaveCount(1);
+  await expect(page.frameLocator(".review-output iframe").locator("img")).toHaveCount(1);
   await page.getByRole("button", { name: "View TSX" }).click();
   await expect(page.locator(".review-output pre")).toContainText("Cedar Studio");
   for (const [button, count] of [

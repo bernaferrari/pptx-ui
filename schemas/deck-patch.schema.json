@@ -4,7 +4,7 @@
   "title": "PPTX UI deck patch",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "id", "operations"],
+  "required": ["schemaVersion", "id", "baseRevision", "operations"],
   "properties": {
     "schemaVersion": {
       "const": 1

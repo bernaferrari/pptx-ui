@@ -52,6 +52,13 @@ export interface InstallRegistryOptions {
   readonly projectRoot: string;
   readonly overwrite?: boolean;
   readonly dryRun?: boolean;
+  /** Optional local directory bounding relative registry source files. */
+  readonly sourceRoot?: string;
+}
+
+export interface ValidateRegistryOptions {
+  /** Optional local directory bounding relative registry source files. */
+  readonly sourceRoot?: string;
 }
 
 export interface InstalledRegistryFile {

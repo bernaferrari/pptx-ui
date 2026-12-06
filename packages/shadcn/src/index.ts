@@ -43,23 +43,33 @@ function paletteVariables(css: string, mode: "light" | "dark"): Map<string, stri
     const parent = decl.parent;
     if (!parent) return;
     // Layout styles, nested components, media queries and imported files are outside the palette.
+    let darkMedia = false;
     let ancestor = parent.parent;
     while (ancestor && ancestor.type !== "root") {
-      if (ancestor.type !== "atrule" || ancestor.name !== "layer") return;
+      if (ancestor.type !== "atrule") return;
+      if (ancestor.name === "media" && /^\(\s*prefers-color-scheme\s*:\s*dark\s*\)$/u.test(ancestor.params))
+        darkMedia = true;
+      else if (ancestor.name !== "layer") return;
       ancestor = ancestor.parent;
     }
     const selectors = parent.type === "rule" ? parent.selectors : [];
     const scopes = [];
     if (parent.type === "atrule" && parent.name === "theme" && ["", "inline", "static"].includes(parent.params))
       scopes.push(theme);
-    if (selectors.includes(":root")) scopes.push(base);
-    if (selectors.includes(".dark") || selectors.includes(":root.dark")) scopes.push(dark);
+    if (selectors.includes(":root")) scopes.push(darkMedia ? dark : base);
+    if (
+      selectors.some((selector) =>
+        /^(?:(?:html|:root)?\.dark|(?:html|:root)?\[data-theme\s*=\s*["']?dark["']?\])$/u.test(selector),
+      )
+    ) {
+      scopes.push(dark);
+    }
     for (const scope of scopes) {
       if (!scope.get(decl.prop)?.important || decl.important) scope.set(decl.prop, decl);
     }
   });
   if (mode === "dark" && !dark.size)
-    throw new Error("Requested a dark shadcn theme, but the stylesheet has no .dark palette.");
+    throw new Error("Requested a dark shadcn theme, but the stylesheet has no dark palette.");
   const vars = new Map([...theme, ...base]);
   if (mode === "dark") {
     for (const [name, decl] of dark) {
@@ -71,6 +81,7 @@ function paletteVariables(css: string, mode: "light" | "dark"): Map<string, stri
 
 function colorHex(variable: string, value: string): string {
   const legacyHsl = /^[+-]?[\d.]+(?:deg)?\s+[\d.]+%\s+[\d.]+%(?:\s*\/\s*[\d.]+%?)?$/u;
+  if (/^transparent$/iu.test(value)) return "00000000";
   const css = legacyHsl.test(value) ? `hsl(${value})` : value;
   // These keywords depend on a browser or its platform palette.
   const hex = /^(?:currentcolor|inherit|initial|unset|revert)$/iu.test(css)
@@ -113,6 +124,7 @@ export function importShadcnTheme(css: string, options: ShadcnThemeOptions = {})
 
   function radius(name: string): number {
     const value = utils.cssCalc(resolved(name), { dimension });
+    if (name === "--radius-full" && value === "50%") return defaultTheme.radii.full ?? 999;
     const match = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+))(px|pt|rem)?$/u.exec(value);
     if (!match || (!match[2] && Number(match[1]) !== 0))
       throw new Error(`Unsupported radius ${name}: ${value}. Use a static rem, px or pt length.`);
@@ -122,15 +134,25 @@ export function importShadcnTheme(css: string, options: ShadcnThemeOptions = {})
   }
 
   function opaque(name: string): string {
-    const hex = colorHex(name, resolved(name));
+    const value = resolved(name);
+    const foreground = vars.has("--color-foreground") ? "--color-foreground" : "--foreground";
+    if (/^currentcolor$/iu.test(value)) {
+      diagnostics.push({ variable: name, message: "Resolved currentColor from the theme foreground." });
+      const ink = vars.has(foreground) && foreground !== name ? resolved(foreground) : "";
+      return ink && !/^currentcolor$/iu.test(ink)
+        ? colorHex(foreground, ink).slice(0, 6)
+        : defaultTheme.colors.foreground;
+    }
+    const hex = colorHex(name, value);
     if (hex.length === 6 || hex.endsWith("FF")) return hex.slice(0, 6);
-    const backdrop = options.compositeOn;
-    if (!backdrop)
-      throw new Error(
-        `${name} is translucent. Set compositeOn to "background", "card" or an opaque hex color for export.`,
-      );
+    const backdrop = options.compositeOn ?? "background";
     const baseName = vars.has(`--color-${backdrop}`) ? `--color-${backdrop}` : `--${backdrop}`;
-    const base = backdrop.startsWith("#") ? colorHex("compositeOn", backdrop) : colorHex(baseName, resolved(baseName));
+    const fallback = backdrop === "card" ? defaultTheme.colors.card : defaultTheme.colors.background;
+    const base = backdrop.startsWith("#")
+      ? colorHex("compositeOn", backdrop)
+      : vars.has(baseName) && baseName !== name
+        ? colorHex(baseName, resolved(baseName))
+        : fallback;
     if (base.length !== 6 && !base.endsWith("FF")) throw new Error(`compositeOn (${backdrop}) must be opaque.`);
     diagnostics.push({ variable: name, message: `Composited translucent color on ${backdrop}.` });
     return compositeHexColor(hex.slice(0, 6), base.slice(0, 6), parseInt(hex.slice(6), 16) / 255);
@@ -165,6 +187,14 @@ export function importShadcnTheme(css: string, options: ShadcnThemeOptions = {})
       throw new Error(`Unsupported shadcn radius name: ${name}`);
     radii[size] = radius(name);
   }
-  const theme = { name: `shadcn (${mode})`, colors, radii };
+  const fonts: Record<string, string> = {};
+  for (const family of ["sans", "mono"]) {
+    const variable = `--font-${family}`;
+    if (!vars.has(variable)) continue;
+    const match = /^(?:"([^"]+)"|'([^']+)'|([^,]+))/u.exec(resolved(variable));
+    const name = (match?.[1] ?? match?.[2] ?? match?.[3])?.trim();
+    if (name) fonts[family] = name;
+  }
+  const theme = { name: `shadcn (${mode})`, colors, radii, ...(Object.keys(fonts).length > 0 ? { fonts } : {}) };
   return { theme, diagnostics };
 }

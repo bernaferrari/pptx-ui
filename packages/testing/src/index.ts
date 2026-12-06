@@ -5,41 +5,22 @@ import {
   type Frame,
   type LayoutDeck,
   type LayoutNode,
+  type LayoutSnapshot,
+  type LayoutSnapshotNode,
+} from "@pptx-ui/core";
+export {
+  createLayoutSnapshot,
+  type LayoutSnapshot,
+  type LayoutSnapshotNode,
+  type LayoutSnapshotSlide,
+  type SnapshotOptions,
 } from "@pptx-ui/core";
 
-export interface LayoutSnapshotNode {
-  readonly id: string;
-  readonly type: LayoutNode["type"];
-  readonly role?: string;
-  readonly frame: Frame;
-  readonly text?: {
-    readonly value: string;
-    readonly lines: readonly string[];
-    readonly fontFamily: string;
-    readonly fontSize: number;
-    readonly overflowed: boolean;
-    readonly truncated: boolean;
-  };
-  readonly children: readonly LayoutSnapshotNode[];
-}
-
-export interface LayoutSnapshotSlide {
-  readonly id: string;
-  readonly title?: string;
-  readonly background: string;
-  readonly nodes: readonly LayoutSnapshotNode[];
-}
-
-export interface LayoutSnapshot {
-  readonly format: "pptx-ui-layout-snapshot/v0.1";
-  readonly deckId: string;
-  readonly sourceRevision: string;
-  readonly size: { readonly width: number; readonly height: number };
-  readonly compatibility: LayoutDeck["compatibility"];
-  readonly slides: readonly LayoutSnapshotSlide[];
-}
-
 export type LayoutDifferenceKind =
+  | "deck-resized"
+  | "slide-reordered"
+  | "node-reordered"
+  | "text-fit-changed"
   | "slide-added"
   | "slide-removed"
   | "node-added"
@@ -52,71 +33,11 @@ export type LayoutDifferenceKind =
 
 export interface LayoutDifference {
   readonly kind: LayoutDifferenceKind;
-  readonly slideId: string;
+  readonly slideId?: string;
   readonly nodeId?: string;
   readonly message: string;
   readonly before?: unknown;
   readonly after?: unknown;
-}
-
-export interface SnapshotOptions {
-  readonly precision?: number;
-}
-
-function round(value: number, precision: number): number {
-  const factor = 10 ** precision;
-  return Math.round(value * factor) / factor;
-}
-
-function snapshotFrame(frame: Frame, precision: number): Frame {
-  return {
-    x: round(frame.x, precision),
-    y: round(frame.y, precision),
-    width: round(frame.width, precision),
-    height: round(frame.height, precision),
-  };
-}
-
-function snapshotNode(node: LayoutNode, precision: number): LayoutSnapshotNode {
-  return {
-    id: node.id,
-    type: node.type,
-    ...(node.role === undefined ? {} : { role: node.role }),
-    frame: snapshotFrame(node.frame, precision),
-    ...(node.text === undefined
-      ? {}
-      : {
-          text: {
-            value: node.text.text,
-            lines: node.text.lines,
-            fontFamily: node.text.fontFamily,
-            fontSize: round(node.text.fontSize, precision),
-            overflowed: node.text.overflowed,
-            truncated: node.text.truncated,
-          },
-        }),
-    children: node.children.map((child) => snapshotNode(child, precision)),
-  };
-}
-
-export function createLayoutSnapshot(deck: LayoutDeck, options: SnapshotOptions = {}): LayoutSnapshot {
-  const precision = options.precision ?? 2;
-  return {
-    format: "pptx-ui-layout-snapshot/v0.1",
-    deckId: deck.id,
-    sourceRevision: deck.sourceRevision,
-    size: {
-      width: round(deck.size.width, precision),
-      height: round(deck.size.height, precision),
-    },
-    compatibility: deck.compatibility,
-    slides: deck.slides.map((slide) => ({
-      id: slide.id,
-      ...(slide.title === undefined ? {} : { title: slide.title }),
-      background: slide.background,
-      nodes: slide.nodes.map((node) => snapshotNode(node, precision)),
-    })),
-  };
 }
 
 function flatten(
@@ -149,6 +70,20 @@ export function diffLayoutSnapshots(
   const beforeSlides = new Map(before.slides.map((slide) => [slide.id, slide]));
   const afterSlides = new Map(after.slides.map((slide) => [slide.id, slide]));
 
+  if (frameResized({ x: 0, y: 0, ...before.size }, { x: 0, y: 0, ...after.size }, tolerance)) {
+    differences.push({ kind: "deck-resized", message: "Deck size changed.", before: before.size, after: after.size });
+  }
+  const oldSlideOrder = before.slides.filter((slide) => afterSlides.has(slide.id)).map((slide) => slide.id);
+  const newSlideOrder = after.slides.filter((slide) => beforeSlides.has(slide.id)).map((slide) => slide.id);
+  if (oldSlideOrder.some((id, index) => newSlideOrder[index] !== id)) {
+    differences.push({
+      kind: "slide-reordered",
+      message: "Slide order changed.",
+      before: oldSlideOrder,
+      after: newSlideOrder,
+    });
+  }
+
   for (const [slideId, slide] of beforeSlides) {
     if (!afterSlides.has(slideId)) {
       differences.push({ kind: "slide-removed", slideId, message: `Slide ${slideId} was removed.`, before: slide });
@@ -171,6 +106,17 @@ export function diffLayoutSnapshots(
     }
     const oldNodes = flatten(previous.nodes);
     const newNodes = flatten(slide.nodes);
+    const oldPaintOrder = [...oldNodes.keys()].filter((id) => newNodes.has(id));
+    const newPaintOrder = [...newNodes.keys()].filter((id) => oldNodes.has(id));
+    if (oldPaintOrder.some((id, index) => newPaintOrder[index] !== id)) {
+      differences.push({
+        kind: "node-reordered",
+        slideId,
+        message: `Paint order in slide ${slideId} changed.`,
+        before: oldPaintOrder,
+        after: newPaintOrder,
+      });
+    }
     for (const [nodeId, node] of oldNodes) {
       if (!newNodes.has(nodeId)) {
         differences.push({
@@ -187,6 +133,30 @@ export function diffLayoutSnapshots(
       if (!oldNode) {
         differences.push({ kind: "node-added", slideId, nodeId, message: `Node ${nodeId} was added.`, after: node });
         continue;
+      }
+      if ((oldNode.zIndex ?? 0) !== (node.zIndex ?? 0)) {
+        differences.push({
+          kind: "node-reordered",
+          slideId,
+          nodeId,
+          message: `Stacking order for ${nodeId} changed.`,
+          before: oldNode.zIndex ?? 0,
+          after: node.zIndex ?? 0,
+        });
+      }
+      if (
+        oldNode.text &&
+        node.text &&
+        (oldNode.text.overflowed !== node.text.overflowed || oldNode.text.truncated !== node.text.truncated)
+      ) {
+        differences.push({
+          kind: "text-fit-changed",
+          slideId,
+          nodeId,
+          message: `Text fit in ${nodeId} changed.`,
+          before: { overflowed: oldNode.text.overflowed, truncated: oldNode.text.truncated },
+          after: { overflowed: node.text.overflowed, truncated: node.text.truncated },
+        });
       }
       if (frameMoved(oldNode.frame, node.frame, tolerance)) {
         differences.push({

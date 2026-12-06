@@ -13,6 +13,10 @@ export type WidthMeasure = (text: string, style: FontMeasureStyle) => number;
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+export function graphemes(text: string): string[] {
+  return Array.from(graphemeSegmenter.segment(text), ({ segment }) => segment);
+}
+
 function breakLongToken(token: string, maxWidth: number, style: FontMeasureStyle, measure: WidthMeasure): string[] {
   const pieces: string[] = [];
   let current = "";

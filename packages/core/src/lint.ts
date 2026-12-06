@@ -21,6 +21,19 @@ function intersects(a: Frame, b: Frame, tolerance = 0.5): boolean {
   );
 }
 
+function paintedBounds(node: LayoutNode): Frame {
+  const { x, y, width, height } = node.frame;
+  const angle = ((node.style.rotate ?? 0) * Math.PI) / 180;
+  const scaledWidth = Math.abs(Math.cos(angle) * width) + Math.abs(Math.sin(angle) * height);
+  const scaledHeight = Math.abs(Math.sin(angle) * width) + Math.abs(Math.cos(angle) * height);
+  return {
+    x: x + (width - scaledWidth) / 2,
+    y: y + (height - scaledHeight) / 2,
+    width: scaledWidth,
+    height: scaledHeight,
+  };
+}
+
 function walk(
   nodes: readonly LayoutNode[],
   visitor: (node: LayoutNode, parent?: LayoutNode) => void,
@@ -308,22 +321,30 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
       }
     });
 
-    const topLevel = slide.nodes.filter((node) => node.style.position !== "absolute");
-    for (let index = 0; index < topLevel.length; index += 1) {
-      const a = topLevel[index];
-      if (!a || a.style.allowOverlap) continue;
-      for (let otherIndex = index + 1; otherIndex < topLevel.length; otherIndex += 1) {
-        const b = topLevel[otherIndex];
-        if (!b || b.style.allowOverlap) continue;
-        if (intersects(a.frame, b.frame)) {
-          diagnostics.warning("layout/top-level-overlap", "Two top-level elements overlap.", {
-            ...locate(slide, b),
-            frame: b.frame,
-            suggestion: "Use a shared flex container or explicitly allow intentional overlap.",
-          });
+    function checkSiblings(nodes: readonly LayoutNode[], parent?: LayoutNode) {
+      if (!parent?.style.allowOverlap) {
+        const checked = nodes
+          .filter((node) => !node.style.allowOverlap && !node.style.allowOutside && node.type !== "connector")
+          .map((node) => ({ node, bounds: paintedBounds(node) }));
+        for (const [index, a] of checked.entries()) {
+          for (const b of checked.slice(index + 1)) {
+            if (intersects(a.bounds, b.bounds)) {
+              diagnostics.warning(
+                parent === undefined ? "layout/top-level-overlap" : "layout/child-overlap",
+                `Elements "${a.node.id}" and "${b.node.id}" overlap.`,
+                {
+                  ...locate(slide, b.node),
+                  frame: b.bounds,
+                  suggestion: "Use a shared flex container or set allowOverlap on the region that owns the overlap.",
+                },
+              );
+            }
+          }
         }
       }
+      for (const child of nodes) checkSiblings(child.children, child);
     }
+    checkSiblings(slide.nodes);
   }
   return diagnostics.items;
 }

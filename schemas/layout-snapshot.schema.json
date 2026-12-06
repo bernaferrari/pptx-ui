@@ -58,8 +58,9 @@
       "required": ["id", "type", "frame", "children"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["box", "text", "shape", "line", "image"] },
+        "type": { "enum": ["box", "text", "shape", "line", "image", "table", "chart", "group", "connector"] },
         "role": { "type": "string" },
+        "zIndex": { "type": "number" },
         "frame": { "$ref": "#/$defs/frame" },
         "text": { "$ref": "#/$defs/text" },
         "children": {

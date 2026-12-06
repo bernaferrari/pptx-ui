@@ -2085,4 +2085,34 @@ describe("DeckSpec-backed editor", () => {
     fireEvent.click(missingDocument.querySelector(`[data-node-id="${heading}"]`)!);
     expect(await screen.findByRole("button", { name: "Return to flow" })).toBeDisabled();
   });
+
+  it("strips dangerous URL attributes from preview HTML and shows a view-only outline when semanticCanvas is disabled", async () => {
+    window.localStorage.setItem("pptx-ui.studio.semanticCanvas", "0");
+    try {
+      const dangerousPreview =
+        '<!doctype html><html><body><article class="slide-card" id="preview-slide-one"><div class="slide"><a id="bad-link" href="javascript:alert(1)">Link</a><img id="bad-img" src="data:text/html,<script>alert(1)</script>" /><div id="bad-srcdoc" srcdoc="<script>1</script>"></div><h1 data-node-id="slide-one--header--title"><span>Title</span></h1></div></article></body></html>';
+      const studioClient = client(dangerousPreview);
+      render(
+        <EditorStudio
+          onToast={() => undefined}
+          initialDocument={studioTestDocument()}
+          client={studioClient}
+          compileDelayMs={0}
+        />,
+      );
+      const iframe = (await screen.findByTitle("A semantic first slide")) as HTMLIFrameElement;
+      await waitFor(() => expect(iframe.getAttribute("srcdoc")).toContain("slide-one--header--title"));
+      const srcdoc = iframe.getAttribute("srcdoc") ?? "";
+      expect(srcdoc).not.toContain("javascript:alert");
+      expect(srcdoc).not.toContain("data:text/html");
+      expect(srcdoc).not.toContain("srcdoc=");
+      expect(screen.getByText("Slide outline (view-only)")).toBeVisible();
+      const outlineButton = screen.getByRole("button", { name: /slide-one--header--title/u });
+      expect(outlineButton).toBeVisible();
+      fireEvent.click(outlineButton);
+      expect(outlineButton).toHaveAttribute("aria-current", "true");
+    } finally {
+      window.localStorage.removeItem("pptx-ui.studio.semanticCanvas");
+    }
+  });
 });

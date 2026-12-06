@@ -1,5 +1,5 @@
 import { BaseTextMeasurer } from "./base.js";
-import type { FontMeasureStyle } from "./wrap.js";
+import { graphemes, type FontMeasureStyle } from "./wrap.js";
 
 const CSS_PX_PER_POINT = 96 / 72;
 
@@ -43,6 +43,13 @@ export class CanvasTextMeasurer extends BaseTextMeasurer {
     this.cacheSize = options.cacheSize ?? 20_000;
   }
 
+  protected override resolveFont(requested: string) {
+    if (Object.hasOwn(this.fontAliases, requested)) return super.resolveFont(requested);
+    // Canvas resolves installed and loaded web fonts itself. FontFaceSet.check
+    // cannot distinguish a missing family from one that has already loaded.
+    return { requested, used: requested, substituted: false, missing: false };
+  }
+
   protected readonly measureWidth = (text: string, style: FontMeasureStyle): number => {
     if (!text) return 0;
     const key = `${style.fontFamily}|${style.fontSize}|${style.fontWeight}|${style.italic ? 1 : 0}|${style.letterSpacing}|${style.horizontalSafety}|${text}`;
@@ -50,9 +57,12 @@ export class CanvasTextMeasurer extends BaseTextMeasurer {
     if (cached !== undefined) return cached;
 
     const sizePx = style.fontSize * CSS_PX_PER_POINT;
-    this.context.font = `${style.italic ? "italic" : "normal"} ${style.fontWeight} ${sizePx}px "${style.fontFamily}"`;
+    this.context.font = `${style.italic ? "italic" : "normal"} ${style.fontWeight} ${sizePx}px ${JSON.stringify(style.fontFamily)}, sans-serif`;
     const baseWidthPx = this.context.measureText(text).width;
-    const letterSpacingPx = Math.max(0, text.length - 1) * style.letterSpacing * CSS_PX_PER_POINT;
+    const letterSpacingPx =
+      Math.max(0, (style.letterSpacing === 0 ? 1 : graphemes(text).length) - 1) *
+      style.letterSpacing *
+      CSS_PX_PER_POINT;
     const widthPt = ((baseWidthPx + letterSpacingPx) / CSS_PX_PER_POINT) * style.horizontalSafety;
 
     if (this.cacheSize > 0) {

@@ -19,3 +19,6 @@ export * from "./tsx-codegen.js";
 export * from "./pattern-writeback.js";
 
 export * from "./reveals.js";
+
+export * from "./shape-geometry.js";
+export * from "./layout-snapshot.js";

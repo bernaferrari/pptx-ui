@@ -1,5 +1,6 @@
-import { access, lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { access, lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   REGISTRY_SCHEMA_VERSION,
@@ -10,7 +11,10 @@ import {
   type RegistryIndex,
   type RegistryItem,
   type RegistryValidationResult,
+  type ValidateRegistryOptions,
 } from "./types.js";
+
+import { readRemoteRegistryFile } from "./remote.js";
 
 export * from "./types.js";
 
@@ -30,7 +34,7 @@ function resolveLocation(base: string, child: string): string {
       throw new Error(`Remote registries may only reference HTTPS resources: ${child}`);
     }
     const location = new URL(child, base.endsWith("/") ? base : `${base}/`);
-    if (!isHttp(location.href) || location.origin !== new URL(base).origin) {
+    if (location.protocol !== "https:" || location.origin !== new URL(base).origin) {
       throw new Error(`Remote registry reference must stay on ${new URL(base).origin}: ${child}`);
     }
     return location.href;
@@ -48,41 +52,7 @@ function resolveLocation(base: string, child: string): string {
 }
 
 async function readLocation(location: string): Promise<Uint8Array> {
-  if (isHttp(location)) {
-    const response = await fetch(location, { redirect: "error" });
-    if (!response.ok) throw new Error(`Registry request failed (${response.status}) for ${location}.`);
-    const length = response.headers.get("content-length");
-    const declaredLength = length === null ? undefined : Number(length);
-    if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength > 10 * 1024 * 1024)) {
-      throw new Error(`Registry response is too large for ${location}.`);
-    }
-    const reader = response.body?.getReader();
-    if (!reader) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > 10 * 1024 * 1024) throw new Error(`Registry response is too large for ${location}.`);
-      return bytes;
-    }
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    try {
-      while (true) {
-        const next = await reader.read();
-        if (next.done) break;
-        total += next.value.byteLength;
-        if (total > 10 * 1024 * 1024) throw new Error(`Registry response is too large for ${location}.`);
-        chunks.push(next.value);
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    return bytes;
-  }
+  if (isHttp(location)) return readRemoteRegistryFile(location);
   const path = location.startsWith("file:") ? fileURLToPath(location) : resolve(location);
   return readFile(path);
 }
@@ -164,7 +134,7 @@ async function exists(path: string): Promise<boolean> {
 
 function assertInside(root: string, target: string): void {
   const difference = relative(root, target);
-  if (difference.startsWith("..") || isAbsolute(difference))
+  if (difference === ".." || difference.startsWith(`..${sep}`) || isAbsolute(difference))
     throw new Error(`Registry target escapes project root: ${target}`);
 }
 
@@ -190,26 +160,54 @@ async function assertTargetInside(root: string, target: string): Promise<void> {
   if (stat?.isSymbolicLink()) throw new Error(`Refusing to overwrite symbolic-link registry target: ${target}`);
 }
 
+async function resolveSourceRoot(registryBase: string, explicitRoot?: string): Promise<string> {
+  if (isHttp(registryBase)) return "";
+  const realBase = await realpath(registryBase.startsWith("file:") ? fileURLToPath(registryBase) : registryBase);
+  if (explicitRoot !== undefined) {
+    const realRoot = await realpath(resolve(explicitRoot));
+    assertInside(realRoot, realBase);
+    return realRoot;
+  }
+  const parent = dirname(realBase);
+  if (basename(realBase) === "registry" && parent !== realBase && (await exists(resolve(parent, "package.json")))) {
+    return parent;
+  }
+  return realBase;
+}
+
+async function resolveSource(base: string, child: string, root: string): Promise<string> {
+  const source = resolveLocation(base, child);
+  if (isHttp(source)) return source;
+  const target = await realpath(source.startsWith("file:") ? fileURLToPath(source) : source);
+  assertInside(root, target);
+  if (!(await lstat(target)).isFile()) throw new Error("Registry source must be a regular file.");
+  return target;
+}
+
 async function installItem(
   item: RegistryItem,
   itemLocation: string,
   options: InstallRegistryOptions,
-): Promise<{ files: InstalledRegistryFile[]; writes: Array<{ target: string; bytes: Uint8Array }> }> {
+  sourceRoot: string,
+): Promise<{
+  files: InstalledRegistryFile[];
+  writes: Array<{ target: string; bytes: Uint8Array; previous?: Buffer }>;
+}> {
   const projectRoot = resolve(options.projectRoot);
   const sourceBase = baseOf(itemLocation);
   const results: InstalledRegistryFile[] = [];
-  const writes: Array<{ target: string; bytes: Uint8Array }> = [];
+  const writes: Array<{ target: string; bytes: Uint8Array; previous?: Buffer }> = [];
 
   for (const file of item.files) {
-    const source = resolveLocation(sourceBase, file.path);
+    const source = await resolveSource(sourceBase, file.path, sourceRoot);
     const target = resolve(projectRoot, file.target);
     assertInside(projectRoot, target);
     await assertTargetInside(projectRoot, target);
     const sourceBytes = await readLocation(source);
     const targetExists = await exists(target);
+    const targetBytes = targetExists ? await readFile(target) : undefined;
     let unchanged = false;
-    if (targetExists) {
-      const targetBytes = await readFile(target);
+    if (targetBytes) {
       unchanged = Buffer.compare(Buffer.from(sourceBytes), targetBytes) === 0;
       if (!unchanged && !options.overwrite) {
         throw new Error(`Refusing to overwrite ${target}. Re-run with overwrite enabled.`);
@@ -223,7 +221,8 @@ async function installItem(
         : targetExists
           ? "updated"
           : "installed";
-    if (!options.dryRun && !unchanged) writes.push({ target, bytes: sourceBytes });
+    if (!options.dryRun && !unchanged)
+      writes.push({ target, bytes: sourceBytes, ...(targetBytes ? { previous: targetBytes } : {}) });
     results.push({ item: item.name, source, target, status });
   }
   return { files: results, writes };
@@ -241,13 +240,14 @@ export async function installFromRegistry(
 ): Promise<InstallRegistryResult> {
   const registry = await loadRegistryIndex(registryLocation);
   const registryBase = baseOf(registryLocation);
+  const sourceRoot = await resolveSourceRoot(registryBase, options.sourceRoot);
   const visited = new Set<string>();
   const visiting = new Set<string>();
   const installedItems: string[] = [];
   const files: InstalledRegistryFile[] = [];
   const dependencies = new Set<string>();
   const devDependencies = new Set<string>();
-  const writes: Array<{ target: string; bytes: Uint8Array }> = [];
+  const writes: Array<{ target: string; bytes: Uint8Array; previous?: Buffer }> = [];
 
   async function visit(name: string): Promise<void> {
     if (visited.has(name)) return;
@@ -255,11 +255,11 @@ export async function installFromRegistry(
     const entry = registry.items.find((candidate) => candidate.name === name);
     if (!entry) throw new Error(`Registry item not found: ${name}`);
     visiting.add(name);
-    const location = resolveLocation(registryBase, entry.path);
+    const location = await resolveSource(registryBase, entry.path, sourceRoot);
     const item = await loadRegistryItem(location);
     if (item.name !== name) throw new Error(`Registry entry ${name} points to item ${item.name}.`);
     for (const dependency of item.registryDependencies ?? []) await visit(dependency);
-    const installed = await installItem(item, location, options);
+    const installed = await installItem(item, location, options, sourceRoot);
     files.push(...installed.files);
     writes.push(...installed.writes);
     for (const dependency of item.dependencies ?? []) dependencies.add(dependency);
@@ -271,17 +271,53 @@ export async function installFromRegistry(
 
   await visit(itemName);
   if (!options.dryRun) {
-    const planned = new Map<string, Uint8Array>();
+    const planned = new Map<string, (typeof writes)[number]>();
     for (const write of writes) {
       const previous = planned.get(write.target);
-      if (previous !== undefined && Buffer.compare(Buffer.from(previous), Buffer.from(write.bytes)) !== 0) {
+      if (previous !== undefined && Buffer.compare(previous.bytes, write.bytes) !== 0) {
         throw new Error(`Registry items plan conflicting writes for ${write.target}.`);
       }
-      planned.set(write.target, write.bytes);
+      planned.set(write.target, write);
     }
-    for (const [target, bytes] of planned) {
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, bytes);
+    const staged: { write: (typeof writes)[number]; path: string; backup?: string }[] = [];
+    const committed: typeof staged = [];
+    try {
+      for (const write of planned.values()) {
+        await assertTargetInside(options.projectRoot, write.target);
+        await mkdir(dirname(write.target), { recursive: true });
+        const path = resolve(dirname(write.target), `.pptx-ui-registry-${randomUUID()}`);
+        const mode = (await lstat(write.target).catch(() => undefined))?.mode ?? 0o644;
+        const entry = { write, path, ...(write.previous ? { backup: `${path}.original` } : {}) };
+        staged.push(entry);
+        await writeFile(path, write.bytes, { flag: "wx", mode });
+        if (entry.backup) await writeFile(entry.backup, write.previous!, { flag: "wx", mode });
+      }
+      for (const entry of staged) {
+        const { target, previous } = entry.write;
+        await assertTargetInside(options.projectRoot, target);
+        const current = await readFile(target).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+        });
+        if (current === undefined ? previous !== undefined : !previous?.equals(current))
+          throw new Error(`Registry target changed while installing: ${target}.`);
+        await rename(entry.path, target);
+        committed.push(entry);
+      }
+    } catch (error) {
+      for (const entry of committed.reverse()) {
+        const current = await readFile(entry.write.target);
+        if (!current.equals(entry.write.bytes)) continue;
+        if (entry.backup) await rename(entry.backup, entry.write.target);
+        else await rm(entry.write.target);
+      }
+      throw error;
+    } finally {
+      await Promise.all(
+        staged.flatMap(({ path, backup }) => [
+          rm(path, { force: true }),
+          ...(backup ? [rm(backup, { force: true })] : []),
+        ]),
+      );
     }
   }
   return {
@@ -293,20 +329,24 @@ export async function installFromRegistry(
 }
 
 /** Validates the complete registry graph, item files, dependency references and source paths. */
-export async function validateRegistryTree(location: string): Promise<RegistryValidationResult> {
+export async function validateRegistryTree(
+  location: string,
+  options: ValidateRegistryOptions = {},
+): Promise<RegistryValidationResult> {
   const registry = await loadRegistryIndex(location);
   const registryBase = baseOf(location);
+  const sourceRoot = await resolveSourceRoot(registryBase, options.sourceRoot);
   const items = new Map<string, { item: RegistryItem; location: string }>();
   let fileCount = 0;
 
   for (const entry of registry.items) {
-    const itemLocation = resolveLocation(registryBase, entry.path);
+    const itemLocation = await resolveSource(registryBase, entry.path, sourceRoot);
     const item = await loadRegistryItem(itemLocation);
     if (item.name !== entry.name) throw new Error(`Registry entry ${entry.name} points to item ${item.name}.`);
     if (items.has(item.name)) throw new Error(`Duplicate registry item: ${item.name}`);
     const itemBase = baseOf(itemLocation);
     for (const file of item.files) {
-      await readLocation(resolveLocation(itemBase, file.path));
+      await readLocation(await resolveSource(itemBase, file.path, sourceRoot));
       fileCount += 1;
     }
     items.set(item.name, { item, location: itemLocation });

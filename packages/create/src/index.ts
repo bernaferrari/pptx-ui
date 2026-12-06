@@ -92,13 +92,14 @@ function packageJsonSource(name: string, workspace: boolean): string {
   const dependencies = [
     ...PPTX_UI_DEPENDENCIES.map((dependency) => `    "${dependency}": "${version}"`),
     `    "react": "^19.3.1"`,
+    `    "react-dom": "^19.3.1"`,
   ].join(",\n");
   return `{
   "name": ${JSON.stringify(name)},
   "version": "0.0.0-alpha.3",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26"
   },
   "type": "module",
   "scripts": {
@@ -124,7 +125,7 @@ function readmeSource(name: string, workspace: boolean): string {
     : "This project uses versioned PPTX UI packages. Until the alpha is on your package registry, start from the PPTX UI checkout and scaffold under `examples/`.";
   return `# ${name}
 
-Edit \`deck.tsx\` to change your presentation. Use Node.js 22 or newer.
+Edit \`deck.tsx\` to change your presentation. Use Node.js 24.15+ (24.x) or 26+.
 
 ## Install and preview
 

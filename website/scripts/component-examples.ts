@@ -241,6 +241,19 @@ export const componentExamples: Record<string, readonly [string, string]> = {
   Survey complete
 </Pill>`,
   ],
+  EvidenceGapContributionSlide: [
+    "Summarize evidence and show how a proposed contribution addresses it.",
+    `<EvidenceGapContributionSlide
+  id="retention-evidence"
+  title="Renewal interviews point to onboarding"
+  evidence={[
+    { badge: "18 calls", text: "Small teams needed help with initial setup." },
+    { badge: "2 cohorts", text: "Guided setup reduced repeat support requests.", tone: "accent" },
+  ]}
+  contributionTitle="Guide customers through the first run"
+  contribution="Show setup steps in the product and use the next cohort to check completion and renewal."
+/>`,
+  ],
   PipelineSlide: [
     "Describe the stages of a process in sequence.",
     `<PipelineSlide
@@ -295,5 +308,15 @@ export const componentExamples: Record<string, readonly [string, string]> = {
     `<TextBlock id="method" role="body">
   We visited both banks at dusk.
 </TextBlock>`,
+  ],
+  Tailwind: [
+    "Compile static presentation-safe utility classes inside a deck subtree into typed styles.",
+    `<Tailwind>
+  <Box id="summary" className="bg-card rounded-lg p-6">
+    <Text id="summary-text" className="text-card-ink">
+      Six sites surveyed
+    </Text>
+  </Box>
+</Tailwind>`,
   ],
 };

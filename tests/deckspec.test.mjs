@@ -22,7 +22,7 @@ import {
 import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 import { renderPresentation } from "pptx-ui/node";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -233,7 +233,7 @@ test("serialized insert/replace patches apply to a DeckSpec and inverse restores
   assert.equal(undoneReplace.document.data["shared-title"], "Original title");
 });
 
-test("the Node facade compiles a DeckSpec without extra package imports", async () => {
+test("the Node facade compiles a DeckSpec without extra package imports", async (t) => {
   const document = toDeckSpec(
     Deck({
       id: "facade-deck",
@@ -247,6 +247,7 @@ test("the Node facade compiles a DeckSpec without extra package imports", async 
     }),
   );
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-spec-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const result = await renderPresentation(document, {
     outputPath: join(dir, "deck.pptx"),
     layout: "static",

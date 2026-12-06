@@ -107,8 +107,11 @@ export function resolveTextVisuals(node: NormalizedNode): {
 export function resolveTable(node: NormalizedNode): NonNullable<LayoutNode["table"]> {
   if (!node.table) throw new Error("Expected a table node.");
   const theme = node.theme;
+  const columns = [...node.table.columns];
+  const columnCount = Math.max(columns.length, ...node.table.rows.map((row) => row.length));
+  while (columns.length < columnCount) columns.push({});
   return {
-    columns: node.table.columns,
+    columns,
     header: node.table.header,
     ...(node.table.fontSize === undefined ? {} : { fontSize: node.table.fontSize }),
     ...(node.table.headerFill === undefined
@@ -124,13 +127,17 @@ export function resolveTable(node: NormalizedNode): NonNullable<LayoutNode["tabl
     ...(node.table.borders === undefined ? {} : { borders: node.table.borders }),
     ...(node.table.striped === undefined ? {} : { striped: node.table.striped }),
     rows: node.table.rows.map((row) =>
-      row.map((cell) => ({
-        text: cell.text,
-        ...(cell.align === undefined ? {} : { align: cell.align }),
-        ...(cell.bold === undefined ? {} : { bold: cell.bold }),
-        ...(cell.fill === undefined ? {} : { fill: resolveColorToken(theme, cell.fill, theme.colors.card) }),
-        ...(cell.color === undefined ? {} : { color: resolveColorToken(theme, cell.color, theme.colors.foreground) }),
-      })),
+      columns.map((column, index) => {
+        const cell = row[index] ?? { text: "" };
+        const align = cell.align ?? column.align;
+        return {
+          text: cell.text,
+          ...(align === undefined ? {} : { align }),
+          ...(cell.bold === undefined ? {} : { bold: cell.bold }),
+          ...(cell.fill === undefined ? {} : { fill: resolveColorToken(theme, cell.fill, theme.colors.card) }),
+          ...(cell.color === undefined ? {} : { color: resolveColorToken(theme, cell.color, theme.colors.foreground) }),
+        };
+      }),
     ),
   };
 }
@@ -146,6 +153,8 @@ export function resolveChart(node: NormalizedNode): NonNullable<LayoutNode["char
   ];
   return {
     kind: node.chart.kind,
+    ink: node.theme.colors.foreground,
+    gridColor: node.theme.colors.border,
     ...(node.chart.title === undefined ? {} : { title: node.chart.title }),
     categories: node.chart.categories,
     series: node.chart.series.map((series, index) => ({
@@ -166,6 +175,10 @@ export function transformText(text: string, transform: "none" | "uppercase" | "l
   return text;
 }
 
+export function layoutBorder(style: BaseStyle): number {
+  return style.borderColor === undefined ? 0 : Math.max(0, style.borderWidth ?? 0);
+}
+
 export function contentBox(
   frame: { x: number; y: number; width: number; height: number },
   style: BaseStyle,
@@ -176,10 +189,11 @@ export function contentBox(
   height: number;
 } {
   const padding = resolveEdges(style.padding);
+  const border = layoutBorder(style);
   return {
-    x: frame.x + padding.left,
-    y: frame.y + padding.top,
-    width: Math.max(0, frame.width - padding.left - padding.right),
-    height: Math.max(0, frame.height - padding.top - padding.bottom),
+    x: frame.x + padding.left + border,
+    y: frame.y + padding.top + border,
+    width: Math.max(0, frame.width - padding.left - padding.right - 2 * border),
+    height: Math.max(0, frame.height - padding.top - padding.bottom - 2 * border),
   };
 }

@@ -166,14 +166,19 @@ Benefits:
 
 ### React adapter
 
-`@pptx-ui/react` converts an already-created React element tree into the semantic
-tree through a private synchronous `react-reconciler` host. The current contract
-is React `^19.3.1`: host markers, fragments, pure function components, memo,
-forwardRef, context, `useContext`, render-time `useState`, and `useMemo` are
-supported. Effects, Suspense, class components, and asynchronous components fail
-explicitly. Plain element-like objects use the lightweight expansion path and
-cannot run hooks or context. React 19 is not claimed. See
-[ADR 0010](decisions/0010-react-18-synchronous-evaluator.md).
+`@pptx-ui/react` converts a React element tree into the semantic tree using
+React's public `react-dom/server` (`renderToStaticMarkup`) static renderer with
+zero private React internals and no `react-reconciler` dependency. It supports
+React 18 and React 19 (`^18.0.0 || ^19.0.0`) with matching `react-dom`: host
+primitives, fragments, pure function components, `memo`, `forwardRef`, context
+(`Context.Provider`, React 19 `<Context value={...}>`, `Context.Consumer`,
+`useContext`, `React.use`), initial `useState`/`useReducer`, `useMemo`,
+`useCallback`, `useRef`, and `useId`. Matching `react-dom/server` and
+`react-email`, client effects do not execute during static evaluation; `Suspense`,
+`React.lazy`, class components, portals, HTML host elements, async components,
+and render-phase state updates fail explicitly. Plain element-like objects use
+the lightweight expansion path and cannot run hooks or context. See
+[ADR 0019](decisions/0019-public-react-static-evaluator.md).
 
 ### Optional source transforms
 

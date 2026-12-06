@@ -9,6 +9,19 @@
     "format": { "const": "pptx-ui-manifest/v0.1" },
     "deckId": { "type": "string" },
     "sourceRevision": { "type": "string" },
+    "embeddedSource": { "const": true },
+    "embeddedSourceSchemaVersion": { "const": 1 },
+    "embeddedSourceRevision": { "type": "string" },
+    "embeddedSourcePayloadSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "rendererConformance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matrix", "sourceOfTruth"],
+      "properties": {
+        "matrix": { "const": "pptx-ui-renderer-conformance/v1" },
+        "sourceOfTruth": { "const": "LayoutDeck" }
+      }
+    },
     "compatibility": {
       "enum": ["native", "powerpoint-safe", "google-slides-safe", "portable"]
     },

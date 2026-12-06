@@ -3,34 +3,37 @@
 Write slides in React and get a PowerPoint file people can edit. The same import works in Node, in a server route and in the browser.
 
 ```sh
-npm install pptx-ui
+npm install pptx-ui react react-dom
 ```
 
 ```tsx
-import { Deck, Slide, Text, toPptx } from "pptx-ui";
+import { Deck, Slide, Tailwind, Text, render } from "pptx-ui";
 
 const deck = (
-  <Deck>
-    <Slide>
-      <Text role="title">Quarterly review</Text>
-    </Slide>
-  </Deck>
+  <Tailwind>
+    <Deck>
+      <Slide className="justify-center">
+        <Text role="title">Quarterly review</Text>
+      </Slide>
+    </Deck>
+  </Tailwind>
 );
 
-const bytes = await toPptx(deck);
+const bytes = await render(deck); // editable .pptx bytes (same as toPptx(deck))
+const html = await render(deck, { html: true }); // standalone HTML preview (same as toHtml(deck))
 ```
 
-`toPptx` returns the bytes of a `.pptx`. It rejects when the deck has compile errors, such as text that doesn't fit its box.
+`render` / `toPptx` return the bytes of a `.pptx`. They reject when the deck has compile errors, such as text that doesn't fit its box.
 
 ## In a browser
 
 Bundlers pick the browser build automatically. Turn the bytes into a download:
 
 ```ts
+import { PPTX_MEDIA_TYPE, toPptx } from "pptx-ui";
+
 const bytes = await toPptx(deck);
-const url = URL.createObjectURL(
-  new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" }),
-);
+const url = URL.createObjectURL(new Blob([bytes], { type: PPTX_MEDIA_TYPE }));
 ```
 
 The browser build measures text with the fonts installed on the machine, and images must be PNG or JPEG data URLs.
@@ -40,16 +43,14 @@ Layout runs on Yoga, which is WebAssembly. If your site sends a Content Security
 ## In a server route
 
 ```ts
+import { toPptxResponse } from "pptx-ui";
+
 export async function GET() {
-  const bytes = await toPptx(deck);
-  return new Response(bytes, {
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "Content-Disposition": 'attachment; filename="review.pptx"',
-    },
-  });
+  return toPptxResponse(deck, { filename: "review.pptx" });
 }
 ```
+
+`toPptxResponse` returns a standard Web `Response` with `Content-Type: PPTX_MEDIA_TYPE` and `Content-Disposition: attachment`, ready for Next.js, Hono, Remix, Cloudflare Workers, Bun, or Deno.
 
 In Node, image `src` paths resolve against the working directory, or against `cwd` if you pass it.
 
@@ -61,7 +62,7 @@ In Node, image `src` paths resolve against the working directory, or against `cw
 const { diagnostics } = await compilePresentation(deck);
 ```
 
-`renderHtmlDocument(compiled.deck)` turns the result into a standalone HTML preview.
+`toHtml(deck)` (or `renderHtmlDocument(compiled.deck)`) turns the deck into a standalone HTML preview.
 
 ## Write files from Node
 
@@ -77,11 +78,11 @@ Pass `false` for `previewPath`, `diagnosticsPath` or `layoutSnapshotPath` to ski
 
 ## What's in the package
 
-| Import           | What it gives you                                                                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pptx-ui`        | Every primitive (`Deck`, `Slide`, `Text`, `Table`, `Chart`, `Connector`…), every component (`Card`, `Badge`, `Flowchart`, `MetricCard`…), theme helpers, `toPptx`, `compilePresentation` and the patch API |
-| `pptx-ui/node`   | `renderPresentation` and `readGuide`                                                                                                                                                                       |
-| `pptx-ui/jsx`    | The same primitives for React-free JSX                                                                                                                                                                     |
-| `pptx-ui/studio` | File import, TSX write-back and template export used by the Studio                                                                                                                                         |
+| Import           | What it gives you                                                                                                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pptx-ui`        | Every primitive (`Deck`, `Slide`, `Text`, `Table`, `Chart`, `Connector`…), every component (`Card`, `Badge`, `Flowchart`, `MetricCard`…), `Tailwind`, theme helpers, `render`, `toPptx`, `toHtml`, `toPptxResponse`, `compilePresentation` and the patch API |
+| `pptx-ui/node`   | `renderPresentation` and `readGuide`                                                                                                                                                                                                                         |
+| `pptx-ui/jsx`    | The same primitives for React-free JSX                                                                                                                                                                                                                       |
+| `pptx-ui/studio` | File import, TSX write-back and template export used by the Studio                                                                                                                                                                                           |
 
 For deck authoring, target discovery and patch examples, read the [agent guide](docs/llms.txt) or run `pptx-ui guide`.

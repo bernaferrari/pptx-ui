@@ -7,6 +7,7 @@ import {
   type RawElement,
   type TextRoleName,
   type TextStyle,
+  type ThemeOverride,
 } from "@pptx-ui/core";
 import { Box, Column, Row, Shape, Text } from "@pptx-ui/jsx";
 
@@ -21,18 +22,29 @@ export interface SurfaceProps {
   tone?: "default" | "muted" | "primary" | "accent" | "dark";
 }
 
+const darkSurfaceTheme: ThemeOverride = {
+  colors: { card: "102033", cardForeground: "F6F9FC", border: "2A4055" },
+};
+const invertedHeaderTheme: ThemeOverride = {
+  colors: { foreground: "FFFFFF", mutedForeground: "B4C4D3", primaryInk: "6EE7CF" },
+};
+const codeTheme: ThemeOverride = {
+  colors: { card: "0D1B2A", cardForeground: "DDE9F3", border: "24364A" },
+};
+
 const surfaceTone: Record<NonNullable<SurfaceProps["tone"]>, Pick<BaseStyle, "backgroundColor" | "borderColor">> = {
   default: { backgroundColor: token("colors.card"), borderColor: token("colors.border") },
   muted: { backgroundColor: token("colors.muted"), borderColor: token("colors.border") },
   primary: { backgroundColor: token("colors.primary"), borderColor: token("colors.primary") },
   accent: { backgroundColor: token("colors.accent"), borderColor: token("colors.accent") },
-  dark: { backgroundColor: "102033", borderColor: "2A4055" },
+  dark: { backgroundColor: token("colors.card"), borderColor: token("colors.border") },
 };
 
 export function Surface({ id, children, style, tone = "default" }: SurfaceProps): RawElement {
   return (
     <Box
       {...(id === undefined ? {} : { id })}
+      {...(tone === "dark" ? { theme: darkSurfaceTheme } : {})}
       style={{
         ...surfaceTone[tone],
         borderWidth: 1,
@@ -172,17 +184,21 @@ export function SlideHeader({
   compact = false,
   invert = false,
 }: SlideHeaderProps): RawElement {
-  const foreground: ColorValue = invert ? "FFFFFF" : token("colors.foreground");
-  const muted: ColorValue = invert ? "B4C4D3" : token("colors.mutedForeground");
+  const foreground = token("colors.foreground");
+  const muted = token("colors.mutedForeground");
   return (
-    <Column id={id} style={{ flexShrink: 0, gap: compact ? 6 : 10 }}>
+    <Column
+      id={id}
+      {...(invert ? { theme: invertedHeaderTheme } : {})}
+      style={{ flexShrink: 0, gap: compact ? 6 : 10 }}
+    >
       {eyebrow || page ? (
         <Row style={{ alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           {eyebrow ? (
             <Text
               id={`${id}--eyebrow`}
               role="label"
-              style={{ flexGrow: 1, color: invert ? "6EE7CF" : token("colors.primaryInk"), letterSpacing: 1.4 }}
+              style={{ flexGrow: 1, color: token("colors.primaryInk"), letterSpacing: 1.4 }}
             >
               {eyebrow}
             </Text>
@@ -524,9 +540,10 @@ export function CodeBlock({ id, children, style }: CodeBlockProps): RawElement {
   return (
     <Box
       {...(id === undefined ? {} : { id })}
+      theme={codeTheme}
       style={{
-        backgroundColor: "0D1B2A",
-        borderColor: "24364A",
+        backgroundColor: token("colors.card"),
+        borderColor: token("colors.border"),
         borderWidth: 1,
         borderRadius: token("radii.lg"),
         padding: 18,
@@ -539,7 +556,7 @@ export function CodeBlock({ id, children, style }: CodeBlockProps): RawElement {
         style={{
           width: "100%",
           height: "100%",
-          color: "DDE9F3",
+          color: token("colors.cardForeground"),
           fontSize: 12,
           minFontSize: 8,
           lineHeight: 1.4,

@@ -116,3 +116,71 @@ test("table pagination keeps continuation headers separate from data rows", () =
   assert.deepEqual(continuation.rows, [[{ text: "Margin" }, { text: "31%", align: "right" }]]);
   assert.equal(first.nodes[0].table.rows.length, 2);
 });
+
+test("all public JSON schemas validate artifacts produced by their runtime entry points", async (t) => {
+  const { default: Ajv } = await import("ajv/dist/2020.js");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { toDeckSpecWithSourceMap } = await import("@pptx-ui/core");
+  const { renderPresentation } = await import("pptx-ui/node");
+  const source = patchSource();
+  const { document, sourceMap } = toDeckSpecWithSourceMap(source);
+  const patch = {
+    schemaVersion: 1,
+    id: "schema-roundtrip",
+    baseRevision: document.provenance.revision,
+    operations: [
+      { type: "set-props", targetId: "schema-contract-content", props: { role: "content" } },
+      {
+        type: "insert-child",
+        parentId: "schema-contract-content",
+        index: 0,
+        node: serializeRawElement(
+          Table({
+            id: "catalog",
+            rows: [["Growth", "42%"]],
+            style: { height: 48, minHeight: 0 },
+          }),
+        ),
+      },
+      {
+        type: "insert-child",
+        parentId: "schema-contract-content",
+        index: 1,
+        node: serializeRawElement(
+          Chart({
+            id: "quarter",
+            categories: ["Q1", "Q2"],
+            series: [{ name: "Hours", values: [1, 4] }],
+            style: { height: 90, minHeight: 0 },
+          }),
+        ),
+      },
+    ],
+  };
+  const applied = applyDeckPatch(document, patch);
+  const directory = await mkdtemp(join(tmpdir(), "pptx-ui-contracts-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const exported = await renderPresentation(applied.document, {
+    outputPath: join(directory, "deck.pptx"),
+    writeManifest: true,
+    layout: "static",
+    text: "heuristic",
+  });
+  const ajv = new Ajv({ allErrors: true, strict: false });
+  for (const [name, value] of [
+    ["deck-document", document],
+    ["deck-patch", applied.inverse],
+    ["source-map", sourceMap],
+    ["diagnostics", JSON.parse(await readFile(exported.diagnosticsPath, "utf8"))],
+    ["layout-snapshot", JSON.parse(await readFile(exported.layoutSnapshotPath, "utf8"))],
+    ["manifest", JSON.parse(await readFile(exported.manifestPath, "utf8"))],
+  ]) {
+    await t.test(name, () => {
+      const definition = JSON.parse(readFileSync(new URL(`../schemas/${name}.schema.json`, import.meta.url), "utf8"));
+      const validate = ajv.compile(definition);
+      assert.ok(validate(value), JSON.stringify(validate.errors, null, 2));
+    });
+  }
+});

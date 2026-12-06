@@ -101,8 +101,12 @@ test("the homepage pairs the hero source with its compiled, downloadable slide",
   await page.goto("/#top");
   const example = page.locator(".hero-example");
   await expect(example.locator("pre")).toContainText('<Table id="counts"');
-  await expect(example.locator('[data-node-id="counts"][data-node-type="table"]')).toHaveCount(1);
-  await expect(example.locator('[data-node-id="finding"]')).toContainText("Every mix grew better under cover.");
+  await expect(
+    example.frameLocator('iframe[title="Slide preview"]').locator('[data-node-id="counts"][data-node-type="table"]'),
+  ).toHaveCount(1);
+  await expect(example.frameLocator('iframe[title="Slide preview"]').locator('[data-node-id="finding"]')).toContainText(
+    "Every mix grew better under cover.",
+  );
   const link = page.getByRole("link", { name: "Download this slide (.pptx)" });
   await expect(link).toHaveAttribute("download", "hero-deck.pptx");
   const url = await link.getAttribute("href");

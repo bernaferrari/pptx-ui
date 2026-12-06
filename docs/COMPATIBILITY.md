@@ -152,9 +152,8 @@ The reader distinguishes three tiers:
   or altered. The importer refuses it rather than reconstructing objects.
 
 LibreOfficeDev 26.8.0.0.alpha0 produced a structurally valid PPTX in the automated
-save probe but stripped the custom XML source item. PowerPoint 14.5 was detected
-on this macOS host but save preservation was not automated; Keynote and Google
-Slides remain unverified. Keep the separate DeckSpec JSON export as the durable
+save probe but stripped the custom XML source item. Keynote 14.5 was detected
+on the test host. Keynote, PowerPoint and Google Slides source preservation remains unverified. Keep the separate DeckSpec JSON export as the durable
 escape hatch whenever a deck will pass through another viewer. Full spike details
 are in [`research/007-owned-pptx-package-spike.md`](research/007-owned-pptx-package-spike.md).
 
@@ -173,12 +172,19 @@ the original upload remains unchanged and downloadable until the local session
 expires.
 
 `@office-kit/pptx` 0.30.0 is exact-pinned behind a Node >=22.18 runtime check.
-The main PPTX UI runtime requires Node >=22 (matching CI and the verified dev
-environment). LibreOfficeDev 26.8 produced a copy
-that remained inspectable in the automated probe. PowerPoint 14.5 was detected
-but not automated; Keynote and Google Slides remain unverified. Dependency,
+The repository supports Node 24.15+ on the 24.x line and Node 26+. LibreOfficeDev 26.8 produced a copy
+that remained inspectable in the automated probe. Keynote 14.5 was detected
+on the test host. The proprietary viewer checks remain unverified. Dependency,
 license, performance, preservation, and viewer evidence is recorded in
 [`research/008-foreign-template-dependency-spike.md`](research/008-foreign-template-dependency-spike.md).
+
+## Automated export checks
+
+`pnpm verify:ooxml` validates generated PresentationML and DrawingML against
+the [ECMA-376 Transitional schemas](https://ecma-international.org/publications-and-standards/standards/ecma-376/).
+Run `pnpm example` first and install `xmllint` locally. The script checks the
+schema archive checksum before use. `pnpm visual:example` exports the showcase
+through LibreOffice and checks the slide count and PNG content.
 
 ## Planned render matrix
 

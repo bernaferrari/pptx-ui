@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { inflateRawSync } from "node:zlib";
 import JSZip from "jszip";
 import { XMLBuilder, XMLParser } from "fast-xml-parser";
 import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION, fromDeckSpec, type DeckSpec } from "@pptx-ui/core";
@@ -279,15 +280,16 @@ export function serializeOwnedSourceEnvelope(
   return { envelope, xml: utf8.encode(xmlBuilder.build(source)) };
 }
 
-function xmlParser(): XMLParser {
+function parsePackageXml(text: string): unknown {
+  if (/<!DOCTYPE/iu.test(text)) throw new Error("Document type declarations are unsupported.");
   return new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: "@_",
     parseAttributeValue: false,
     parseTagValue: false,
-    processEntities: false,
+    processEntities: true,
     trimValues: false,
-  });
+  }).parse(text);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -328,7 +330,7 @@ function parseEnvelope(
     throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX source envelope exceeds the size limit.");
   let parsed: unknown;
   try {
-    parsed = xmlParser().parse(utf8Decoder.decode(xml));
+    parsed = parsePackageXml(utf8Decoder.decode(xml));
   } catch {
     throw new OwnedPackageError("ENVELOPE_INVALID", "Owned PPTX source envelope is malformed XML.");
   }
@@ -449,7 +451,7 @@ function normalizedSafePartName(name: string): string | undefined {
   return safe ? candidate.normalize("NFC").toLocaleLowerCase("en-US") : undefined;
 }
 
-/** Pre-extraction ZIP scan using central-directory metadata; no compressed content is inflated here. */
+/** Validate ZIP metadata and check each entry against a bounded decompression. */
 export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLimits = {}): void {
   const limits = { ...defaultLimits, ...inputLimits };
   if (bytes.byteLength < 22) throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP package is truncated.");
@@ -458,6 +460,7 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
   let eocd = -1;
   for (let offset = bytes.byteLength - 22; offset >= minimum; offset -= 1) {
     if (readUint32(view, offset) === 0x06054b50) {
+      if (offset + 22 + readUint16(view, offset + 20) !== bytes.byteLength) continue;
       eocd = offset;
       break;
     }
@@ -467,6 +470,8 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
     throw new OwnedPackageError("ZIP_INVALID", "Multi-disk PPTX ZIP packages are unsupported.");
   }
   const entries = readUint16(view, eocd + 10);
+  if (entries !== readUint16(view, eocd + 8))
+    throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP directory entry counts disagree.");
   const centralSize = readUint32(view, eocd + 12);
   const centralOffset = readUint32(view, eocd + 16);
   if (entries === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
@@ -474,13 +479,13 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
   }
   if (entries > limits.maxEntries)
     throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP contains too many entries.");
-  if (centralOffset + centralSize > eocd)
+  if (centralOffset + centralSize !== eocd)
     throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central directory is out of bounds.");
   const names = new Set<string>();
   let offset = centralOffset;
   let totalUncompressed = 0;
   for (let index = 0; index < entries; index += 1) {
-    if (readUint32(view, offset) !== 0x02014b50)
+    if (offset + 46 > centralOffset + centralSize || readUint32(view, offset) !== 0x02014b50)
       throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP central-directory entry is malformed.");
     const flags = readUint16(view, offset + 8);
     if ((flags & 1) !== 0) throw new OwnedPackageError("ZIP_ENCRYPTED", "Encrypted PPTX packages are unsupported.");
@@ -514,6 +519,25 @@ export function inspectPptxZip(bytes: Uint8Array, inputLimits: OwnedPptxSafetyLi
       throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", "PPTX ZIP exceeds the total uncompressed size limit.");
     if (uncompressed > 0 && (compressed === 0 || uncompressed / compressed > limits.maxDecompressionRatio)) {
       throw new OwnedPackageError("ZIP_LIMIT_EXCEEDED", `PPTX ZIP part ${name} exceeds the decompression-ratio limit.`);
+    }
+    if (name === OWNED_SOURCE_PART_NAME && uncompressed > limits.maxEnvelopeBytes)
+      throw new OwnedPackageError("PAYLOAD_TOO_LARGE", "Owned PPTX source envelope exceeds the size limit.");
+    const localOffset = readUint32(view, offset + 42);
+    if (localOffset + 30 > centralOffset || readUint32(view, localOffset) !== 0x04034b50)
+      throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP local file header is malformed.");
+    const dataStart = localOffset + 30 + readUint16(view, localOffset + 26) + readUint16(view, localOffset + 28);
+    if (dataStart + compressed > centralOffset)
+      throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP compressed data is out of bounds.");
+    try {
+      const actual =
+        method === 0
+          ? compressed
+          : inflateRawSync(bytes.subarray(dataStart, dataStart + compressed), {
+              maxOutputLength: Math.max(1, uncompressed),
+            }).byteLength;
+      if (actual !== uncompressed) throw new Error("Unexpected inflated size.");
+    } catch {
+      throw new OwnedPackageError("ZIP_INVALID", "PPTX ZIP entry does not match its declared size.");
     }
     offset = next;
   }
@@ -568,7 +592,7 @@ async function requiredXml(zip: JSZip, name: string): Promise<{ text: string; pa
   if (!file || file.dir) throw new OwnedPackageError("ZIP_INVALID", `PPTX package is missing ${name}.`);
   const text = await file.async("string");
   try {
-    return { text, parsed: xmlParser().parse(text) };
+    return { text, parsed: parsePackageXml(text) };
   } catch {
     throw new OwnedPackageError("ZIP_INVALID", `PPTX XML part ${name} is malformed.`);
   }

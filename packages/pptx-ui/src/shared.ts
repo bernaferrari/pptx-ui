@@ -73,6 +73,7 @@ export {
   CardHeader,
   CardTitle,
   CodeBlock,
+  EvidenceGapContributionSlide,
   FeatureRow,
   Flowchart,
   HeroSlide,
@@ -87,7 +88,10 @@ export {
   StepCard,
   Surface,
   TextBlock,
-} from "@pptx-ui/components/react";
+} from "./components-react.js";
+export { PPTX_MEDIA_TYPE } from "./response.js";
+export { Tailwind, themeUtilities } from "@pptx-ui/tailwind/react";
+export type { TailwindConfig } from "@pptx-ui/tailwind";
 export { createBrandTheme, extendTheme, type BrandThemeOptions } from "@pptx-ui/components/themes";
 export type {
   BadgeProps,
@@ -95,6 +99,7 @@ export type {
   CardProps,
   CardTextProps,
   CodeBlockProps,
+  EvidenceGapContributionSlideProps,
   FeatureRowProps,
   FlowchartEdge,
   FlowchartNode,
@@ -113,4 +118,4 @@ export type {
   StepCardProps,
   SurfaceProps,
   TextBlockProps,
-} from "@pptx-ui/components/react";
+} from "./components-react.js";

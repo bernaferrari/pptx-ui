@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "@pptx-ui/core";
@@ -10,8 +10,9 @@ import { StaticLayoutEngine } from "@pptx-ui/layout";
 import { renderPresentation } from "pptx-ui/node";
 import { HeuristicTextMeasurer } from "@pptx-ui/text";
 
-test("renderPresentation writes native PPTX and a real HTML preview for the Studio starter", async () => {
+test("renderPresentation writes native PPTX and a real HTML preview for the Studio starter", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-author-loop-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
   const result = await renderPresentation(studioStarterDeckSpec, {
     outputPath: join(directory, "board-update.pptx"),
     layout: "static",

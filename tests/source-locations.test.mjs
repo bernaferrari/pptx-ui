@@ -154,19 +154,22 @@ test("buildDeck writes only portable source locations to diagnostic sidecars", a
   }
 });
 
-test("loadDeckModule reduces source files outside the project root to a safe basename", async () => {
+test("loadDeckModule keeps portable JSX paths and UTF-16 columns for external source files", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-source-location-"));
-  const outsidePath = resolve(directory, "outside.tsx");
-  await writeFile(
-    outsidePath,
-    `/** @jsxImportSource @pptx-ui/jsx */\nimport { Deck, Slide, Text } from "@pptx-ui/jsx";\nexport const deck = <Deck id="outside-deck"><Slide id="outside-slide"><Text id="outside-title">Outside</Text></Slide></Deck>;\n`,
-    "utf8",
-  );
+  const outsidePath = resolve(directory, "outside-🎞.tsx");
+  const deckLine = `const _jsxFileName = "author-owned"; /* 🎞 */ export const deck = <Deck id="outside-deck"><Slide id="outside-slide"><Text id="outside-title">{_jsxFileName}</Text></Slide></Deck>;`;
 
   try {
+    await writeFile(
+      resolve(directory, "tsconfig.json"),
+      `// JSONC config\n{"compilerOptions": {"jsxImportSource": "@pptx-ui/jsx",},}\n`,
+    );
+    await writeFile(outsidePath, `import { Deck, Slide, Text } from "@pptx-ui/jsx";\n${deckLine}\n`);
     const element = await loadDeckModule(outsidePath);
     assert.equal(element.source?.file, basename(outsidePath));
-    assert.equal(element.children[0].children[0].source?.file, basename(outsidePath));
+    const title = element.children[0].children[0];
+    assert.deepEqual(title.source, { file: basename(outsidePath), line: 2, column: deckLine.indexOf("<Text") + 1 });
+    assert.deepEqual(title.children, ["author-owned"]);
     assert.equal(JSON.stringify(element).includes(directory), false);
   } finally {
     await rm(directory, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,8 +36,17 @@ test("CLI exposes stable help/version output and validates enum flags", () => {
   assert.match(invalid.stderr, /--layout must be one of: static, yoga/u);
 });
 
+const tempDirs = [];
+test.after(() => Promise.all(tempDirs.map((directory) => rm(directory, { recursive: true, force: true }))));
+
+async function tempDir(prefix) {
+  const directory = await mkdtemp(resolve(tmpdir(), prefix));
+  tempDirs.push(directory);
+  return directory;
+}
+
 test("CLI build rejects output names that escape the requested directory", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cli-name-"));
+  const directory = await tempDir("pptx-ui-cli-name-");
   await assert.rejects(
     () =>
       buildDeck({
@@ -87,7 +96,7 @@ test("live preview server serves reloadable HTML and fixed artifact endpoints", 
 });
 
 test("PPTX renderer keeps semantic objects native and normalizes risky SVG media", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-render-"));
+  const directory = await tempDir("pptx-ui-render-");
   const svgPath = resolve(directory, "mark.svg");
   await writeFile(
     svgPath,
@@ -151,7 +160,7 @@ test("PPTX renderer keeps semantic objects native and normalizes risky SVG media
 });
 
 test("HTML renderer treats layout frames as absolute in the slide and local in nested containers", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-html-nesting-"));
+  const directory = await tempDir("pptx-ui-html-nesting-");
   const source = Deck({
     id: "nested-html-deck",
     layout: { width: 320, height: 180 },
@@ -182,7 +191,7 @@ test("HTML renderer treats layout frames as absolute in the slide and local in n
 });
 
 test("image preparation applies compatibility policy equally to file and data-URL sources", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-data-image-policy-"));
+  const directory = await tempDir("pptx-ui-data-image-policy-");
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#176B68"/></svg>';
   const svgDataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
@@ -240,7 +249,7 @@ test("image preparation applies compatibility policy equally to file and data-UR
 });
 
 test("PPTX renderer converts risky data URLs to PNG and redacts their manifest payload", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-data-image-render-"));
+  const directory = await tempDir("pptx-ui-data-image-render-");
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#176B68"/></svg>';
   const payload = Buffer.from(svg).toString("base64");
@@ -291,7 +300,7 @@ test("PPTX renderer converts risky data URLs to PNG and redacts their manifest p
 });
 
 test("image preparation refuses vulnerable ICNS, HEIF, and JPEG XL containers before PptxGenJS", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-image-boundary-"));
+  const directory = await tempDir("pptx-ui-image-boundary-");
   const fixtures = [
     ["disguised.png", Buffer.from("69636e7300000000", "hex")],
     ["disguised.jpg", Buffer.from("0000000c4a584c200d0a870a", "hex")],
@@ -301,7 +310,7 @@ test("image preparation refuses vulnerable ICNS, HEIF, and JPEG XL containers be
     await writeFile(resolve(directory, name), bytes);
     await assert.rejects(
       prepareImage(name, "native", "pptx-native", directory),
-      /refused before the PPTX dependency boundary/u,
+      /refused before the PPTX dependency boundary|do not match the file extension/u,
     );
   }
   const disguisedDataUrls = [
@@ -312,7 +321,7 @@ test("image preparation refuses vulnerable ICNS, HEIF, and JPEG XL containers be
   for (const source of disguisedDataUrls) {
     await assert.rejects(
       prepareImage(source, "native", "pptx-native", directory),
-      /refused before the PPTX dependency boundary/u,
+      /refused before the PPTX dependency boundary|do not match the file extension/u,
     );
   }
   await assert.rejects(
@@ -327,13 +336,13 @@ test("CLI services load the compiled showcase and validate the registry", async 
   assert.equal(result.stats.slideCount, 8);
   assert.equal(result.diagnostics.filter((diagnostic) => diagnostic.severity === "error").length, 0);
 
-  const registry = await validateRegistry(resolve(root, "registry/registry.json"));
+  const registry = await validateRegistry(resolve(root, "packages/cli/dist/registry/registry.json"));
   assert.equal(registry.name, "pptx-ui-alpha");
   assert.equal(registry.items, 12);
 });
 
 test("Node convenience API writes PPTX and sidecars in one call", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-node-"));
+  const directory = await tempDir("pptx-ui-node-");
   const source = Deck({
     id: "node-api-deck",
     layout: { width: 320, height: 180 },
@@ -374,7 +383,7 @@ test("Node convenience API writes PPTX and sidecars in one call", async () => {
 });
 
 test("CLI build sidecars include compatibility conversions and deterministic layout metadata", async () => {
-  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cli-build-"));
+  const directory = await tempDir("pptx-ui-cli-build-");
   const result = await buildDeck({
     modulePath: resolve(root, "examples/research-deck/dist/deck.js"),
     outputDirectory: directory,

@@ -1,8 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { readImageFile } from "@pptx-ui/core/image-files";
 import { createRequire } from "node:module";
-import { extname, isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
 import {
   connectorDashArray,
+  shapeArc,
+  shapePolygon,
+  revealFrames,
+  resolveEdges,
   connectorHead,
   connectorHeadTrim,
   resolveStringToken,
@@ -78,27 +82,34 @@ function roundedRect(ctx: SkiaContext, x: number, y: number, width: number, heig
   ctx.closePath();
 }
 
-function polygon(
-  ctx: SkiaContext,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  points: readonly [number, number][],
-): void {
-  ctx.beginPath();
-  points.forEach(([px, py], index) => {
-    const tx = x + px * width;
-    const ty = y + py * height;
-    if (index === 0) ctx.moveTo(tx, ty);
-    else ctx.lineTo(tx, ty);
-  });
-  ctx.closePath();
-}
-
 function font(weight: number, size: number, family: string, italic = false): string {
   const safeFamily = family.replace(/["\\]/gu, "");
   return `${italic ? "italic " : ""}${Math.round(weight)} ${Math.max(1, size)}px "${safeFamily}", Arial, sans-serif`;
+}
+
+function wrapCanvasText(ctx: SkiaContext, text: string, maxWidth: number): string[] {
+  const paragraphs = text.split(/\r\n?|\n/u);
+  if (maxWidth <= 0) return paragraphs;
+  const wrapped: string[] = [];
+  for (const paragraph of paragraphs) {
+    if (!paragraph || ctx.measureText(paragraph).width <= maxWidth) {
+      wrapped.push(paragraph);
+      continue;
+    }
+    const words = paragraph.split(/(\s+)/u).filter(Boolean);
+    let current = "";
+    for (const part of words) {
+      const candidate = current ? `${current}${part}` : part.trimStart();
+      if (!current || ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        wrapped.push(current.trimEnd());
+        current = part.trimStart();
+      }
+    }
+    if (current || wrapped.length === 0) wrapped.push(current.trimEnd());
+  }
+  return wrapped;
 }
 
 class Painter {
@@ -132,7 +143,7 @@ class Painter {
       ctx.rotate((style.rotate * Math.PI) / 180);
       ctx.translate(-cx, -cy);
     }
-    if (node.type !== "line" && node.type !== "connector") this.surface(node);
+    if (node.type !== "line" && node.type !== "connector" && node.type !== "shape") this.surface(node);
 
     switch (node.type) {
       case "text":
@@ -174,8 +185,8 @@ class Painter {
       ctx.strokeRect(frame.x, frame.y, frame.width, frame.height);
       ctx.restore();
     }
-    ctx.restore();
     if (node.type !== "connector") await this.paintNodes(node.children);
+    ctx.restore();
   }
 
   surface(node: LayoutNode): void {
@@ -221,7 +232,14 @@ class Painter {
     const text = node.text;
     if (!text) return;
     const { ctx } = this;
-    const { frame } = node;
+    const padding = resolveEdges(node.style.padding);
+    const border = node.style.borderColor ? (node.style.borderWidth ?? 0) : 0;
+    const frame = {
+      x: node.frame.x + padding.left + border,
+      y: node.frame.y + padding.top + border,
+      width: Math.max(0, node.frame.width - padding.left - padding.right - 2 * border),
+      height: Math.max(0, node.frame.height - padding.top - padding.bottom - 2 * border),
+    };
     ctx.save();
     ctx.beginPath();
     ctx.rect(frame.x, frame.y, frame.width, frame.height);
@@ -254,75 +272,52 @@ class Painter {
     if (!shape) return;
     const { ctx } = this;
     const { x, y, width, height } = node.frame;
-    switch (shape.kind) {
-      case "ellipse":
-        ctx.beginPath();
-        ctx.ellipse(x + width / 2, y + height / 2, Math.max(0, width / 2), Math.max(0, height / 2), 0, 0, Math.PI * 2);
-        break;
-      case "roundRect":
-        roundedRect(ctx, x, y, width, height, node.style.borderRadius ?? 14);
-        break;
-      case "triangle":
-        polygon(ctx, x, y, width, height, [
-          [0.5, 0],
-          [1, 1],
-          [0, 1],
-        ]);
-        break;
-      case "diamond":
-        polygon(ctx, x, y, width, height, [
-          [0.5, 0],
-          [1, 0.5],
-          [0.5, 1],
-          [0, 0.5],
-        ]);
-        break;
-      case "hexagon":
-        polygon(ctx, x, y, width, height, [
-          [0.25, 0],
-          [0.75, 0],
-          [1, 0.5],
-          [0.75, 1],
-          [0.25, 1],
-          [0, 0.5],
-        ]);
-        break;
-      case "chevron":
-        polygon(ctx, x, y, width, height, [
-          [0, 0],
-          [0.75, 0],
-          [1, 0.5],
-          [0.75, 1],
-          [0, 1],
-          [0.25, 0.5],
-        ]);
-        break;
-      case "arc": {
-        const inset = Math.max(0, shape.strokeWidth / 2);
-        ctx.beginPath();
-        ctx.ellipse(
-          x + inset,
-          y + height - inset,
-          Math.max(0, width - inset * 2),
-          Math.max(0, height - inset * 2),
-          0,
-          -Math.PI / 2,
-          0,
-        );
-        break;
-      }
-      default:
-        ctx.beginPath();
-        ctx.rect(x, y, width, height);
+    const polygon = shapePolygon(shape.kind, width, height);
+    if (polygon) {
+      ctx.beginPath();
+      polygon.forEach((point, index) => {
+        if (index === 0) ctx.moveTo(x + point.x, y + point.y);
+        else ctx.lineTo(x + point.x, y + point.y);
+      });
+      ctx.closePath();
+    } else if (shape.kind === "ellipse") {
+      ctx.beginPath();
+      ctx.ellipse(x + width / 2, y + height / 2, Math.max(0, width / 2), Math.max(0, height / 2), 0, 0, Math.PI * 2);
+    } else if (shape.kind === "arc") {
+      const [start, end] = shapeArc(node.frame, shape.strokeWidth);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.bezierCurveTo(end.c1x, end.c1y, end.c2x, end.c2y, end.x, end.y);
+    } else {
+      roundedRect(ctx, x, y, width, height, node.style.borderRadius ?? (shape.kind === "roundRect" ? 14 : 0));
     }
-    if (shape.fill && shape.kind !== "arc") {
+    const shadow = node.style.shadow;
+    const applyShadow = () => {
+      if (!shadow) return;
+      const angle = (shadow.angle * Math.PI) / 180;
+      ctx.shadowColor = rgba(shadow.color, shadow.opacity);
+      ctx.shadowBlur = shadow.blur;
+      ctx.shadowOffsetX = Math.cos(angle) * shadow.distance;
+      ctx.shadowOffsetY = Math.sin(angle) * shadow.distance;
+    };
+    const clearShadow = () => {
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+    };
+    if (shape.fill) {
+      applyShadow();
       ctx.fillStyle = hex(shape.fill);
       ctx.fill();
+      clearShadow();
     }
     if (shape.stroke && shape.strokeWidth > 0) {
+      if (!shape.fill) applyShadow();
       ctx.lineWidth = shape.strokeWidth;
       ctx.strokeStyle = hex(shape.stroke);
       ctx.stroke();
+      if (!shape.fill) clearShadow();
     }
   }
 
@@ -480,14 +475,16 @@ class Painter {
     if (cached) return cached;
     const pending = (async () => {
       const { loadImage } = require("skia-canvas") as typeof import("skia-canvas");
+      async function decodeAvif(bytes: Buffer) {
+        const { default: sharp } = await import("sharp");
+        return loadImage(await sharp(bytes).png().toBuffer());
+      }
+      const avif = /^data:image\/avif;base64,/iu.exec(src);
+      if (avif) return decodeAvif(Buffer.from(src.slice(avif[0].length), "base64"));
       if (/^data:/iu.test(src)) return loadImage(src);
       if (/^[a-z][a-z0-9+.-]*:/iu.test(src)) return undefined;
-      const path = resolve(this.cwd, src);
-      const fromRoot = relative(this.cwd, path);
-      if (fromRoot.startsWith("..") || isAbsolute(fromRoot)) return undefined;
-      const bytes = await readFile(path);
-      if (![".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"].includes(extname(path).toLowerCase())) return undefined;
-      return loadImage(bytes);
+      const { bytes, mediaType } = await readImageFile(this.cwd, src);
+      return mediaType === "image/avif" ? decodeAvif(bytes) : loadImage(bytes);
     })().catch(() => undefined);
     this.#images.set(src, pending);
     return pending;
@@ -609,7 +606,11 @@ class Painter {
             : ctx.textAlign === "right"
               ? cellX + cellWidth - 12
               : cellX + 12;
-        ctx.fillText(cell.text, textX, cellY + rowHeight / 2);
+        const maxTextWidth = Math.max(0, cellWidth - 24);
+        const lines = wrapCanvasText(ctx, cell.text, maxTextWidth);
+        const lineHeight = fontSize * 1.2;
+        const top = cellY + (rowHeight - lineHeight * lines.length) / 2;
+        lines.forEach((line, index) => ctx.fillText(line, textX, top + (index + 0.5) * lineHeight));
         ctx.restore();
         cellX += cellWidth;
       });
@@ -639,7 +640,11 @@ class Painter {
   }
 
   async chart(node: LayoutNode): Promise<void> {
-    const svg = renderChartSvg(node, themeChartPalette(this.deck));
+    const svg = renderChartSvg(
+      node,
+      themeChartPalette(this.deck),
+      node.chart?.ink ?? this.deck.theme.colors.foreground,
+    );
     if (!svg) return;
     const { loadImage } = require("skia-canvas") as typeof import("skia-canvas");
     try {
@@ -657,6 +662,7 @@ export async function renderSlideImage(
   slideId: string,
   options: RenderSlideImageOptions = {},
 ): Promise<SlideImage> {
+  deck = revealFrames(deck);
   const slide = deck.slides.find((candidate) => candidate.id === slideId);
   if (!slide)
     throw new Error(`Slide not found: ${slideId}. Available slides: ${deck.slides.map((item) => item.id).join(", ")}`);

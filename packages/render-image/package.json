@@ -25,6 +25,9 @@
     "@pptx-ui/render-html": "workspace:*",
     "skia-canvas": "^4.0.1"
   },
+  "optionalDependencies": {
+    "sharp": "0.35.6"
+  },
   "engines": {
     "node": ">=24.15"
   }

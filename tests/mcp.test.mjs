@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,8 +10,13 @@ import { createMcpServer, listMcpTools, McpToolHost, SUPPORTED_PROTOCOL_VERSIONS
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
+const tempDirs = [];
+test.after(() => Promise.all(tempDirs.map((directory) => rm(directory, { recursive: true, force: true }))));
+
 async function workspace() {
-  return realpath(await mkdtemp(join(tmpdir(), "pptx-ui-mcp-")));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "pptx-ui-mcp-")));
+  tempDirs.push(dir);
+  return dir;
 }
 
 const tree = {

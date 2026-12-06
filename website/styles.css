@@ -2959,39 +2959,9 @@ textarea {
   top: 0;
   left: 0;
   width: 960px;
+  border: 0;
   transform-origin: top left;
   transform: scale(calc(100cqi / 960px));
-}
-/* The snapshots carry the bare slide canvas (`<div class="slide">`) emitted by
-   renderHtml, so these scoped rules supply the layout subset its own document
-   <style> would normally provide. The markup itself is untouched compiler output. */
-.gallery-snapshot .slide {
-  position: absolute;
-  top: 0;
-  left: 0;
-  overflow: hidden;
-}
-.gallery-snapshot .node-table table {
-  width: 100%;
-  height: 100%;
-  border-collapse: collapse;
-}
-.gallery-snapshot .node-table th,
-.gallery-snapshot .node-table td {
-  padding: 7px 12px;
-  vertical-align: middle;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The compiler's own stylesheet hides these unless frame-debug is toggled on. */
-.gallery-snapshot .debug-label {
-  display: none;
-}
-.gallery-snapshot .node-table th {
-  letter-spacing: 0.02em;
-}
-.gallery-snapshot .node-chart {
-  background: transparent;
 }
 .gallery-dots {
   display: flex;

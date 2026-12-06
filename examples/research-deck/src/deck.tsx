@@ -186,7 +186,7 @@ export const deck = (
               </Text>
               <Text
                 role="body"
-                className="flex-1 min-h-0 text-xs leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
+                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
               >
                 Unsupported responsive, hover and browser-only utilities fail loudly instead of disappearing during
                 export.
@@ -198,7 +198,7 @@ export const deck = (
               </Text>
               <Text
                 role="body"
-                className="flex-1 min-h-0 text-xs leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
+                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
               >
                 Utilities reference the same semantic theme tokens used by source-owned components and scoped theme
                 overrides.
@@ -210,7 +210,7 @@ export const deck = (
               </Text>
               <Text
                 role="body"
-                className="flex-1 min-h-0 text-xs leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
+                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
               >
                 Classes are compiled before layout. PowerPoint receives ordinary editable text boxes, shapes and
                 images—not HTML.

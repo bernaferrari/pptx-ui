@@ -7,7 +7,6 @@ import { docsPlugin } from "./scripts/docs-plugin.ts";
 
 const studioUrl = process.env.PPTX_UI_STUDIO_URL;
 const studioToken = process.env.PPTX_UI_STUDIO_TOKEN;
-const studioOrigin = process.env.PPTX_UI_WEBSITE_ORIGIN;
 const studioRuntimePath = "/@pptx-ui-studio-runtime.js";
 const securityHeaders = Object.freeze({
   "Cache-Control": "no-store, max-age=0",
@@ -73,11 +72,6 @@ export default defineConfig(({ mode }) => ({
           "/api/studio": {
             target: studioUrl,
             changeOrigin: false,
-            configure(proxy) {
-              proxy.on("proxyReq", (request) => {
-                if (studioOrigin) request.setHeader("Origin", studioOrigin);
-              });
-            },
           },
         },
       }

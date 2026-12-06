@@ -1,49 +1,91 @@
-import * as React from "react";
-import { hostMetadata } from "./host-metadata.js";
-export { sanitizeReactSource } from "./host-metadata.js";
-import type { ReactElement } from "react";
-import ReactReconciler from "react-reconciler";
-import { DefaultEventPriority, ConcurrentRoot, NoEventPriority } from "react-reconciler/constants.js";
-import { PPTX_UI_ELEMENT } from "@pptx-ui/core";
+import { Fragment, createElement, isValidElement } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM } from "@pptx-ui/core";
 import type { PrimitiveType, RawChild, RawElement, SourceInvocation, SourceLocation } from "@pptx-ui/core";
 import { createElement as createPptxElement } from "@pptx-ui/jsx";
+import { authoredLocation } from "./jsx-dev-runtime.js";
+import { sanitizeReactSource } from "./source.js";
 
-export const REACT_PRIMITIVE_HOST_TYPE = "pptx-ui-internal-node";
-export const REACT_TRANSFORM_HOST_TYPE = "pptx-ui-internal-transform";
-export const REACT_PRIMITIVE_PROP = "__pptxUiPrimitive";
-export const REACT_SEMANTIC_PROPS_PROP = "__pptxUiProps";
-export const REACT_TREE_TRANSFORM_PROP = "__pptxUiTreeTransform";
+export { sanitizeReactSource } from "./source.js";
+
+const HOST = Symbol.for("pptx-ui.react-host");
+const REACT_FRAGMENT = Symbol.for("react.fragment");
+const REACT_STRICT_MODE = Symbol.for("react.strict_mode");
+const REACT_PROFILER = Symbol.for("react.profiler");
+const REACT_MEMO = Symbol.for("react.memo");
+const REACT_FORWARD_REF = Symbol.for("react.forward_ref");
+const REACT_PROVIDER = Symbol.for("react.provider");
+const REACT_CONTEXT = Symbol.for("react.context");
+const REACT_CONSUMER = Symbol.for("react.consumer");
+const REACT_SUSPENSE = Symbol.for("react.suspense");
+const REACT_SUSPENSE_LIST = Symbol.for("react.suspense_list");
+const REACT_LAZY = Symbol.for("react.lazy");
+const REACT_PORTAL = Symbol.for("react.portal");
 
 type TreeTransform = (props: Readonly<Record<string, unknown>>, children: readonly RawChild[]) => RawChild;
 
-interface PrimitiveHostInstance {
+interface PrimitiveCollectedNode {
   readonly kind: "primitive";
   readonly primitive: PrimitiveType;
   readonly props: Readonly<Record<string, unknown>>;
   readonly key?: string;
   readonly source?: SourceLocation;
   readonly invocation?: SourceInvocation;
-  readonly children: HostChild[];
+  readonly children: CollectedChild[];
 }
 
-interface TransformHostInstance {
+interface TransformCollectedNode {
   readonly kind: "transform";
   readonly transform: TreeTransform;
   readonly props: Readonly<Record<string, unknown>>;
-  readonly children: HostChild[];
+  readonly children: CollectedChild[];
 }
 
-type HostInstance = PrimitiveHostInstance | TransformHostInstance;
+interface RawCollectedNode {
+  readonly kind: "raw";
+  readonly element: RawElement;
+}
 
-interface TextInstance {
+interface TextCollectedNode {
   readonly kind: "text";
-  text: string;
+  readonly text: string;
 }
 
-type HostChild = HostInstance | TextInstance;
+type CollectedContainerNode = PrimitiveCollectedNode | TransformCollectedNode;
+type CollectedChild = CollectedContainerNode | RawCollectedNode | TextCollectedNode;
+interface CollectedParent {
+  readonly children: CollectedChild[];
+}
 
-interface EvaluationContainer {
-  readonly children: HostChild[];
+class EvaluationSession {
+  readonly root: CollectedParent = { children: [] };
+  private readonly stack: CollectedParent[] = [this.root];
+  readonly renderedComponents = new WeakSet<object>();
+
+  enter(node: CollectedContainerNode): void {
+    const parent = this.stack[this.stack.length - 1];
+    if (!parent) throw new Error("React presentation evaluation stack is empty.");
+    parent.children.push(node);
+    this.stack.push(node);
+  }
+
+  exit(): void {
+    if (this.stack.length <= 1) throw new Error("React presentation evaluation stack underflow.");
+    this.stack.pop();
+  }
+
+  text(text: string): void {
+    const parent = this.stack[this.stack.length - 1];
+    if (!parent) throw new Error("React presentation evaluation stack is empty.");
+    parent.children.push({ kind: "text", text });
+  }
+
+  raw(element: RawElement): void {
+    const parent = this.stack[this.stack.length - 1];
+    if (!parent) throw new Error("React presentation evaluation stack is empty.");
+    parent.children.push({ kind: "raw", element });
+  }
 }
 
 export interface ReactTreeEvaluator {
@@ -59,45 +101,109 @@ function isPptxElement(value: unknown): value is RawElement {
   );
 }
 
-function semanticProps(value: unknown): Readonly<Record<string, unknown>> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-  const { children: _children, source: _source, ...props } = value as Record<string, unknown>;
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function"
+  );
+}
+
+function unwrapComponent(type: unknown): { readonly type: unknown; readonly isForwardRef: boolean } {
+  let current = type;
+  let isForwardRef = false;
+  while (typeof current === "object" && current !== null) {
+    const candidate = current as { $$typeof?: unknown; type?: unknown; render?: unknown };
+    if (candidate.$$typeof === REACT_MEMO) {
+      current = candidate.type;
+      continue;
+    }
+    if (candidate.$$typeof === REACT_FORWARD_REF) {
+      current = candidate.render;
+      isForwardRef = true;
+      continue;
+    }
+    break;
+  }
+  return { type: current, isForwardRef };
+}
+
+function primitiveOf(type: unknown): PrimitiveType | undefined {
+  if (typeof type !== "function") return undefined;
+  return (type as { readonly [HOST]?: PrimitiveType })[HOST];
+}
+
+function treeTransformOf(type: unknown): TreeTransform | undefined {
+  if ((typeof type !== "function" && typeof type !== "object") || type === null) return undefined;
+  const candidate = type as { [PPTX_UI_TREE_TRANSFORM]?: unknown };
+  return typeof candidate[PPTX_UI_TREE_TRANSFORM] === "function"
+    ? (candidate[PPTX_UI_TREE_TRANSFORM] as TreeTransform)
+    : undefined;
+}
+
+function isContextProvider(type: unknown): boolean {
+  if (typeof type !== "object" || type === null) return false;
+  const candidate = type as { $$typeof?: unknown; _context?: unknown };
+  // React 18: Context.Provider uses react.provider.
+  // React 19: Context and Context.Provider use react.context (without _context).
+  return candidate.$$typeof === REACT_PROVIDER || (candidate.$$typeof === REACT_CONTEXT && !("_context" in candidate));
+}
+
+function isContextConsumer(type: unknown): boolean {
+  if (typeof type !== "object" || type === null) return false;
+  const candidate = type as { $$typeof?: unknown; _context?: unknown };
+  // React 19: Context.Consumer uses react.consumer.
+  // React 18: Context.Consumer uses react.context with a _context back-pointer.
+  return candidate.$$typeof === REACT_CONSUMER || (candidate.$$typeof === REACT_CONTEXT && "_context" in candidate);
+}
+
+function isClassComponent(type: unknown): boolean {
+  return (
+    typeof type === "function" &&
+    Boolean((type as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent)
+  );
+}
+
+function isSuspenseOrLazy(type: unknown): boolean {
+  if (type === REACT_SUSPENSE || type === REACT_SUSPENSE_LIST) return true;
+  if (typeof type === "object" && type !== null) {
+    const $$typeof = (type as { $$typeof?: unknown }).$$typeof;
+    return $$typeof === REACT_LAZY;
+  }
+  return false;
+}
+
+function componentName(type: unknown): string {
+  if ((typeof type !== "function" && typeof type !== "object") || type === null) {
+    return "AnonymousComponent";
+  }
+  const candidate = type as { displayName?: string; name?: string };
+  return candidate.displayName ?? candidate.name ?? "AnonymousComponent";
+}
+
+function propsRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function semanticProps(value: Record<string, unknown>): Readonly<Record<string, unknown>> {
+  const { children: _children, source: _source, ...props } = value;
   return Object.freeze(props);
 }
 
-function createHostInstance(type: string, props: Record<string, unknown>, handle: unknown): HostInstance {
-  if (type === REACT_PRIMITIVE_HOST_TYPE) {
-    const primitive = props[REACT_PRIMITIVE_PROP];
-    if (typeof primitive !== "string") throw new Error("React primitive host metadata is missing its semantic type.");
-    const authoredProps = props[REACT_SEMANTIC_PROPS_PROP];
-    const authoredRecord =
-      typeof authoredProps === "object" && authoredProps !== null && !Array.isArray(authoredProps)
-        ? (authoredProps as Readonly<Record<string, unknown>>)
-        : {};
-    const { key, source, invocation } = hostMetadata(handle, authoredRecord);
-    return {
-      kind: "primitive",
-      primitive: primitive as PrimitiveType,
-      props: semanticProps(authoredRecord),
-      children: [],
-      ...(key === undefined ? {} : { key }),
-      ...(source === undefined ? {} : { source }),
-      ...(invocation === undefined ? {} : { invocation }),
-    };
+function sourceOfProps(props: Record<string, unknown>): SourceLocation | undefined {
+  const explicit = props.source;
+  if (typeof explicit === "object" && explicit !== null && !Array.isArray(explicit)) {
+    return sanitizeReactSource(explicit as SourceLocation);
   }
-  if (type === REACT_TRANSFORM_HOST_TYPE) {
-    hostMetadata(handle, props);
-    const transform = props[REACT_TREE_TRANSFORM_PROP];
-    if (typeof transform !== "function")
-      throw new Error("React tree-transform host metadata is missing its transform.");
-    return {
-      kind: "transform",
-      transform: transform as TreeTransform,
-      props: semanticProps(props[REACT_SEMANTIC_PROPS_PROP]),
-      children: [],
-    };
-  }
-  throw unsupportedHtmlElement(type);
+  return sanitizeReactSource(authoredLocation(props));
 }
 
 export function unsupportedHtmlElement(type: string): Error {
@@ -106,15 +212,222 @@ export function unsupportedHtmlElement(type: string): Error {
   return new Error(`HTML element <${type}> is not part of the presentation primitive set. ${suggestion}`);
 }
 
+function EnterNode({
+  session,
+  node,
+}: {
+  readonly session: EvaluationSession;
+  readonly node: CollectedContainerNode;
+}): null {
+  session.enter(node);
+  return null;
+}
+
+function ExitNode({ session }: { readonly session: EvaluationSession }): null {
+  session.exit();
+  return null;
+}
+
+function EmitText({ session, text }: { readonly session: EvaluationSession; readonly text: string }): null {
+  session.text(text);
+  return null;
+}
+
+function EmitRaw({ session, element }: { readonly session: EvaluationSession; readonly element: RawElement }): null {
+  session.raw(element);
+  return null;
+}
+
+interface UserComponentBoundaryProps {
+  readonly session: EvaluationSession;
+  readonly fn: (props: Record<string, unknown>, ref?: unknown) => unknown;
+  readonly isForwardRef: boolean;
+  readonly componentProps: Record<string, unknown>;
+  readonly nextInvocation: SourceInvocation | undefined;
+  readonly inheritedKey: string | undefined;
+}
+
+function UserComponentBoundary(props: UserComponentBoundaryProps): ReactNode {
+  if (props.session.renderedComponents.has(props)) {
+    throw new Error(
+      "React state updates during presentation evaluation are not supported. useState initial values are supported; compute derived values during render.",
+    );
+  }
+  props.session.renderedComponents.add(props);
+  const rendered = props.isForwardRef ? props.fn(props.componentProps, null) : props.fn(props.componentProps);
+  if (isThenable(rendered)) {
+    void Promise.resolve(rendered).catch(() => undefined);
+    throw new Error(
+      "Asynchronous React components are not supported while compiling presentations. Resolve data before calling renderReactTree().",
+    );
+  }
+  return wrapNode(rendered, props.session, props.nextInvocation, props.inheritedKey);
+}
+
+function wrapNode(
+  value: unknown,
+  session: EvaluationSession,
+  invocation: SourceInvocation | undefined,
+  pendingKey: string | undefined,
+  slotKey?: string | number,
+): ReactNode {
+  if (value === null || value === undefined || typeof value === "boolean") return null;
+  if (typeof value === "string" || typeof value === "number") {
+    return createElement(EmitText, {
+      ...(slotKey === undefined ? {} : { key: slotKey }),
+      session,
+      text: String(value),
+    });
+  }
+  if (isPptxElement(value)) {
+    return createElement(EmitRaw, {
+      ...(slotKey === undefined ? {} : { key: slotKey }),
+      session,
+      element: value,
+    });
+  }
+  if (Array.isArray(value)) {
+    return value.map((item, index) => wrapNode(item, session, invocation, pendingKey, index));
+  }
+  if (isValidElement(value)) {
+    const element = value as ReactElement<Record<string, unknown>>;
+    const rawType: unknown = element.type;
+    const rawProps = propsRecord(element.props);
+    const ownKey = element.key === null || element.key === undefined ? undefined : String(element.key);
+    const effectiveKey = ownKey ?? pendingKey;
+
+    if (rawType === REACT_FRAGMENT || rawType === REACT_STRICT_MODE || rawType === REACT_PROFILER) {
+      return createElement(
+        Fragment,
+        slotKey === undefined ? null : { key: slotKey },
+        wrapNode(rawProps.children, session, invocation, effectiveKey),
+      );
+    }
+
+    if (isSuspenseOrLazy(rawType)) {
+      throw new Error("Suspense and asynchronous rendering are not supported while compiling presentations.");
+    }
+
+    if (isContextProvider(rawType)) {
+      return createElement(
+        rawType as never,
+        {
+          ...(slotKey === undefined ? {} : { key: slotKey }),
+          value: rawProps.value,
+        },
+        wrapNode(rawProps.children, session, invocation, effectiveKey),
+      );
+    }
+
+    if (isContextConsumer(rawType)) {
+      const renderChild = rawProps.children;
+      if (typeof renderChild !== "function") {
+        throw new Error("React Context.Consumer requires a function child.");
+      }
+      return createElement(rawType as never, slotKey === undefined ? null : { key: slotKey }, ((
+        contextValue: unknown,
+      ) =>
+        wrapNode(
+          (renderChild as (val: unknown) => unknown)(contextValue),
+          session,
+          invocation,
+          effectiveKey,
+        )) as never);
+    }
+
+    const { type, isForwardRef } = unwrapComponent(rawType);
+
+    if (isSuspenseOrLazy(type)) {
+      throw new Error("Suspense and asynchronous rendering are not supported while compiling presentations.");
+    }
+
+    if (isClassComponent(type)) {
+      throw new Error(
+        "React class components are not supported while compiling presentations. Use a pure function component.",
+      );
+    }
+
+    const transform = treeTransformOf(type);
+    if (transform) {
+      const node: TransformCollectedNode = {
+        kind: "transform",
+        transform,
+        props: semanticProps(rawProps),
+        children: [],
+      };
+      return createElement(
+        Fragment,
+        slotKey === undefined ? null : { key: slotKey },
+        createElement(EnterNode, { session, node }),
+        wrapNode(rawProps.children, session, invocation, undefined),
+        createElement(ExitNode, { session }),
+      );
+    }
+
+    const primitive = primitiveOf(type);
+    if (primitive) {
+      const source = sourceOfProps(rawProps);
+      const node: PrimitiveCollectedNode = {
+        kind: "primitive",
+        primitive,
+        props: semanticProps(rawProps),
+        children: [],
+        ...(effectiveKey === undefined ? {} : { key: effectiveKey }),
+        ...(source === undefined ? {} : { source }),
+        ...(invocation === undefined ? {} : { invocation }),
+      };
+      return createElement(
+        Fragment,
+        slotKey === undefined ? null : { key: slotKey },
+        createElement(EnterNode, { session, node }),
+        wrapNode(rawProps.children, session, invocation, undefined),
+        createElement(ExitNode, { session }),
+      );
+    }
+
+    if (typeof type === "function") {
+      const callSource = sourceOfProps(rawProps);
+      const nextInvocation =
+        callSource === undefined ? invocation : { component: componentName(type), source: callSource };
+      return createElement(UserComponentBoundary, {
+        ...(slotKey === undefined ? {} : { key: slotKey }),
+        session,
+        fn: type as (props: Record<string, unknown>, ref?: unknown) => unknown,
+        isForwardRef,
+        componentProps: rawProps,
+        nextInvocation,
+        inheritedKey: effectiveKey,
+      });
+    }
+
+    if (typeof type === "string") {
+      throw unsupportedHtmlElement(type);
+    }
+
+    throw new Error("Unsupported React element type while compiling presentation.");
+  }
+
+  if (typeof value === "object" && (value as { $$typeof?: unknown }).$$typeof === REACT_PORTAL) {
+    throw new Error("React portals are not supported while compiling presentations.");
+  }
+
+  if (isIterable(value)) {
+    return Array.from(value, (item, index) => wrapNode(item, session, invocation, pendingKey, index));
+  }
+
+  throw new Error("Unsupported React child. Expected a React element, string, number, array, or null.");
+}
+
 function flatten(value: RawChild | readonly RawChild[]): RawChild[] {
   if (Array.isArray(value)) return value.flatMap((item) => flatten(item));
   if (value === null || value === undefined || value === false || value === true) return [];
   return [value];
 }
 
-function convertHostChild(child: HostChild): RawChild {
+function convertCollectedChild(child: CollectedChild): RawChild {
   if (child.kind === "text") return child.text;
-  const children = child.children.flatMap((nested) => flatten(convertHostChild(nested)));
+  if (child.kind === "raw") return child.element;
+  const children = child.children.flatMap((nested) => flatten(convertCollectedChild(nested)));
   if (child.kind === "transform") return child.transform(child.props, children);
   const element = createPptxElement(
     child.primitive,
@@ -128,246 +441,24 @@ function convertHostChild(child: HostChild): RawChild {
   return child.invocation === undefined ? element : Object.freeze({ ...element, invocation: child.invocation });
 }
 
-function finalizeContainer(container: EvaluationContainer): RawElement {
-  const values = container.children.flatMap((child) => flatten(convertHostChild(child)));
+function finalizeSession(session: EvaluationSession): RawElement {
+  const values = session.root.children.flatMap((child) => flatten(convertCollectedChild(child)));
   if (values.length !== 1 || !isPptxElement(values[0])) {
     throw new Error("A React presentation must resolve to exactly one <Deck> root.");
   }
   return values[0];
 }
 
-const EFFECT_HOOKS = new Set<PropertyKey>(["useEffect", "useInsertionEffect", "useLayoutEffect"]);
-const STATE_HOOKS = new Set<PropertyKey>(["useReducer", "useState"]);
-let evaluatorOwnsDispatcher = false;
-
-interface ReactInternals {
-  H: Record<PropertyKey, unknown> | null;
-}
-
-function unsupportedEffect(): never {
-  throw new Error(
-    "React effects are not supported while compiling presentations. Move I/O and state synchronization outside renderReactTree().",
-  );
-}
-
-function unsupportedStateUpdate(): never {
-  throw new Error(
-    "React state updates during presentation evaluation are not supported. useState initial values are supported; compute derived values during render.",
-  );
-}
-
-function guardUnsupportedHooks(): () => void {
-  if (evaluatorOwnsDispatcher) {
-    throw new Error(
-      "Nested renderReactTree() calls are not supported. Resolve the inner deck before rendering the outer component.",
-    );
-  }
-  const holder = (
-    React as unknown as {
-      __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE?: ReactInternals;
-    }
-  ).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
-  if (!holder)
-    throw new Error("The installed React runtime does not expose the React 19 dispatcher required by @pptx-ui/react.");
-  const descriptor = Object.getOwnPropertyDescriptor(holder, "H");
-  let current = holder.H;
-  evaluatorOwnsDispatcher = true;
-  Object.defineProperty(holder, "H", {
-    configurable: true,
-    enumerable: descriptor?.enumerable ?? true,
-    get: () => current,
-    set: (next: Record<PropertyKey, unknown> | null) => {
-      current =
-        next === null
-          ? null
-          : new Proxy(next, {
-              get(target, property, receiver) {
-                if (EFFECT_HOOKS.has(property)) return unsupportedEffect;
-                const hook = Reflect.get(target, property, receiver);
-                if (STATE_HOOKS.has(property) && typeof hook === "function") {
-                  return (...args: unknown[]) => {
-                    const pair = Reflect.apply(hook, target, args) as [unknown, unknown];
-                    return [pair[0], unsupportedStateUpdate];
-                  };
-                }
-                return hook;
-              },
-            });
-    },
-  });
-  return () => {
-    if (descriptor) Object.defineProperty(holder, "H", descriptor);
-    else {
-      delete (holder as { H?: unknown }).H;
-      holder.H = current;
-    }
-    evaluatorOwnsDispatcher = false;
-  };
-}
-
-function append(parent: { children: HostChild[] }, child: HostChild): void {
-  const previousIndex = parent.children.indexOf(child);
-  if (previousIndex >= 0) parent.children.splice(previousIndex, 1);
-  parent.children.push(child);
-}
-
-function insertBefore(parent: { children: HostChild[] }, child: HostChild, before: HostChild): void {
-  const previousIndex = parent.children.indexOf(child);
-  if (previousIndex >= 0) parent.children.splice(previousIndex, 1);
-  const index = parent.children.indexOf(before);
-  parent.children.splice(index < 0 ? parent.children.length : index, 0, child);
-}
-
-function remove(parent: { children: HostChild[] }, child: HostChild): void {
-  const index = parent.children.indexOf(child);
-  if (index >= 0) parent.children.splice(index, 1);
-}
-
-const hostContext = Object.freeze({});
-let updatePriority: ReactReconciler.EventPriority = NoEventPriority;
-const reconciler = ReactReconciler<
-  string,
-  Record<string, unknown>,
-  EvaluationContainer,
-  HostInstance,
-  TextInstance,
-  never,
-  never,
-  never,
-  never,
-  HostChild,
-  typeof hostContext,
-  never,
-  ReturnType<typeof setTimeout>,
-  -1,
-  null,
-  null,
-  never,
-  never,
-  never,
-  never
->({
-  rendererVersion: React.version,
-  rendererPackageName: "@pptx-ui/react",
-  extraDevToolsConfig: null,
-  bindToConsole: (_method, args) => () => console.log(...args),
-  NotPendingTransition: null,
-  HostTransitionContext: React.createContext(null),
-  setCurrentUpdatePriority: (priority) => {
-    updatePriority = priority;
-  },
-  getCurrentUpdatePriority: () => updatePriority,
-  resolveUpdatePriority: () => updatePriority || DefaultEventPriority,
-  resetFormInstance: () => undefined,
-  requestPostPaintCallback: (callback) => queueMicrotask(() => callback(performance.now())),
-  shouldAttemptEagerTransition: () => false,
-  trackSchedulerEvent: () => undefined,
-  resolveEventType: () => null,
-  resolveEventTimeStamp: () => -1,
-  maySuspendCommit: () => false,
-  maySuspendCommitOnUpdate: () => false,
-  maySuspendCommitInSyncRender: () => false,
-  preloadInstance: () => true,
-  startSuspendingCommit: () => null,
-  suspendInstance: () => undefined,
-  suspendOnActiveViewTransition: () => undefined,
-  waitForCommitToBeReady: () => null,
-  getSuspendedCommitReason: () => null,
-  supportsMutation: true,
-  supportsPersistence: false,
-  supportsHydration: false,
-  isPrimaryRenderer: false,
-  warnsIfNotActing: false,
-  getRootHostContext: () => hostContext,
-  getChildHostContext: () => hostContext,
-  getPublicInstance: (instance) => instance,
-  createInstance: (type, props, _container, _context, handle) => createHostInstance(type, props, handle),
-  createTextInstance: (text) => ({ kind: "text", text }),
-  appendInitialChild: append,
-  finalizeInitialChildren: () => false,
-  shouldSetTextContent: () => false,
-  prepareForCommit: () => null,
-  resetAfterCommit: () => undefined,
-  preparePortalMount: () => undefined,
-  scheduleTimeout: setTimeout,
-  cancelTimeout: clearTimeout,
-  noTimeout: -1,
-  getInstanceFromNode: () => null,
-  beforeActiveInstanceBlur: () => undefined,
-  afterActiveInstanceBlur: () => undefined,
-  prepareScopeUpdate: () => undefined,
-  getInstanceFromScope: () => null,
-  detachDeletedInstance: () => undefined,
-  appendChild: append,
-  appendChildToContainer: append,
-  insertBefore,
-  insertInContainerBefore: insertBefore,
-  removeChild: remove,
-  removeChildFromContainer: remove,
-  clearContainer: (container) => container.children.splice(0, container.children.length),
-  commitUpdate: () => undefined,
-  commitTextUpdate: (instance, _oldText, newText) => {
-    instance.text = newText;
-  },
-  resetTextContent: () => undefined,
-  hideInstance: () => undefined,
-  hideTextInstance: () => undefined,
-  unhideInstance: () => undefined,
-  unhideTextInstance: () => undefined,
-});
-
 export const reactTreeEvaluator: ReactTreeEvaluator = Object.freeze({
   evaluate(element: ReactElement) {
-    const container: EvaluationContainer = { children: [] };
-    const renderErrors: unknown[] = [];
-    const recordError = (error: unknown) => {
-      renderErrors.push(error);
-    };
-    const restoreDispatcher = guardUnsupportedHooks();
-    let root: ReturnType<typeof reconciler.createContainer> | undefined;
-    let committed = false;
-    let result: RawElement | undefined;
-    let failure: unknown;
+    const session = new EvaluationSession();
     try {
-      root = reconciler.createContainer(
-        container,
-        ConcurrentRoot,
-        null,
-        false,
-        null,
-        "pptx-ui-",
-        recordError,
-        recordError,
-        recordError,
-        () => undefined,
-        null,
-      );
-      reconciler.updateContainerSync(element, root, null, () => {
-        committed = true;
-      });
-      reconciler.flushSyncWork();
-      if (renderErrors.length > 0) throw renderErrors[0];
-      if (!committed) throw new Error("Asynchronous React rendering is not supported while compiling presentations.");
-      result = finalizeContainer(container);
+      const wrapped = wrapNode(element, session, undefined, undefined);
+      renderToStaticMarkup(wrapped);
+      return finalizeSession(session);
     } catch (error) {
-      failure = error;
-    } finally {
-      try {
-        if (root) {
-          reconciler.updateContainerSync(null, root, null, null);
-          reconciler.flushSyncWork();
-        }
-      } catch (cleanupError) {
-        if (failure === undefined) failure = cleanupError;
-      } finally {
-        restoreDispatcher();
-      }
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Unable to evaluate React presentation. ${message}`, { cause: error });
     }
-    if (failure !== undefined) {
-      const message = failure instanceof Error ? failure.message : String(failure);
-      throw new Error(`Unable to evaluate React presentation. ${message}`, { cause: failure });
-    }
-    if (!result) throw new Error("Unable to evaluate React presentation. The evaluator produced no deck.");
-    return result;
   },
 });

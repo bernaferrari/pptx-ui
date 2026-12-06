@@ -1,8 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
 import { chmod, lstat, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-import { createRequire } from "node:module";
-import type TypeScript from "@typescript/typescript6";
+import {
+  SyntaxKind,
+  type ArrayLiteralExpression,
+  type Expression,
+  type JsxAttribute,
+  type JsxElement,
+  type JsxOpeningLikeElement,
+  type JsxSelfClosingElement,
+  type Node,
+  type SourceFile,
+} from "typescript/ast";
+import * as ast from "typescript/ast/is";
+import { createFileSystem } from "typescript/fs";
+import { API, flattenDiagnosticMessage, JsxEmit } from "typescript/sync";
 import {
   validateSourceMapSpec,
   type DeckOperation,
@@ -15,10 +27,6 @@ import {
   type SourceMapEntry,
   type SourceMapSpec,
 } from "@pptx-ui/core";
-
-// Rendering workers also import the Node entry point. Load the compiler only on a source edit.
-const require = createRequire(import.meta.url);
-let ts: typeof TypeScript;
 
 export type WritebackUnsupportedReason =
   | "NO_SOURCE_MAPPING"
@@ -72,8 +80,8 @@ export interface AnalyzeTsxWritebackInput {
 }
 
 interface TargetElement {
-  readonly node: TypeScript.JsxElement | TypeScript.JsxSelfClosingElement;
-  readonly opening: TypeScript.JsxOpeningLikeElement;
+  readonly node: JsxElement | JsxSelfClosingElement;
+  readonly opening: JsxOpeningLikeElement;
   readonly idKind: "static" | "dynamic" | "missing";
   readonly id?: string;
   readonly primitive?: PrimitiveType;
@@ -84,6 +92,10 @@ const primitiveByImport = Object.freeze({
   Slide: "slide",
   ThemeProvider: "theme",
   Box: "box",
+  Row: "box",
+  Column: "box",
+  Stack: "box",
+  Grid: "box",
   Text: "text",
   Shape: "shape",
   Line: "line",
@@ -111,52 +123,56 @@ function targetIdOf(operation: DeckOperation): string {
   return operation.type === "insert-child" ? operation.parentId : operation.targetId;
 }
 
-function importedPrimitives(sourceFile: TypeScript.SourceFile): Map<string, PrimitiveType> {
+const primitiveModules = new Set(["pptx-ui", "pptx-ui/jsx", "@pptx-ui/jsx", "@pptx-ui/react"]);
+
+function importedPrimitives(sourceFile: SourceFile): Map<string, PrimitiveType> {
   const imports = new Map<string, PrimitiveType>();
   for (const statement of sourceFile.statements) {
     if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.moduleSpecifier.text !== "@pptx-ui/jsx" ||
+      !ast.isImportDeclaration(statement) ||
+      !ast.isStringLiteral(statement.moduleSpecifier) ||
+      !primitiveModules.has(statement.moduleSpecifier.text) ||
+      statement.importClause?.phaseModifier === SyntaxKind.TypeKeyword ||
       !statement.importClause?.namedBindings ||
-      !ts.isNamedImports(statement.importClause.namedBindings)
+      !ast.isNamedImports(statement.importClause.namedBindings)
     )
       continue;
     for (const specifier of statement.importClause.namedBindings.elements) {
+      if (specifier.isTypeOnly) continue;
       const imported = specifier.propertyName?.text ?? specifier.name.text;
       const primitive = primitiveByImport[imported as keyof typeof primitiveByImport];
-      if (primitive) imports.set(specifier.name.text, primitive);
+      if (Object.hasOwn(primitiveByImport, imported) && primitive) imports.set(specifier.name.text, primitive);
     }
   }
   return imports;
 }
 
-function staticId(opening: TypeScript.JsxOpeningLikeElement): { kind: TargetElement["idKind"]; value?: string } {
+function staticId(opening: JsxOpeningLikeElement): { kind: TargetElement["idKind"]; value?: string } {
   const id = opening.attributes.properties.find(
-    (property): property is TypeScript.JsxAttribute =>
-      ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === "id",
+    (property): property is JsxAttribute =>
+      ast.isJsxAttribute(property) && ast.isIdentifier(property.name) && property.name.text === "id",
   );
   if (!id) return { kind: "missing" };
   if (!id.initializer) return { kind: "dynamic" };
-  if (ts.isStringLiteral(id.initializer)) return { kind: "static", value: id.initializer.text };
+  if (ast.isStringLiteral(id.initializer)) return { kind: "static", value: id.initializer.text };
   if (
-    ts.isJsxExpression(id.initializer) &&
+    ast.isJsxExpression(id.initializer) &&
     id.initializer.expression &&
-    ts.isStringLiteral(id.initializer.expression)
+    ast.isStringLiteral(id.initializer.expression)
   ) {
     return { kind: "static", value: id.initializer.expression.text };
   }
   return { kind: "dynamic" };
 }
 
-function collectTargets(sourceFile: TypeScript.SourceFile): TargetElement[] {
+function collectTargets(sourceFile: SourceFile): TargetElement[] {
   const primitives = importedPrimitives(sourceFile);
   const targets: TargetElement[] = [];
-  function visit(node: TypeScript.Node): void {
-    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+  function visit(node: Node): void {
+    if (ast.isJsxElement(node) || ast.isJsxSelfClosingElement(node)) {
+      const opening = ast.isJsxElement(node) ? node.openingElement : node;
       const id = staticId(opening);
-      const tag = ts.isIdentifier(opening.tagName) ? opening.tagName.text : undefined;
+      const tag = ast.isIdentifier(opening.tagName) ? opening.tagName.text : undefined;
       const primitive = tag === undefined ? undefined : primitives.get(tag);
       const target: TargetElement = {
         node,
@@ -167,13 +183,13 @@ function collectTargets(sourceFile: TypeScript.SourceFile): TargetElement[] {
       };
       targets.push(target);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(sourceFile);
   return targets;
 }
 
-function mappedPosition(sourceFile: TypeScript.SourceFile, entry: SourceMapEntry): number | undefined {
+function mappedPosition(sourceFile: SourceFile, entry: SourceMapEntry): number | undefined {
   const location = entry.invocation ?? entry.authored;
   if (!location) return undefined;
   try {
@@ -185,7 +201,7 @@ function mappedPosition(sourceFile: TypeScript.SourceFile, entry: SourceMapEntry
 
 function findTarget(
   targets: readonly TargetElement[],
-  sourceFile: TypeScript.SourceFile,
+  sourceFile: SourceFile,
   id: string,
   entry: SourceMapEntry,
 ): TargetElement | UnsupportedWritebackAnalysis {
@@ -219,10 +235,7 @@ type Literal = {
   readonly oldText: string;
 };
 
-function literalInitializer(
-  attribute: TypeScript.JsxAttribute,
-  sourceFile: TypeScript.SourceFile,
-): Literal | undefined {
+function literalInitializer(attribute: JsxAttribute, sourceFile: SourceFile): Literal | undefined {
   const initializer = attribute.initializer;
   if (!initializer) {
     return {
@@ -232,7 +245,7 @@ function literalInitializer(
       oldText: attribute.getText(sourceFile),
     };
   }
-  if (ts.isStringLiteral(initializer)) {
+  if (ast.isStringLiteral(initializer)) {
     return {
       value: initializer.text,
       start: initializer.getStart(sourceFile),
@@ -240,9 +253,9 @@ function literalInitializer(
       oldText: initializer.getText(sourceFile),
     };
   }
-  if (!ts.isJsxExpression(initializer) || !initializer.expression) return undefined;
+  if (!ast.isJsxExpression(initializer) || !initializer.expression) return undefined;
   const value = initializer.expression;
-  if (ts.isStringLiteral(value)) {
+  if (ast.isStringLiteral(value)) {
     return {
       value: value.text,
       start: initializer.getStart(sourceFile),
@@ -250,7 +263,7 @@ function literalInitializer(
       oldText: initializer.getText(sourceFile),
     };
   }
-  if (ts.isNumericLiteral(value)) {
+  if (ast.isNumericLiteral(value)) {
     return {
       value: Number(value.text),
       start: initializer.getStart(sourceFile),
@@ -258,9 +271,22 @@ function literalInitializer(
       oldText: initializer.getText(sourceFile),
     };
   }
-  if (value.kind === ts.SyntaxKind.TrueKeyword || value.kind === ts.SyntaxKind.FalseKeyword) {
+  if (
+    ast.isPrefixUnaryExpression(value) &&
+    (value.operator === SyntaxKind.MinusToken || value.operator === SyntaxKind.PlusToken) &&
+    ast.isNumericLiteral(value.operand)
+  ) {
+    const magnitude = Number(value.operand.text);
     return {
-      value: value.kind === ts.SyntaxKind.TrueKeyword,
+      value: value.operator === SyntaxKind.MinusToken ? -magnitude : magnitude,
+      start: initializer.getStart(sourceFile),
+      end: initializer.getEnd(),
+      oldText: initializer.getText(sourceFile),
+    };
+  }
+  if (value.kind === SyntaxKind.TrueKeyword || value.kind === SyntaxKind.FalseKeyword) {
+    return {
+      value: value.kind === SyntaxKind.TrueKeyword,
       start: initializer.getStart(sourceFile),
       end: initializer.getEnd(),
       oldText: initializer.getText(sourceFile),
@@ -281,13 +307,13 @@ function encodedLiteral(value: string | number | boolean): string {
   return `{${typeof value === "string" ? JSON.stringify(value) : String(value)}}`;
 }
 
-function importedComponentNames(sourceFile: TypeScript.SourceFile, component: string): Set<string> {
+function importedComponentNames(sourceFile: SourceFile, component: string): Set<string> {
   const names = new Set<string>();
   for (const statement of sourceFile.statements) {
     if (
-      !ts.isImportDeclaration(statement) ||
+      !ast.isImportDeclaration(statement) ||
       !statement.importClause?.namedBindings ||
-      !ts.isNamedImports(statement.importClause.namedBindings)
+      !ast.isNamedImports(statement.importClause.namedBindings)
     )
       continue;
     for (const specifier of statement.importClause.namedBindings.elements) {
@@ -297,20 +323,27 @@ function importedComponentNames(sourceFile: TypeScript.SourceFile, component: st
   return names;
 }
 
-function literalExpressionValue(value: TypeScript.Expression): PatternLiteralValue | undefined {
-  if (ts.isStringLiteral(value)) return value.text;
-  if (ts.isNumericLiteral(value)) return Number(value.text);
-  if (value.kind === ts.SyntaxKind.TrueKeyword) return true;
-  if (value.kind === ts.SyntaxKind.FalseKeyword) return false;
+function literalExpressionValue(value: Expression): PatternLiteralValue | undefined {
+  if (ast.isStringLiteral(value) || ast.isNoSubstitutionTemplateLiteral(value)) return value.text;
+  if (
+    ast.isPrefixUnaryExpression(value) &&
+    value.operator === SyntaxKind.MinusToken &&
+    ast.isNumericLiteral(value.operand)
+  ) {
+    return -Number(value.operand.text);
+  }
+  if (ast.isNumericLiteral(value)) return Number(value.text);
+  if (value.kind === SyntaxKind.TrueKeyword) return true;
+  if (value.kind === SyntaxKind.FalseKeyword) return false;
   return undefined;
 }
 
-function literalObject(value: TypeScript.Expression): Record<string, PatternLiteralValue> | undefined {
-  if (!ts.isObjectLiteralExpression(value)) return undefined;
-  const output: Record<string, PatternLiteralValue> = {};
+function literalObject(value: Expression): Record<string, PatternLiteralValue> | undefined {
+  if (!ast.isObjectLiteralExpression(value)) return undefined;
+  const output: Record<string, PatternLiteralValue> = Object.create(null);
   for (const property of value.properties) {
-    if (!ts.isPropertyAssignment(property)) return undefined;
-    const name = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? property.name.text : undefined;
+    if (!ast.isPropertyAssignment(property)) return undefined;
+    const name = ast.isIdentifier(property.name) || ast.isStringLiteral(property.name) ? property.name.text : undefined;
     const item = literalExpressionValue(property.initializer);
     if (name === undefined || item === undefined || Object.hasOwn(output, name)) return undefined;
     output[name] = item;
@@ -323,22 +356,22 @@ function literalArrayAttribute(
   prop: string,
 ):
   | {
-      readonly attribute: TypeScript.JsxAttribute;
-      readonly array: TypeScript.ArrayLiteralExpression;
+      readonly attribute: JsxAttribute;
+      readonly array: ArrayLiteralExpression;
       readonly items: Record<string, PatternLiteralValue>[];
     }
   | undefined {
   const attributes = target.opening.attributes.properties.filter(
-    (property): property is TypeScript.JsxAttribute =>
-      ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === prop,
+    (property): property is JsxAttribute =>
+      ast.isJsxAttribute(property) && ast.isIdentifier(property.name) && property.name.text === prop,
   );
   if (attributes.length !== 1) return undefined;
   const initializer = attributes[0]!.initializer;
   if (
     !initializer ||
-    !ts.isJsxExpression(initializer) ||
+    !ast.isJsxExpression(initializer) ||
     !initializer.expression ||
-    !ts.isArrayLiteralExpression(initializer.expression)
+    !ast.isArrayLiteralExpression(initializer.expression)
   )
     return undefined;
   const items = initializer.expression.elements.map((element) => literalObject(element));
@@ -363,13 +396,17 @@ function equalPatternValue(left: unknown, right: unknown): boolean {
 
 function encodePatternObject(item: Readonly<Record<string, PatternLiteralValue>>): string {
   return `{ ${Object.entries(item)
-    .map(([key, value]) => `${key}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`)
+    .map(([key, value]) => {
+      const encodedKey =
+        key === "__proto__" ? `[${JSON.stringify(key)}]` : /^[$A-Z_a-z][$\w]*$/u.test(key) ? key : JSON.stringify(key);
+      return `${encodedKey}: ${typeof value === "string" ? JSON.stringify(value) : String(value)}`;
+    })
     .join(", ")} }`;
 }
 
 function analyzePatternWriteback(
   input: AnalyzeTsxWritebackInput,
-  sourceFile: TypeScript.SourceFile,
+  sourceFile: SourceFile,
   targets: readonly TargetElement[],
   currentHash: string,
   adapter: PatternSourceEditAdapter,
@@ -383,7 +420,7 @@ function analyzePatternWriteback(
   if (candidates.length !== 1)
     return unsupported("AMBIGUOUS_TARGET", `No unique ${adapter.component} invocation has id ${plan.invocationId}.`);
   const target = candidates[0]!;
-  const tag = ts.isIdentifier(target.opening.tagName) ? target.opening.tagName.text : undefined;
+  const tag = ast.isIdentifier(target.opening.tagName) ? target.opening.tagName.text : undefined;
   if (!tag || !componentNames.has(tag))
     return unsupported("COMPONENT_BOUNDARY", `Mapped invocation is not an imported ${adapter.component}.`);
   if (hasSpread(target))
@@ -399,8 +436,8 @@ function analyzePatternWriteback(
       continue;
     }
     const attributes = target.opening.attributes.properties.filter(
-      (property): property is TypeScript.JsxAttribute =>
-        ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === edit.prop,
+      (property): property is JsxAttribute =>
+        ast.isJsxAttribute(property) && ast.isIdentifier(property.name) && property.name.text === edit.prop,
     );
     if (attributes.length !== 1)
       return unsupported("AMBIGUOUS_TARGET", `Invocation prop ${edit.prop} must exist exactly once.`, {
@@ -470,7 +507,12 @@ function analyzePatternWriteback(
       description: `Update adapter-owned ${adapter.component} ${prop} literal`,
     });
   }
-  const ordered = edits.sort((left, right) => left.start - right.start);
+  const ordered = edits.sort((left, right) => left.start - right.start || left.end - right.end);
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index]!.start < ordered[index - 1]!.end) {
+      return unsupported("AMBIGUOUS_TARGET", "DeckPatch produces overlapping source edits.");
+    }
+  }
   return {
     supported: true,
     file: input.relativeFile,
@@ -480,15 +522,15 @@ function analyzePatternWriteback(
   };
 }
 
-function textLiteral(target: TargetElement, sourceFile: TypeScript.SourceFile): Literal | UnsupportedWritebackAnalysis {
-  if (!ts.isJsxElement(target.node)) return unsupported("NON_LITERAL", "A self-closing <Text> has no literal child.");
+function textLiteral(target: TargetElement, sourceFile: SourceFile): Literal | UnsupportedWritebackAnalysis {
+  if (!ast.isJsxElement(target.node)) return unsupported("NON_LITERAL", "A self-closing <Text> has no literal child.");
   const meaningful = target.node.children.filter(
-    (child) => !(ts.isJsxText(child) && child.getText(sourceFile).trim().length === 0),
+    (child) => !(ast.isJsxText(child) && child.getText(sourceFile).trim().length === 0),
   );
   if (meaningful.length !== 1)
     return unsupported("NON_LITERAL", "<Text> must have exactly one string or number literal child.");
   const child = meaningful[0]!;
-  if (ts.isJsxText(child)) {
+  if (ast.isJsxText(child)) {
     const oldText = child.getText(sourceFile);
     if (/\r|\n/u.test(oldText))
       return unsupported(
@@ -497,10 +539,10 @@ function textLiteral(target: TargetElement, sourceFile: TypeScript.SourceFile): 
       );
     return { value: oldText, start: child.getStart(sourceFile), end: child.getEnd(), oldText };
   }
-  if (!ts.isJsxExpression(child) || !child.expression)
+  if (!ast.isJsxExpression(child) || !child.expression)
     return unsupported("NON_LITERAL", "<Text> child is an expression, not a literal.");
   const value = child.expression;
-  if (ts.isStringLiteral(value)) {
+  if (ast.isStringLiteral(value)) {
     return {
       value: value.text,
       start: child.getStart(sourceFile),
@@ -508,9 +550,22 @@ function textLiteral(target: TargetElement, sourceFile: TypeScript.SourceFile): 
       oldText: child.getText(sourceFile),
     };
   }
-  if (ts.isNumericLiteral(value)) {
+  if (ast.isNumericLiteral(value)) {
     return {
       value: Number(value.text),
+      start: child.getStart(sourceFile),
+      end: child.getEnd(),
+      oldText: child.getText(sourceFile),
+    };
+  }
+  if (
+    ast.isPrefixUnaryExpression(value) &&
+    (value.operator === SyntaxKind.MinusToken || value.operator === SyntaxKind.PlusToken) &&
+    ast.isNumericLiteral(value.operand)
+  ) {
+    const magnitude = Number(value.operand.text);
+    return {
+      value: value.operator === SyntaxKind.MinusToken ? -magnitude : magnitude,
       start: child.getStart(sourceFile),
       end: child.getEnd(),
       oldText: child.getText(sourceFile),
@@ -520,47 +575,50 @@ function textLiteral(target: TargetElement, sourceFile: TypeScript.SourceFile): 
 }
 
 function hasSpread(target: TargetElement): boolean {
-  return target.opening.attributes.properties.some((property) => ts.isJsxSpreadAttribute(property));
+  return target.opening.attributes.properties.some((property) => ast.isJsxSpreadAttribute(property));
 }
 
 /** Parses TSX without importing or executing it and returns exact, bounded literal edits. */
 export function analyzeTsxWriteback(input: AnalyzeTsxWritebackInput): WritebackAnalysis {
-  return prepareAnalysis(input)(input.patch);
+  return analyzeTsxPatches(input, [input.patch])[0]!;
 }
 
-// Inspecting a slide evaluates independent edits against the same source snapshot.
-function prepareAnalysis(input: Omit<AnalyzeTsxWritebackInput, "patch">): (patch: DeckPatch) => WritebackAnalysis {
+// Inspecting a slide evaluates independent edits against one parsed source snapshot.
+function analyzeTsxPatches(
+  input: Omit<AnalyzeTsxWritebackInput, "patch">,
+  patches: readonly DeckPatch[],
+): WritebackAnalysis[] {
   try {
     validateSourceMapSpec(input.sourceMap, input.document);
   } catch (error) {
-    return () => unsupported("REVISION_MISMATCH", error instanceof Error ? error.message : String(error));
+    return patches.map(() => unsupported("REVISION_MISMATCH", error instanceof Error ? error.message : String(error)));
   }
   const currentHash = sha256(input.sourceText);
-  ts ??= require("@typescript/typescript6") as typeof TypeScript;
-  const sourceFile = ts.createSourceFile(
-    input.relativeFile,
-    input.sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  const parseDiagnostics =
-    (sourceFile as TypeScript.SourceFile & { readonly parseDiagnostics?: readonly TypeScript.Diagnostic[] })
-      .parseDiagnostics ?? [];
-  const parseError = parseDiagnostics[0];
+  const file = "/deck.tsx";
+  using compiler = new API();
+  using snapshot = compiler.createSnapshot({
+    fileSystem: createFileSystem([[file, input.sourceText]]),
+    createPrograms: [
+      { rootFiles: [file], compilerOptions: { jsx: JsxEmit.Preserve, noResolve: true, noLib: true, types: [] } },
+    ],
+  });
+  const program = snapshot.operation.createdPrograms[0];
+  const parseError = program.getSyntacticDiagnostics(file)[0];
+  const sourceFile = program.getSourceFile(file);
+  if (!sourceFile) throw new Error("TypeScript could not read the source snapshot.");
   const targets = parseError ? [] : collectTargets(sourceFile);
-  return (patch) => {
+  return patches.map((patch) => {
     if (patch.baseRevision && patch.baseRevision !== input.document.provenance.revision) {
       return unsupported("REVISION_MISMATCH", "DeckPatch baseRevision does not match the analyzed DeckSpec revision.");
     }
-    if (parseError) return unsupported("PARSE_ERROR", ts.flattenDiagnosticMessageText(parseError.messageText, "\n"));
+    if (parseError) return unsupported("PARSE_ERROR", flattenDiagnosticMessage(parseError, "\n"));
     return analyzePreparedPatch({ ...input, patch }, sourceFile, targets, currentHash);
-  };
+  });
 }
 
 function analyzePreparedPatch(
   input: AnalyzeTsxWritebackInput,
-  sourceFile: TypeScript.SourceFile,
+  sourceFile: SourceFile,
   targets: readonly TargetElement[],
   currentHash: string,
 ): WritebackAnalysis {
@@ -694,8 +752,8 @@ function analyzePreparedPatch(
           );
         }
         const matching = target.opening.attributes.properties.filter(
-          (property): property is TypeScript.JsxAttribute =>
-            ts.isJsxAttribute(property) && ts.isIdentifier(property.name) && property.name.text === key,
+          (property): property is JsxAttribute =>
+            ast.isJsxAttribute(property) && ast.isIdentifier(property.name) && property.name.text === key,
         );
         if (matching.length !== 1)
           return unsupported("AMBIGUOUS_TARGET", `Prop ${key} must exist exactly once on ${nodeId}.`, {
@@ -773,6 +831,7 @@ export interface TsxWritebackServiceOptions {
 }
 
 interface PendingAnalysis {
+  readonly expiresAt: number;
   readonly analysis: SupportedWritebackAnalysis;
   readonly sourceText: string;
   readonly nextText: string;
@@ -856,13 +915,27 @@ export class TsxWritebackService {
     if (!analysis.supported) return analysis;
     const nextText = applyTsxTextEdits(sourceText, analysis.edits);
     const token = randomBytes(24).toString("base64url");
-    this.#pending.set(token, { analysis, sourceText, nextText });
+    const now = Date.now();
+    for (const [pendingToken, pending] of this.#pending) {
+      if (pending.expiresAt <= now) this.#pending.delete(pendingToken);
+    }
+    if (this.#pending.size >= 64) this.#pending.delete(this.#pending.keys().next().value!);
+    this.#pending.set(token, { analysis, sourceText, nextText, expiresAt: now + 15 * 60_000 });
     return Object.freeze({ ...analysis, token, diff: unifiedDiff(input.relativeFile, sourceText, nextText) });
+  }
+
+  async analyzePatches(
+    input: Omit<AnalyzeTsxWritebackInput, "sourceText" | "patch">,
+    patches: readonly DeckPatch[],
+  ): Promise<WritebackAnalysis[]> {
+    const file = await this.#resolveFile(input.relativeFile);
+    return analyzeTsxPatches({ ...input, sourceText: await readFile(file, "utf8") }, patches);
   }
 
   async prepareAnalysis(input: Omit<AnalyzeTsxWritebackInput, "sourceText" | "patch">) {
     const file = await this.#resolveFile(input.relativeFile);
-    return prepareAnalysis({ ...input, sourceText: await readFile(file, "utf8") });
+    const sourceText = await readFile(file, "utf8");
+    return (patch: DeckPatch) => analyzeTsxWriteback({ ...input, sourceText, patch });
   }
 
   async analyze(input: Omit<AnalyzeTsxWritebackInput, "sourceText">): Promise<WritebackAnalysis> {
@@ -876,8 +949,9 @@ export class TsxWritebackService {
     { readonly applied: true; readonly fileHash: string } | { readonly applied: false; readonly cancelled: true }
   > {
     const pending = this.#pending.get(token);
-    if (!pending) throw new Error("TSX write-back analysis token is invalid or already used.");
     this.#pending.delete(token);
+    if (!pending || pending.expiresAt <= Date.now())
+      throw new Error("TSX write-back analysis token is invalid, expired, or already used.");
     if (!confirmed) return { applied: false, cancelled: true };
     const file = await this.#resolveFile(pending.analysis.file);
     const current = await readFile(file, "utf8");

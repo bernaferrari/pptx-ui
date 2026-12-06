@@ -34,7 +34,7 @@ This document records the scope completed in the architecture alpha. It is a del
 
 - Added a zero-dependency automatic JSX runtime.
 - Added rows, columns, stacks and a deterministic semantic grid.
-- Added a React 18.3 element-tree adapter. Its current private synchronous
+- Added a React 18.3 element-tree adapter. Its first private synchronous
   evaluator supports pure components, fragments, memo, forwardRef, context, and
   render-time hooks; effects, Suspense, class components, and async components
   fail explicitly.

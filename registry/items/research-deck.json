@@ -34,7 +34,7 @@
     },
     {
       "path": "../../examples/research-deck/assets/compatibility-mark.svg",
-      "target": "src/presentation/assets/compatibility-mark.svg",
+      "target": "assets/compatibility-mark.svg",
       "type": "registry:example"
     }
   ],

@@ -5,7 +5,7 @@ Copy a slide pattern and its dependencies into your project so you can edit thei
 ```js
 import { installFromRegistry } from "@pptx-ui/registry";
 
-const plan = await installFromRegistry("registry/registry.json", "metric-grid", {
+const plan = await installFromRegistry("./my-registry/index.json", "metric-grid", {
   projectRoot: process.cwd(),
   dryRun: true,
 });

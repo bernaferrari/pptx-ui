@@ -81,8 +81,8 @@ PowerPoint, Google Slides and Keynote results must be recorded as unverified unt
 ## Required commands
 
 ```bash
-npm run bootstrap:local
-npm run verify
+pnpm bootstrap:local
+pnpm verify
 ```
 
 Before changing architecture, add or update an ADR in `docs/decisions`.

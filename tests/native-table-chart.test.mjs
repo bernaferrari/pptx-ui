@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Chart, Deck, Slide, Table } from "@pptx-ui/jsx";
@@ -65,9 +65,10 @@ function objectNames(slideXml) {
   return [...slideXml.matchAll(/name="([^"]+)"/gu)].map((match) => match[1]);
 }
 
-test("native table and chart are written as editable OOXML objects with semantic names", async () => {
+test("native table and chart are written as editable OOXML objects with semantic names", async (t) => {
   const source = dataDeck();
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-native-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const outputPath = join(dir, "table-chart.pptx");
   const result = await renderPresentation(source, {
     outputPath,
@@ -98,6 +99,7 @@ test("native table and chart are written as editable OOXML objects with semantic
 test("structural PPTX golden: content types, relationships, series and cell text", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
   const dir = await mkdtemp(join(tmpdir(), "pptx-ui-golden-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const firstPath = join(dir, "golden.pptx");
   const secondPath = join(dir, "golden-2.pptx");
   const first = await renderPresentation(dataDeck(), {
@@ -180,8 +182,9 @@ test("structural PPTX golden: content types, relationships, series and cell text
   assert.match(html, /data-font-size="12"/u);
 });
 
-test("strict builds catch table columns wider than their resolved frame", async () => {
+test("strict builds catch table columns wider than their resolved frame", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "table-column-fit-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const source = (widths) =>
     Deck({
       id: "museum",
@@ -204,8 +207,9 @@ test("strict builds catch table columns wider than their resolved frame", async 
   }
 });
 
-test("declared column widths that total less than the frame stretch to fill it in PPTX", async () => {
+test("declared column widths that total less than the frame stretch to fill it in PPTX", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "table-column-stretch-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
   const outputPath = join(dir, "stretch.pptx");
   await renderPresentation(
     Deck({

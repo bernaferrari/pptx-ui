@@ -1,8 +1,9 @@
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import JSZip from "jszip";
@@ -52,8 +53,12 @@ function sourceDocument() {
   );
 }
 
+const tempDirs = [];
+test.after(() => Promise.all(tempDirs.map((directory) => rm(directory, { recursive: true, force: true }))));
+
 async function fixture(options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-owned-"));
+  tempDirs.push(directory);
   const outputPath = join(directory, options.owned === false ? "foreign.pptx" : "owned.pptx");
   const document = sourceDocument();
   const result = await renderPresentation(document, {
@@ -367,10 +372,22 @@ test("LibreOffice save preservation is probed without expanding the arbitrary-PP
   }
   const { outputPath, directory } = await fixture();
   const converted = join(directory, "libreoffice");
-  const result = spawnSync(executable, ["--headless", "--convert-to", "pptx", "--outdir", converted, outputPath], {
-    encoding: "utf8",
-    timeout: 90_000,
-  });
+  const result = spawnSync(
+    executable,
+    [
+      `-env:UserInstallation=${pathToFileURL(join(converted, "profile")).href}`,
+      "--headless",
+      "--convert-to",
+      "pptx",
+      "--outdir",
+      converted,
+      outputPath,
+    ],
+    {
+      encoding: "utf8",
+      timeout: 90_000,
+    },
+  );
   if (result.status !== 0) {
     t.skip(`LibreOffice conversion unavailable in this environment: ${result.stderr}`);
     return;

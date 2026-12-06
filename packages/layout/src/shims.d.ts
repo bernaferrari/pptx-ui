@@ -50,6 +50,7 @@ declare module "yoga-layout/load" {
     setMinHeightPercent(value: number | undefined): void;
     setMinWidth(value: number | `${number}%` | undefined): void;
     setMinWidthPercent(value: number | undefined): void;
+    setBorder(edge: number, value: number): void;
     setPadding(edge: number, value: number | `${number}%` | undefined): void;
     setPosition(edge: number, value: number | `${number}%` | undefined): void;
     setPositionPercent(edge: number, value: number | undefined): void;

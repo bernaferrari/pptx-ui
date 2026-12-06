@@ -25,14 +25,7 @@ import type {
   ThemeScopeProps,
 } from "@pptx-ui/core";
 import { createElement as createPptxElement } from "@pptx-ui/jsx";
-import {
-  REACT_PRIMITIVE_HOST_TYPE,
-  REACT_PRIMITIVE_PROP,
-  REACT_SEMANTIC_PROPS_PROP,
-  reactTreeEvaluator,
-  sanitizeReactSource,
-  unsupportedHtmlElement,
-} from "./evaluator.js";
+import { reactTreeEvaluator, sanitizeReactSource, unsupportedHtmlElement } from "./evaluator.js";
 
 const HOST = Symbol.for("pptx-ui.react-host");
 const REACT_FRAGMENT = Symbol.for("react.fragment");
@@ -56,12 +49,8 @@ export type ReactHostComponent<Props extends object> = ((props: Props & { childr
 
 function host<Props extends object>(primitive: PrimitiveType, displayName: string): ReactHostComponent<Props> {
   const component = ((props: Props & { children?: ReactNode }) => {
-    const children = (props as { children?: ReactNode }).children;
-    return createElement(
-      REACT_PRIMITIVE_HOST_TYPE,
-      { [REACT_PRIMITIVE_PROP]: primitive, [REACT_SEMANTIC_PROPS_PROP]: props },
-      children,
-    );
+    const { children, ...rest } = props as Record<string, unknown>;
+    return createElement(component as never, rest as never, children as ReactNode);
   }) as unknown as ReactHostComponent<Props>;
   Object.defineProperty(component, HOST, { value: primitive, enumerable: false });
   Object.defineProperty(component, "displayName", { value: displayName, enumerable: true });
@@ -377,9 +366,10 @@ function finalize(converted: RawChild): RawElement {
 /**
  * Converts a React element tree into the semantic PPTX UI tree.
  *
- * Real React elements are evaluated with the package's private, synchronous
- * in-memory host adapter, so the supported hooks and context can run. Plain
- * element-like objects still use the lightweight expander and cannot run hooks.
+ * Real React elements are evaluated synchronously through React's public
+ * `react-dom/server` static renderer, so supported hooks and context run
+ * without touching React private internals. Plain element-like objects use
+ * the lightweight expander and cannot run hooks.
  */
 export function renderReactTree(element: unknown): RawElement {
   if (isPptxElement(element)) return element;

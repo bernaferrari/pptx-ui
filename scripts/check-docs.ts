@@ -9,6 +9,7 @@ async function markdownFiles(directory: string): Promise<string[]> {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = resolve(directory, entry.name);
+    if (entry.isSymbolicLink()) await stat(path);
     if (entry.isDirectory()) files.push(...(await markdownFiles(path)));
     else if (entry.isFile() && extname(entry.name) === ".md") files.push(path);
   }

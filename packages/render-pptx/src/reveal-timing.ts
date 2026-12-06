@@ -3,6 +3,15 @@ import type { LayoutNode, LayoutSlide } from "@pptx-ui/core";
 const onSlide = (event: string) => `<p:cond evt="${event}" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond>`;
 const start = (delay: string) => `<p:stCondLst><p:cond delay="${delay}"/></p:stCondLst>`;
 
+function decodeXmlAttribute(value: string): string {
+  return value
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+}
+
 export function applyRevealTiming(xml: string, slide: LayoutSlide): string {
   if (!slide.reveals?.length) return xml;
   const ids = new Map<string, string[]>();
@@ -10,13 +19,17 @@ export function applyRevealTiming(xml: string, slide: LayoutSlide): string {
     const name = /\bname="([^"]*)"/u.exec(match[0])?.[1];
     const id = /\bid="(\d+)"/u.exec(match[0])?.[1];
     if (name && id) {
-      const decoded = name
-        .replaceAll("&quot;", '"')
-        .replaceAll("&apos;", "'")
-        .replaceAll("&lt;", "<")
-        .replaceAll("&gt;", ">")
-        .replaceAll("&amp;", "&");
+      const decoded = decodeXmlAttribute(name);
       ids.set(decoded, [...(ids.get(decoded) ?? []), id]);
+    }
+  }
+  const groupIds = new Map<string, string[]>();
+  for (const match of xml.matchAll(/<p:nvGrpSpPr>\s*<p:cNvPr\b[^>]*>/gu)) {
+    const name = /\bname="([^"]*)"/u.exec(match[0])?.[1];
+    const id = /\bid="(\d+)"/u.exec(match[0])?.[1];
+    if (name && id) {
+      const decoded = decodeXmlAttribute(name);
+      groupIds.set(decoded, [...(groupIds.get(decoded) ?? []), id]);
     }
   }
   const nodes = new Map<string, LayoutNode>();
@@ -26,8 +39,13 @@ export function applyRevealTiming(xml: string, slide: LayoutSlide): string {
   }
   slide.nodes.forEach(index);
   function shapeIds(node: LayoutNode): string[] {
+    const opacity = Number.isFinite(node.style.opacity) ? Math.max(0, Math.min(1, node.style.opacity!)) : 1;
+    const rotate = Number.isFinite(node.style.rotate) ? node.style.rotate! : 0;
+    const composite =
+      node.children.length > 0 || node.type === "table" || node.type === "chart" || node.type === "connector";
+    const group = groupIds.get(node.id);
+    if (group?.length && composite && (opacity !== 1 || rotate !== 0)) return group;
     const own = ids.get(node.id) ?? [];
-    if (own.length && node.children.length && (node.style.opacity ?? 1) !== 1) return own;
     return [
       ...own,
       ...(ids.get(node.id + "__surface") ?? []),

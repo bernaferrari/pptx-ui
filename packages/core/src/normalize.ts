@@ -68,6 +68,12 @@ function assertElement(value: RawChild, expected?: string, source?: SourceLocati
 function validateSpacing(element: RawElement): void {
   const { style } = element.props as { style?: BaseStyle };
   if (!style) return;
+  for (const property of ["borderWidth", "opacity", "rotate", "zIndex"] as const) {
+    const value = style[property];
+    if (value !== undefined && !Number.isFinite(value)) {
+      throw new AuthoringError(`style.${property} must be a finite number.`, located(element));
+    }
+  }
   for (const property of ["margin", "padding"] as const) {
     const value = style[property];
     if (value === undefined || Number.isFinite(value)) continue;
@@ -220,6 +226,13 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
         );
       }
       const style = textStyleFor(theme, role, props.style);
+      if (
+        props.style?.minFontSize !== undefined &&
+        style.fontSize !== undefined &&
+        style.fontSize < props.style.minFontSize
+      ) {
+        throw new AuthoringError("Text fontSize must be at least its explicit minFontSize.", located(child));
+      }
       if (style.textWrap !== undefined && style.textWrap !== "wrap" && style.textWrap !== "balance") {
         throw new AuthoringError(`Unknown textWrap "${style.textWrap}". Choose "wrap" or "balance".`, located(child));
       }
@@ -239,6 +252,8 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
     if (child.type === "shape") {
       const props = child.props as ShapeProps;
       assertClassNameResolved("Shape", props, child.source);
+      if (props.strokeWidth !== undefined && !(Number.isFinite(props.strokeWidth) && props.strokeWidth >= 0))
+        throw new AuthoringError("Shape strokeWidth must be a finite, non-negative number.", located(child));
       if (props.kind !== undefined && !SHAPE_KINDS.includes(props.kind)) {
         throw new AuthoringError(
           `Unknown Shape kind "${props.kind}". Supported kinds: ${SHAPE_KINDS.join(", ")}.`,
@@ -276,6 +291,8 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
     if (child.type === "line") {
       const props = child.props as LineProps;
       assertClassNameResolved("Line", props, child.source);
+      if (props.width !== undefined && !(Number.isFinite(props.width) && props.width >= 0))
+        throw new AuthoringError("Line width must be a finite, non-negative number.", located(child));
       output.push({
         id: nextId("line", props.id),
         type: "line",
@@ -299,7 +316,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
         type: "image",
         ...sourceOf(child),
         style: props.style ?? {},
-        image: props,
+        image: { ...props, alt: typeof props.alt === "string" ? props.alt : "" },
         theme,
         children: [],
       });
@@ -367,11 +384,21 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
     if (child.type === "connector") {
       const props = child.props as unknown as ConnectorProps;
       assertClassNameResolved("Connector", props, child.source);
+      if (!props.from?.node || !props.to?.node) {
+        throw new AuthoringError("<Connector> requires from and to node IDs.", located(child));
+      }
+      if (props.width !== undefined && !(Number.isFinite(props.width) && props.width >= 0))
+        throw new AuthoringError("Connector width must be a finite, non-negative number.", located(child));
+      const paint = props.style ?? {};
+      const unsupported = Object.keys(paint).find(
+        (key) => !["opacity", "zIndex", "allowOverlap", "allowOutside"].includes(key),
+      );
+      if (unsupported) throw new AuthoringError(`Connector style.${unsupported} is unsupported.`, located(child));
       output.push({
         id: nextId("connector", props.id),
         type: "connector",
         ...sourceOf(child),
-        style: {},
+        style: paint,
         connector: {
           fromNodeId: props.from.node,
           fromPoint: props.from.point ?? "center",
@@ -458,6 +485,10 @@ function validateTable(props: TableProps, element: RawElement): void {
     throw new AuthoringError("<Table> requires a rows array.", where);
   }
   const width = props.columns?.length;
+  const hasHeader = props.header !== false && props.columns?.some((column) => column.header);
+  if (!hasHeader && !props.rows.some((row) => Array.isArray(row) && row.length > 0)) {
+    throw new AuthoringError("<Table> requires at least one body cell or a visible column header.", where);
+  }
   props.rows.forEach((row, index) => {
     if (!Array.isArray(row)) {
       throw new AuthoringError(`<Table> row ${index} must be an array of cells.`, where);
@@ -688,10 +719,10 @@ function collectNormalizedIds(nodes: readonly NormalizedNode[], into: Set<string
 }
 
 function validateConnectorEndpoints(slides: NormalizedSlide[]): void {
+  // The layout pass reports endpoints that exist in the deck but are unavailable
+  // on this slide, including those moved by table pagination.
   const ids = new Set<string>();
-  for (const slide of slides) {
-    collectNormalizedIds(slide.nodes, ids);
-  }
+  for (const slide of slides) collectNormalizedIds(slide.nodes, ids);
   const check = (nodes: readonly NormalizedNode[]): void => {
     for (const node of nodes) {
       if (node.connector) {

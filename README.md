@@ -13,11 +13,10 @@
 
 ## Install
 
-```sh
-npm install pptx-ui
-npm install -D @pptx-ui/cli
-npx pptx-ui add zinc-theme
-```
+PPTX UI is available from this checkout during the alpha. Follow the
+[local package installation guide](docs/GETTING_STARTED.md#add-slides-to-an-existing-react-app)
+to add it to an existing app. After installation, run `npx pptx-ui add zinc-theme`
+to copy the theme into your project.
 
 ## Example
 

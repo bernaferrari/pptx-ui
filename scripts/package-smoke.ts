@@ -168,7 +168,7 @@ try {
         await import("pptx-ui");
         const fromNode = createRequire(import.meta.resolve("pptx-ui"));
         const fromRenderer = createRequire(import.meta.resolve("@pptx-ui/render-pptx"));
-        assert.equal(fromNode.cache[fromNode.resolve("@typescript/typescript6")], undefined, "Eager TSX parser");
+        assert.throws(() => fromNode.resolve("typescript/sync"), { code: "MODULE_NOT_FOUND" });
         assert.equal(fromRenderer.cache[fromRenderer.resolve("sharp")], undefined, "Eager image processor");
       `,
         ],
@@ -184,7 +184,7 @@ try {
           `
         import assert from "node:assert/strict";
         import { Deck, Slide, Text, renderToPptx } from "@pptx-ui/export";
-        for (const framework of ["react", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
+        for (const framework of ["react", "react-dom", "react-reconciler", "vue", "@angular/core", "solid-js"]) {
           assert.throws(() => import.meta.resolve(framework), { code: "ERR_MODULE_NOT_FOUND" });
         }
         const deck = Deck({ id: "report", children: Slide({ id: "overview",
@@ -229,7 +229,13 @@ try {
         name: "pptx-ui-clean-consumer-smoke",
         private: true,
         type: "module",
-        dependencies: { ...dependencies, react: supportedReactVersions[0], "@types/react": "^19.3.3" },
+        dependencies: {
+          ...dependencies,
+          react: supportedReactVersions[0],
+          "react-dom": supportedReactVersions[0],
+          "@types/react": "^19.3.3",
+          "@types/react-dom": "^19.3.0",
+        },
       },
       null,
       2,
@@ -243,9 +249,14 @@ import { Deck, Slide, Text } from "@pptx-ui/jsx";
 import {
   Deck as ReactDeck,
   MetricCard as ReactMetricCard,
+  PPTX_MEDIA_TYPE,
   Slide as ReactSlide,
+  Tailwind,
   Text as ReactText,
+  render,
   renderReactDeck,
+  toHtml,
+  toPptxResponse,
 } from "pptx-ui";
 import { renderPresentation } from "pptx-ui/node";
 import { createLayoutEngine } from "@pptx-ui/cli";
@@ -272,6 +283,26 @@ const reactDocument = renderReactDeck(createElement(
 ));
 if (reactDocument.data["packed-react-title"] !== "React consumer works · stable") throw new Error("Packed React hooks/context evaluation changed.");
 if (reactDocument.data["packed-metric--value"] !== "42") throw new Error("Packed pptx-ui React component facade did not render.");
+
+const tailwindDeck = createElement(
+  Tailwind,
+  null,
+  createElement(
+    ReactDeck,
+    { id: "packed-tw-deck", layout: "wide" },
+    createElement(
+      ReactSlide,
+      { id: "packed-tw-slide" },
+      createElement(ReactText, { id: "packed-tw-title", role: "title", className: "text-primary-ink" }, "React Email ergonomics"),
+    ),
+  ),
+);
+const renderedBytes = await render(tailwindDeck, { text: "heuristic" });
+if (Buffer.from(renderedBytes.subarray(0, 2)).toString() !== "PK") throw new Error("render() did not return PPTX bytes.");
+const renderedHtml = await toHtml(tailwindDeck, { text: "heuristic" });
+if (!renderedHtml.includes("React Email ergonomics")) throw new Error("toHtml() did not render slide text.");
+const httpResponse = await toPptxResponse(tailwindDeck, { text: "heuristic", filename: "review.pptx" });
+if (httpResponse.headers.get("content-type") !== PPTX_MEDIA_TYPE) throw new Error("toPptxResponse() returned wrong Content-Type.");
 
 const deck = Deck({
   id: "clean-consumer",

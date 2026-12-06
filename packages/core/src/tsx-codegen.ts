@@ -1,4 +1,5 @@
-import { isDeckSpec, type DeckSpec, type DeckSpecNode } from "./deckspec.js";
+import { isPrimitiveType } from "./types.js";
+import { ENCODED_ELEMENT_KEY, isDeckSpec, type DeckSpec, type DeckSpecNode } from "./deckspec.js";
 
 export interface TsxCodegenDiagnostic {
   readonly code: "tsx-codegen/invalid-document" | "tsx-codegen/unrepresentable-value" | "tsx-codegen/missing-node";
@@ -41,6 +42,7 @@ function expression(
   diagnostics: TsxCodegenDiagnostic[],
   nodeId: string,
   seen: Set<object>,
+  imports: Set<string>,
 ): string | undefined {
   if (value === null) return "null";
   if (typeof value === "string") return quote(value);
@@ -68,7 +70,7 @@ function expression(
       return undefined;
     }
     seen.add(value);
-    const items = value.map((item, index) => expression(item, `${path}[${index}]`, diagnostics, nodeId, seen));
+    const items = value.map((item, index) => expression(item, `${path}[${index}]`, diagnostics, nodeId, seen, imports));
     seen.delete(value);
     return items.some((item) => item === undefined) ? undefined : `[${items.join(", ")}]`;
   }
@@ -92,17 +94,48 @@ function expression(
       });
       return undefined;
     }
+    const encoded = value as Record<string, unknown>;
+    if (encoded[ENCODED_ELEMENT_KEY] === true && isPrimitiveType(encoded.type)) {
+      const propsPrototype =
+        typeof encoded.props === "object" && encoded.props !== null && !Array.isArray(encoded.props)
+          ? Object.getPrototypeOf(encoded.props)
+          : undefined;
+      if (
+        (propsPrototype !== Object.prototype && propsPrototype !== null) ||
+        !Array.isArray(encoded.children) ||
+        (encoded.key !== undefined && typeof encoded.key !== "string")
+      ) {
+        diagnostics.push({
+          code: "tsx-codegen/unrepresentable-value",
+          message: `${path} is not a valid encoded semantic element.`,
+          nodeId,
+          path,
+        });
+        return undefined;
+      }
+      seen.add(value);
+      const component = componentNames[encoded.type];
+      imports.add(component);
+      const props = expression(encoded.props, `${path}.props`, diagnostics, nodeId, seen, imports);
+      const children = expression(encoded.children, `${path}.children`, diagnostics, nodeId, seen, imports);
+      seen.delete(value);
+      const key = typeof encoded.key === "string" ? ` key={${quote(encoded.key)}}` : "";
+      return props !== undefined && children !== undefined
+        ? `<${component} {...${props}}${key}>{${children}}</${component}>`
+        : undefined;
+    }
     seen.add(value);
     const fields: string[] = [];
     let valid = true;
     for (const key of Object.keys(value as Record<string, unknown>).sort()) {
       const item = (value as Record<string, unknown>)[key];
-      const serialized = expression(item, `${path}.${key}`, diagnostics, nodeId, seen);
+      const serialized = expression(item, `${path}.${key}`, diagnostics, nodeId, seen, imports);
       if (serialized === undefined) valid = false;
-      else fields.push(`${quote(key)}: ${serialized}`);
+      else fields.push(`${key === "__proto__" ? `[${quote(key)}]` : quote(key)}: ${serialized}`);
     }
     seen.delete(value);
-    return valid ? `{ ${fields.join(", ")} }` : undefined;
+    if (!valid) return undefined;
+    return `{ ${fields.join(", ")} }`;
   }
   diagnostics.push({
     code: "tsx-codegen/unrepresentable-value",
@@ -166,7 +199,7 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
     imports.add(component);
     const attributes: string[] = [];
     for (const [key, value] of Object.entries(propsFor(document, node)).sort(([left], [right]) =>
-      left.localeCompare(right),
+      left < right ? -1 : left > right ? 1 : 0,
     )) {
       if (!/^[$A-Z_a-z][$\w]*$/u.test(key)) {
         diagnostics.push({
@@ -177,7 +210,7 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
         });
         continue;
       }
-      const serialized = expression(value, `nodes.${id}.props.${key}`, diagnostics, id, new Set<object>());
+      const serialized = expression(value, `nodes.${id}.props.${key}`, diagnostics, id, new Set<object>(), imports);
       if (serialized !== undefined) attributes.push(`${key}={${serialized}}`);
     }
 

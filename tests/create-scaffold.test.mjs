@@ -33,7 +33,8 @@ test("scaffoldDeckProject creates the full project surface outside the workspace
       assert.equal(packageJson.dependencies[dependency], "^0.0.0-alpha.3");
     }
     assert.equal(packageJson.dependencies.react, "^19.3.1");
-    assert.deepEqual(Object.keys(packageJson.dependencies).sort(), ["@pptx-ui/cli", "pptx-ui", "react"]);
+    assert.equal(packageJson.dependencies["react-dom"], "^19.3.1");
+    assert.deepEqual(Object.keys(packageJson.dependencies).sort(), ["@pptx-ui/cli", "pptx-ui", "react", "react-dom"]);
 
     const deckSource = await readFile(resolve(directory, "deck.tsx"), "utf8");
     assert.doesNotMatch(deckSource, /workspace:/u);

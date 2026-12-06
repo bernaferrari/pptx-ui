@@ -200,6 +200,12 @@ export function extendTheme(base: Theme, override?: ThemeOverride): Theme {
 
 export function resolveSlideSize(value: Theme["slide"]["size"] | undefined): SlideSize {
   if (value === undefined) return { ...SLIDE_SIZES.wide };
-  if (typeof value === "string") return { ...SLIDE_SIZES[value] };
+  if (typeof value === "string") {
+    if (!Object.hasOwn(SLIDE_SIZES, value)) throw new Error(`Unknown slide size: ${value}.`);
+    return { ...SLIDE_SIZES[value] };
+  }
+  if (![value.width, value.height].every((dimension) => Number.isFinite(dimension) && dimension > 0)) {
+    throw new Error("Slide dimensions must be finite positive numbers.");
+  }
   return { width: value.width, height: value.height };
 }

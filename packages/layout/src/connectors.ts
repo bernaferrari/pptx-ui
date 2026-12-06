@@ -97,12 +97,10 @@ function portOffsets(
     if (ports.length < 2) continue;
     const length =
       ports[0]!.side === "left" || ports[0]!.side === "right" ? ports[0]!.frame.height : ports[0]!.frame.width;
-    const spacing = Math.min(PORT_SPACING, (length * 0.8) / ports.length);
-    const ordered = [...ports].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta));
-    let below = 0;
-    let above = 0;
+    const spacing = Math.min(PORT_SPACING, (length * 0.8) / (ports.length - 1));
+    const ordered = [...ports].sort((a, b) => a.delta - b.delta);
     ordered.forEach((port, index) => {
-      const offset = index === 0 ? 0 : port.delta < 0 ? -spacing * ++above : spacing * ++below;
+      const offset = (index - (ordered.length - 1) / 2) * spacing;
       const entry = offsets.get(port.connector) ?? { from: 0, to: 0 };
       entry[port.end] = offset;
       offsets.set(port.connector, entry);

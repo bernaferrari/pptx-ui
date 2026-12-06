@@ -1,7 +1,16 @@
 // The Node build of `pptx-ui`. Browsers load ./browser.ts instead; both export the same names.
 import { compilePresentation as compileWithExport, renderToPptx } from "@pptx-ui/export";
 import type { CompileResult } from "@pptx-ui/core";
-import type { CompilePresentationOptions, PresentationInput, ToPptxOptions } from "./options.js";
+import { renderHtmlDocument } from "@pptx-ui/render-html";
+import type {
+  CompilePresentationOptions,
+  PresentationInput,
+  RenderHtmlPreviewOptions,
+  ToHtmlOptions,
+  ToPptxOptions,
+  ToPptxResponseOptions,
+} from "./options.js";
+import { buildPptxResponse } from "./response.js";
 
 export * from "./shared.js";
 export type * from "./options.js";
@@ -21,4 +30,38 @@ export function compilePresentation(
  */
 export async function toPptx(input: PresentationInput, options: ToPptxOptions = {}): Promise<Uint8Array<ArrayBuffer>> {
   return (await renderToPptx(input, options)).bytes;
+}
+
+/** Compile a deck and return a standalone HTML preview string. Same call in Node and the browser. */
+export async function toHtml(input: PresentationInput, options: ToHtmlOptions = {}): Promise<string> {
+  const compiled = await compilePresentation(input, options);
+  return renderHtmlDocument(compiled.deck, {
+    diagnostics: compiled.diagnostics,
+    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    ...(options.showFrames === undefined ? {} : { showFrames: options.showFrames }),
+    ...(options.embedImages === undefined ? {} : { embedImages: options.embedImages }),
+  });
+}
+
+/**
+ * Compile a presentation to editable `.pptx` bytes, or to a standalone HTML preview
+ * when `{ html: true }` is passed. Mirrors React Email's `render()` ergonomics.
+ */
+export function render(input: PresentationInput, options: RenderHtmlPreviewOptions): Promise<string>;
+export function render(input: PresentationInput, options?: ToPptxOptions): Promise<Uint8Array<ArrayBuffer>>;
+export function render(
+  input: PresentationInput,
+  options: ToPptxOptions | RenderHtmlPreviewOptions = {},
+): Promise<Uint8Array<ArrayBuffer> | string> {
+  if ("html" in options && options.html === true) return toHtml(input, options);
+  return toPptx(input, options);
+}
+
+/**
+ * Compile a deck and return a standard Web `Response` with the `.pptx` MIME type
+ * and attachment header, ready for Next.js, Hono, Remix, Cloudflare Workers, Bun, or Deno.
+ */
+export async function toPptxResponse(input: PresentationInput, options: ToPptxResponseOptions = {}): Promise<Response> {
+  const bytes = await toPptx(input, options);
+  return buildPptxResponse(bytes, options);
 }

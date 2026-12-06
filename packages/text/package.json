@@ -29,7 +29,9 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@pptx-ui/core": "workspace:*",
+    "@pptx-ui/core": "workspace:*"
+  },
+  "optionalDependencies": {
     "skia-canvas": "^4.0.1"
   },
   "engines": {

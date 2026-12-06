@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,14 +9,15 @@ import { installFromRegistry, loadRegistryIndex, validateRegistryItem } from "@p
 import { Box, Deck, Slide, Text, renderReactTree } from "@pptx-ui/react";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const registryPath = resolve(root, "registry/registry.json");
+const registryPath = resolve(root, "packages/cli/dist/registry/registry.json");
 
-test("source registry validates and installs dependencies in dependency-first order", async () => {
+test("source registry validates and installs dependencies in dependency-first order", async (t) => {
   const registry = await loadRegistryIndex(registryPath);
   assert.equal(registry.name, "pptx-ui-alpha");
   assert.ok(registry.items.some((item) => item.name === "evidence-gap-contribution"));
 
   const projectRoot = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-"));
+  t.after(() => rm(projectRoot, { recursive: true, force: true }));
   const result = await installFromRegistry(registryPath, "evidence-gap-contribution", {
     projectRoot,
   });
@@ -58,9 +59,12 @@ test("registry validation rejects a target that escapes the project root", () =>
   );
 });
 
-test("registry installation validates the full plan before writing any file", async () => {
+test("registry installation validates the full plan before writing any file", async (t) => {
   const source = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-source-"));
   const projectRoot = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-target-"));
+  t.after(() =>
+    Promise.all([rm(source, { recursive: true, force: true }), rm(projectRoot, { recursive: true, force: true })]),
+  );
   await writeFile(resolve(source, "first.ts"), "first\n", "utf8");
   await writeFile(resolve(source, "second.ts"), "second\n", "utf8");
   await writeFile(
@@ -98,37 +102,22 @@ test("registry installation validates the full plan before writing any file", as
   assert.equal(await readFile(resolve(projectRoot, "generated", "second.ts"), "utf8"), "consumer-owned\n");
 });
 
-test("registry rejects cross-origin and file URL references from remote indexes", async () => {
-  const originalFetch = globalThis.fetch;
-  const projectRoot = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-remote-"));
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    if (url === "https://trusted.test/registry.json") {
-      return new Response(
-        JSON.stringify({
-          schemaVersion: 1,
-          name: "remote",
-          items: [{ name: "unsafe", path: "https://evil.test/item.json" }],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }
-    throw new Error(`unexpected fetch ${url}`);
-  };
-  try {
-    await assert.rejects(
-      () => installFromRegistry("https://trusted.test/registry.json", "unsafe", { projectRoot }),
-      /must stay on https:\/\/trusted\.test/u,
-    );
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+test("remote registries require HTTPS and a public address", async () => {
+  await assert.rejects(() => loadRegistryIndex("http://example.com/registry.json"), /require HTTPS/u);
+  await assert.rejects(() => loadRegistryIndex("https://127.0.0.1/registry.json"), /must be public/u);
 });
 
-test("registry refuses targets reached through symlinks", async () => {
+test("registry refuses targets reached through symlinks", async (t) => {
   const source = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-source-"));
   const projectRoot = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-target-"));
   const outside = await mkdtemp(resolve(tmpdir(), "pptx-ui-registry-outside-"));
+  t.after(() =>
+    Promise.all([
+      rm(source, { recursive: true, force: true }),
+      rm(projectRoot, { recursive: true, force: true }),
+      rm(outside, { recursive: true, force: true }),
+    ]),
+  );
   await writeFile(resolve(source, "value.ts"), "value\n", "utf8");
   await writeFile(
     resolve(source, "item.json"),

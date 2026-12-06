@@ -61,16 +61,30 @@ test("missing relative dependency names importer and specifier", async () => {
   await assert.rejects(() => loadDeckModule(path), /Cannot resolve "\.\/missing\.ts" imported by deck\.tsx/u);
 });
 
-test("circular imports reject with the full cycle chain", async () => {
+test("cyclic imports follow native module initialization order", async () => {
   const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-cycle-"));
-  await writeFile(resolve(directory, "a.ts"), `import { b } from "./b.ts";\nexport const a = b;\n`, "utf8");
-  await writeFile(
-    resolve(directory, "b.ts"),
-    `import { a } from "./a.ts";\nexport const b = a ?? 1;\nexport function cycle(): number {\n  return b + (typeof a === "number" ? a : 0);\n}\n`,
-    "utf8",
-  );
-  const path = resolve(directory, "a.ts");
-  await assert.rejects(() => loadDeckModule(path), /Circular deck module import: a\.ts -> b\.ts -> a\.ts/u);
+  try {
+    const entry = resolve(directory, "a.ts");
+    await writeFile(
+      entry,
+      `
+      import { Deck } from "@pptx-ui/jsx";
+      import { readId } from "./b.js";
+      export function id(): string { return "cyclic-deck"; }
+      export const deck = Deck({ id: readId() });
+    `,
+    );
+    await writeFile(
+      resolve(directory, "b.ts"),
+      `
+      import { id } from "./a";
+      export function readId(): string { return id(); }
+    `,
+    );
+    assert.equal((await loadDeckModule(entry)).props.id, "cyclic-deck");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("preview server rebuilds when an imported theme file changes", async () => {
