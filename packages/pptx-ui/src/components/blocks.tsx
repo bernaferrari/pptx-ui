@@ -1,7 +1,7 @@
 /** @jsxImportSource @pptx-ui/core */
-import { token, type ColorValue, type RawElement, type ThemeOverride } from "@pptx-ui/core";
+import { token, type ColorValue, type RawChild, type RawElement, type ThemeOverride } from "@pptx-ui/core";
 import { Box, Column, Connector, Row, Shape, Slide, Text, ThemeProvider } from "@pptx-ui/core/jsx";
-import { assertContentBudget, type ContentBudget } from "./budget.js";
+import { assertContentBudget, renderWithinBudget, type ContentBudget, type ContentBudgetOptions } from "./budget.js";
 import { CodeBlock, Mark, MetricCard, Pill, SlideFooter, SlideHeader, StepCard, Surface } from "./primitives.js";
 import { metricGridPattern, patternRole } from "./target-composition.js";
 
@@ -104,7 +104,7 @@ export function HeroSlide({
           }}
         />
         {brand || badge ? (
-          <Row style={{ alignItems: "center", justifyContent: "space-between", zIndex: 2 }}>
+          <Row style={{ alignItems: "center", justifyContent: "space-between" }}>
             {brand ? (
               <Row style={{ alignItems: "center", gap: 12 }}>
                 <Mark id={`${id}--brand-mark`} size={30} tone="primary" />
@@ -127,7 +127,7 @@ export function HeroSlide({
           </Row>
         ) : null}
 
-        <Row style={{ flexGrow: 1, gap: 40, alignItems: code ? "center" : "end", zIndex: 2 }}>
+        <Row style={{ flexGrow: 1, gap: 40, alignItems: code ? "center" : "end" }}>
           <Column style={{ flexGrow: 1.08, flexBasis: 0, gap: 16 }}>
             {eyebrow ? (
               <Text
@@ -200,7 +200,7 @@ export function HeroSlide({
   ) as RawElement;
 }
 
-export interface MetricGridSlideProps {
+export interface MetricGridSlideProps extends ContentBudgetOptions {
   id: string;
   eyebrow: string;
   title: string;
@@ -225,7 +225,9 @@ export function MetricGridSlide({
   metrics,
   page,
   footer,
-}: MetricGridSlideProps): RawElement {
+  overBudget,
+  fallback,
+}: MetricGridSlideProps): RawChild {
   const metricIds = new Set<string>();
   for (const metric of metrics) {
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(metric.id)) {
@@ -240,45 +242,47 @@ export function MetricGridSlide({
     }
     metricIds.add(metric.id);
   }
-  assertContentBudget(
+  return renderWithinBudget(
     "MetricGridSlide",
-    { title, ...(description === undefined ? {} : { description }), itemCount: metrics.length },
+    { id, title, ...(description === undefined ? {} : { description }), items: metrics },
     {
       title: { maxCharacters: 82, maxWords: 13 },
       description: { maxCharacters: 180, maxWords: 28 },
       items: { min: 2, max: 4 },
     },
-  );
-  return (
-    <Slide id={id} title={title} style={{ padding: 44, gap: 28 }}>
-      <SlideHeader
-        id={`${id}--header`}
-        eyebrow={eyebrow}
-        title={title}
-        {...(description === undefined ? {} : { description })}
-        {...(page === undefined ? {} : { page })}
-      />
-      <Row
-        id={`${id}--metrics--layout-wide`}
-        role={patternRole(metricGridPattern)}
-        style={{ flexGrow: 1, gap: 16, minHeight: 0 }}
-      >
-        {metrics.map((metric) => (
-          <MetricCard
-            id={`${id}--metric-${metric.id}`}
-            value={metric.value}
-            label={metric.label}
-            {...(metric.detail === undefined ? {} : { detail: metric.detail })}
-            {...(metric.tone === undefined ? {} : { tone: metric.tone })}
+    { ...(overBudget === undefined ? {} : { overBudget }), ...(fallback === undefined ? {} : { fallback }) },
+    ({ id, title, items: metrics }) =>
+      (
+        <Slide id={id} title={title} style={{ padding: 44, gap: 28 }}>
+          <SlideHeader
+            id={`${id}--header`}
+            eyebrow={eyebrow}
+            title={title}
+            {...(description === undefined ? {} : { description })}
+            {...(page === undefined ? {} : { page })}
           />
-        ))}
-      </Row>
-      {patternFooter(id, footer)}
-    </Slide>
-  ) as RawElement;
+          <Row
+            id={`${id}--metrics--layout-wide`}
+            role={patternRole(metricGridPattern)}
+            style={{ flexGrow: 1, gap: 16, minHeight: 0 }}
+          >
+            {metrics.map((metric) => (
+              <MetricCard
+                id={`${id}--metric-${metric.id}`}
+                value={metric.value}
+                label={metric.label}
+                {...(metric.detail === undefined ? {} : { detail: metric.detail })}
+                {...(metric.tone === undefined ? {} : { tone: metric.tone })}
+              />
+            ))}
+          </Row>
+          {patternFooter(id, footer)}
+        </Slide>
+      ) as RawElement,
+  );
 }
 
-export interface PipelineSlideProps {
+export interface PipelineSlideProps extends ContentBudgetOptions {
   id: string;
   eyebrow: string;
   title: string;
@@ -303,50 +307,54 @@ export function PipelineSlide({
   steps,
   page,
   footer,
-}: PipelineSlideProps): RawElement {
-  assertContentBudget(
+  overBudget,
+  fallback,
+}: PipelineSlideProps): RawChild {
+  return renderWithinBudget(
     "PipelineSlide",
-    { title, ...(description === undefined ? {} : { description }), itemCount: steps.length },
+    { id, title, ...(description === undefined ? {} : { description }), items: steps },
     {
       title: { maxCharacters: 80, maxWords: 13 },
       description: { maxCharacters: 180, maxWords: 28 },
       items: { min: 3, max: 4 },
     },
-  );
-  return (
-    <Slide id={id} title={title} style={{ padding: 44, gap: 26 }}>
-      <SlideHeader
-        id={`${id}--header`}
-        eyebrow={eyebrow}
-        title={title}
-        {...(description === undefined ? {} : { description })}
-        {...(page === undefined ? {} : { page })}
-      />
-      <Row id={`${id}--steps`} style={{ flexGrow: 1, gap: 36, minHeight: 0 }}>
-        {steps.map((step, index) => (
-          <StepCard
-            id={`${id}-step-${index + 1}`}
-            number={step.number}
-            title={step.title}
-            description={step.description}
-            {...(step.output === undefined ? {} : { output: step.output })}
-            {...(step.tone === undefined ? {} : { tone: step.tone })}
+    { ...(overBudget === undefined ? {} : { overBudget }), ...(fallback === undefined ? {} : { fallback }) },
+    ({ id, title, items: steps }) =>
+      (
+        <Slide id={id} title={title} style={{ padding: 44, gap: 26 }}>
+          <SlideHeader
+            id={`${id}--header`}
+            eyebrow={eyebrow}
+            title={title}
+            {...(description === undefined ? {} : { description })}
+            {...(page === undefined ? {} : { page })}
           />
-        ))}
-      </Row>
-      {steps.slice(1).map((_, index) => (
-        <Connector
-          id={`${id}-link-${index + 1}`}
-          from={{ node: `${id}-step-${index + 1}`, point: "right" }}
-          to={{ node: `${id}-step-${index + 2}`, point: "left" }}
-        />
-      ))}
-      {patternFooter(id, footer)}
-    </Slide>
-  ) as RawElement;
+          <Row id={`${id}--steps`} style={{ flexGrow: 1, gap: 36, minHeight: 0 }}>
+            {steps.map((step, index) => (
+              <StepCard
+                id={`${id}-step-${index + 1}`}
+                number={step.number}
+                title={step.title}
+                description={step.description}
+                {...(step.output === undefined ? {} : { output: step.output })}
+                {...(step.tone === undefined ? {} : { tone: step.tone })}
+              />
+            ))}
+          </Row>
+          {steps.slice(1).map((_, index) => (
+            <Connector
+              id={`${id}-link-${index + 1}`}
+              from={{ node: `${id}-step-${index + 1}`, point: "right" }}
+              to={{ node: `${id}-step-${index + 2}`, point: "left" }}
+            />
+          ))}
+          {patternFooter(id, footer)}
+        </Slide>
+      ) as RawElement,
+  );
 }
 
-export interface EvidenceGapContributionSlideProps {
+export interface EvidenceGapContributionSlideProps extends ContentBudgetOptions {
   id: string;
   eyebrow?: string;
   title: string;
@@ -372,188 +380,193 @@ export function EvidenceGapContributionSlide({
   footerLeft,
   footerRight,
   page,
-}: EvidenceGapContributionSlideProps): RawElement {
-  assertContentBudget(
+  overBudget,
+  fallback,
+}: EvidenceGapContributionSlideProps): RawChild {
+  return renderWithinBudget(
     "EvidenceGapContributionSlide",
-    { title, itemCount: evidence.length },
+    { id, title, items: evidence },
     {
       title: { maxCharacters: 70, maxWords: 11 },
       items: { min: 2, max: 4 },
     },
-  );
-  const darkOverride: ThemeOverride = {
-    colors: {
-      background: "081423",
-      foreground: "F6F9FC",
-      mutedForeground: "AFC1D2",
-      card: "102033",
-      cardForeground: "F6F9FC",
-      border: "385066",
-    },
-  };
-  return (
-    <Slide id={id} title={title} background="081423" style={{ padding: 40, gap: 18 }}>
-      <ThemeProvider value={darkOverride}>
-        <SlideHeader
-          id={`${id}--header`}
-          eyebrow={eyebrow}
-          title={title}
-          {...(page === undefined ? {} : { page })}
-          invert
-          compact
-        />
-        <Row style={{ flexGrow: 1, gap: 22 }}>
-          <Column style={{ flexGrow: 1.22, flexBasis: 0, height: "100%", gap: 11, justifyContent: "center" }}>
-            {evidence.map((item, index) => {
-              const badgeBackground: ColorValue =
-                item.tone === "accent"
-                  ? token("colors.accent")
-                  : item.tone === "warning"
-                    ? token("colors.warning")
-                    : item.tone === "danger"
-                      ? token("colors.destructive")
-                      : token("colors.primary");
-              const badgeForeground: ColorValue =
-                item.tone === "accent"
-                  ? token("colors.accentForeground")
-                  : item.tone === "warning"
-                    ? token("colors.warningForeground")
-                    : item.tone === "danger"
-                      ? token("colors.destructiveForeground")
-                      : token("colors.primaryForeground");
-              return (
-                <Box
-                  id={`${id}--evidence-${index + 1}`}
-                  style={{
-                    minHeight: 62,
-                    flexGrow: 1,
-                    maxHeight: 78,
-                    backgroundColor: token("colors.card"),
-                    borderColor: token("colors.border"),
-                    borderWidth: 1,
-                    borderRadius: token("radii.md"),
-                    padding: [12, 14],
-                  }}
-                >
-                  <Row style={{ width: "100%", height: "100%", gap: 13, alignItems: "center" }}>
+    { ...(overBudget === undefined ? {} : { overBudget }), ...(fallback === undefined ? {} : { fallback }) },
+    ({ id, title, items: evidence }) => {
+      const darkOverride: ThemeOverride = {
+        colors: {
+          background: "081423",
+          foreground: "F6F9FC",
+          mutedForeground: "AFC1D2",
+          card: "102033",
+          cardForeground: "F6F9FC",
+          border: "385066",
+        },
+      };
+      return (
+        <Slide id={id} title={title} background="081423" style={{ padding: 40, gap: 18 }}>
+          <ThemeProvider value={darkOverride}>
+            <SlideHeader
+              id={`${id}--header`}
+              eyebrow={eyebrow}
+              title={title}
+              {...(page === undefined ? {} : { page })}
+              invert
+              compact
+            />
+            <Row style={{ flexGrow: 1, gap: 22 }}>
+              <Column style={{ flexGrow: 1.22, flexBasis: 0, height: "100%", gap: 11, justifyContent: "center" }}>
+                {evidence.map((item, index) => {
+                  const badgeBackground: ColorValue =
+                    item.tone === "accent"
+                      ? token("colors.accent")
+                      : item.tone === "warning"
+                        ? token("colors.warning")
+                        : item.tone === "danger"
+                          ? token("colors.destructive")
+                          : token("colors.primary");
+                  const badgeForeground: ColorValue =
+                    item.tone === "accent"
+                      ? token("colors.accentForeground")
+                      : item.tone === "warning"
+                        ? token("colors.warningForeground")
+                        : item.tone === "danger"
+                          ? token("colors.destructiveForeground")
+                          : token("colors.primaryForeground");
+                  return (
                     <Box
+                      id={`${id}--evidence-${index + 1}`}
                       style={{
-                        width: 64,
-                        height: 30,
-                        backgroundColor: badgeBackground,
-                        borderRadius: token("radii.md"),
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Text
-                        id={`${id}--evidence-${index + 1}--badge`}
-                        role="label"
-                        style={{
-                          width: 54,
-                          height: 18,
-                          color: badgeForeground,
-                          textAlign: "center",
-                          verticalAlign: "middle",
-                          maxLines: 1,
-                          overflow: "shrink",
-                        }}
-                      >
-                        {item.badge}
-                      </Text>
-                    </Box>
-                    <Text
-                      id={`${id}--evidence-${index + 1}--text`}
-                      role="body"
-                      style={{
+                        minHeight: 62,
                         flexGrow: 1,
-                        height: 42,
-                        color: token("colors.cardForeground"),
-                        fontSize: 13,
-                        minFontSize: 12,
-                        fontWeight: 600,
-                        maxLines: 3,
-                        overflow: "shrink",
+                        maxHeight: 78,
+                        backgroundColor: token("colors.card"),
+                        borderColor: token("colors.border"),
+                        borderWidth: 1,
+                        borderRadius: token("radii.md"),
+                        padding: [12, 14],
                       }}
                     >
-                      {item.text}
-                    </Text>
-                  </Row>
-                </Box>
-              );
-            })}
-          </Column>
-          <Box style={{ width: 1, height: "100%", backgroundColor: token("colors.border") }} />
-          <Surface
-            id={`${id}--contribution`}
-            tone="dark"
-            style={{
-              flexGrow: 0.78,
-              flexBasis: 0,
-              height: "100%",
-              padding: 22,
-              gap: 14,
-              borderColor: token("colors.mutedForeground"),
-              shadow: token("shadows.lg"),
-            }}
-          >
-            <Pill id={`${id}--contribution--label`} tone="primary" style={{ width: 148 }}>
-              {contributionLabel}
-            </Pill>
-            <Mark size={56} tone="primary" />
-            <Text
-              id={`${id}--contribution--title`}
-              role="heading"
-              style={{
-                height: 58,
-                color: token("colors.cardForeground"),
-                fontSize: 19,
-                minFontSize: 17,
-                maxLines: 3,
-                overflow: "shrink",
-              }}
-            >
-              {contributionTitle}
-            </Text>
-            <Text
-              id={`${id}--contribution--text`}
-              role="body"
-              style={{
-                flexGrow: 1,
-                color: token("colors.mutedForeground"),
-                fontSize: 14,
-                minFontSize: 12,
-                lineHeight: 1.35,
-                maxLines: 6,
-                overflow: "shrink",
-              }}
-            >
-              {contribution}
-            </Text>
-            {validation ? (
-              <Text
-                id={`${id}--contribution--validation`}
-                role="caption"
+                      <Row style={{ width: "100%", height: "100%", gap: 13, alignItems: "center" }}>
+                        <Box
+                          style={{
+                            width: 64,
+                            height: 30,
+                            backgroundColor: badgeBackground,
+                            borderRadius: token("radii.md"),
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Text
+                            id={`${id}--evidence-${index + 1}--badge`}
+                            role="label"
+                            style={{
+                              width: 54,
+                              height: 18,
+                              color: badgeForeground,
+                              textAlign: "center",
+                              verticalAlign: "middle",
+                              maxLines: 1,
+                              overflow: "shrink",
+                            }}
+                          >
+                            {item.badge}
+                          </Text>
+                        </Box>
+                        <Text
+                          id={`${id}--evidence-${index + 1}--text`}
+                          role="body"
+                          style={{
+                            flexGrow: 1,
+                            height: 42,
+                            color: token("colors.cardForeground"),
+                            fontSize: 13,
+                            minFontSize: 12,
+                            fontWeight: 600,
+                            maxLines: 3,
+                            overflow: "shrink",
+                          }}
+                        >
+                          {item.text}
+                        </Text>
+                      </Row>
+                    </Box>
+                  );
+                })}
+              </Column>
+              <Box style={{ width: 1, height: "100%", backgroundColor: token("colors.border") }} />
+              <Surface
+                id={`${id}--contribution`}
+                tone="dark"
                 style={{
-                  height: 34,
-                  color: token("colors.mutedForeground"),
-                  fontSize: 10,
-                  maxLines: 3,
-                  overflow: "shrink",
+                  flexGrow: 0.78,
+                  flexBasis: 0,
+                  height: "100%",
+                  padding: 22,
+                  gap: 14,
+                  borderColor: token("colors.mutedForeground"),
+                  shadow: token("shadows.lg"),
                 }}
               >
-                {validation}
-              </Text>
-            ) : null}
-          </Surface>
-        </Row>
-        {patternFooter(
-          id,
-          { ...(footerLeft ? { left: footerLeft } : {}), ...(footerRight ? { right: footerRight } : {}) },
-          true,
-        )}
-      </ThemeProvider>
-    </Slide>
-  ) as RawElement;
+                <Pill id={`${id}--contribution--label`} tone="primary" style={{ width: 148 }}>
+                  {contributionLabel}
+                </Pill>
+                <Mark size={56} tone="primary" />
+                <Text
+                  id={`${id}--contribution--title`}
+                  role="heading"
+                  style={{
+                    height: 58,
+                    color: token("colors.cardForeground"),
+                    fontSize: 19,
+                    minFontSize: 17,
+                    maxLines: 3,
+                    overflow: "shrink",
+                  }}
+                >
+                  {contributionTitle}
+                </Text>
+                <Text
+                  id={`${id}--contribution--text`}
+                  role="body"
+                  style={{
+                    flexGrow: 1,
+                    color: token("colors.mutedForeground"),
+                    fontSize: 14,
+                    minFontSize: 12,
+                    lineHeight: 1.35,
+                    maxLines: 6,
+                    overflow: "shrink",
+                  }}
+                >
+                  {contribution}
+                </Text>
+                {validation ? (
+                  <Text
+                    id={`${id}--contribution--validation`}
+                    role="caption"
+                    style={{
+                      height: 34,
+                      color: token("colors.mutedForeground"),
+                      fontSize: 10,
+                      maxLines: 3,
+                      overflow: "shrink",
+                    }}
+                  >
+                    {validation}
+                  </Text>
+                ) : null}
+              </Surface>
+            </Row>
+            {patternFooter(
+              id,
+              { ...(footerLeft ? { left: footerLeft } : {}), ...(footerRight ? { right: footerRight } : {}) },
+              true,
+            )}
+          </ThemeProvider>
+        </Slide>
+      ) as RawElement;
+    },
+  );
 }

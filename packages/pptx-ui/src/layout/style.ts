@@ -1,4 +1,5 @@
 import {
+  textDirection,
   resolveColorToken,
   resolveEdges,
   resolveNumberToken,
@@ -44,6 +45,7 @@ export function resolveComputedStyle(style: BaseStyle | TextStyle, theme: Theme)
     "zIndex",
     "allowOverlap",
     "allowOutside",
+    "readingOrder",
     "debugLabel",
   ] as const;
 
@@ -96,7 +98,8 @@ export function resolveTextVisuals(node: NormalizedNode): {
     lineHeight: style.lineHeight ?? 1.25,
     letterSpacing: style.letterSpacing ?? 0,
     color: resolveColorToken(theme, style.color, theme.colors.foreground),
-    textAlign: style.textAlign ?? "left",
+    // Right-to-left paragraphs start at the right edge unless the author says otherwise.
+    textAlign: style.textAlign ?? (textDirection(node.text ?? "") === "rtl" ? "right" : "left"),
     verticalAlign: style.verticalAlign ?? "top",
     overflow: style.overflow ?? theme.textMetrics.defaultOverflow,
     textTransform: style.textTransform ?? "none",
@@ -166,6 +169,7 @@ export function resolveChart(node: NormalizedNode): NonNullable<LayoutNode["char
     legendPos: node.chart.legendPos ?? "b",
     ...(node.chart.stacked === undefined ? {} : { stacked: node.chart.stacked }),
     ...(node.chart.xs === undefined ? {} : { xs: node.chart.xs }),
+    ...(node.chart.alt === undefined ? {} : { alt: node.chart.alt }),
   };
 }
 

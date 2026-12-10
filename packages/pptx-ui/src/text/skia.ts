@@ -1,4 +1,6 @@
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import type { FontRegistration } from "@pptx-ui/core";
 import type { ResolvedFontFamily } from "./fonts.js";
 import { BaseTextMeasurer } from "./base.js";
 import { graphemes, type FontMeasureStyle } from "./wrap.js";
@@ -14,7 +16,8 @@ export interface SkiaTextMeasurerOptions {
 export class SkiaTextMeasurer extends BaseTextMeasurer {
   readonly name = "skia-canvas";
   private readonly context: { font: string; measureText(text: string): { width: number } };
-  private readonly fontLibrary: Pick<typeof import("skia-canvas").FontLibrary, "has">;
+  private readonly fontLibrary: Pick<typeof import("skia-canvas").FontLibrary, "has" | "use">;
+  private readonly registeredFiles = new Set<string>();
   private readonly families = new Map<string, ResolvedFontFamily>();
   private readonly cache = new Map<string, number>();
   private readonly cacheSize: number;
@@ -25,6 +28,20 @@ export class SkiaTextMeasurer extends BaseTextMeasurer {
     this.context = new Canvas(16, 16).getContext("2d");
     this.fontLibrary = FontLibrary;
     this.cacheSize = options.cacheSize ?? 20_000;
+  }
+
+  /** Load registered font files. Relative paths resolve against the process working directory. */
+  registerFonts(fonts: readonly FontRegistration[]): void {
+    for (const font of fonts) {
+      const paths = (font.files ?? [])
+        .map((file) => resolve(file.path))
+        .filter((path) => !this.registeredFiles.has(`${font.family}\0${path}`));
+      if (paths.length === 0) continue;
+      this.fontLibrary.use(font.family, paths);
+      for (const path of paths) this.registeredFiles.add(`${font.family}\0${path}`);
+      this.families.delete(font.family);
+      this.cache.clear();
+    }
   }
 
   protected override resolveFont(requested: string): ResolvedFontFamily {

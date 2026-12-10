@@ -29,10 +29,10 @@ arbitrary PowerPoint coordinates.
 | Apple Keynote      | Open/import the emitted PPTX                                                                | No automated Keynote viewer matrix yet; viewer-specific line wrapping remains possible                                                                    |
 | Proof bundle       | HTML, manifest, diagnostics, layout, DeckSpec, and PPTX                                     | Every downloadable artifact is tied to the same compile run and source revision                                                                           |
 
-The [renderer conformance matrix](../packages/pptx-ui/docs/renderer-conformance.v1.json) distinguishes
+The [renderer conformance matrix](../../packages/pptx-ui/docs/renderer-conformance.v1.json) distinguishes
 `exact-layout`, `preview-equivalent`, `native-approximate`, and `unsupported`.
 Exact means both renderers consume the same resolved compiler value; it does not
-mean proprietary viewers produce identical pixels. See [viewer results](VIEWER_VALIDATION.md) for the observed Keynote and Google Slides behavior and the outstanding PowerPoint check.
+mean proprietary viewers produce identical pixels. See [viewer results](../VIEWER_VALIDATION.md) for the observed Keynote and Google Slides behavior and the outstanding PowerPoint check.
 
 ## Supported authoring surface
 
@@ -53,7 +53,7 @@ supported flex subset.
 `@pptx-ui/react` evaluates React element trees through React's public
 `react-dom/server` static renderer with zero private internals (supporting React
 18 and 19). Supported hooks, context, and explicit rejections are documented in
-[ADR 0019](decisions/0019-public-react-static-evaluator.md).
+[ADR 0019](../decisions/0019-public-react-static-evaluator.md).
 
 Every editable object needs a stable semantic ID. The compiler carries those IDs
 through diagnostics, layout, manifest records, PowerPoint object names, visual
@@ -102,6 +102,6 @@ return-to-flow are generated TSX only.
 6. Render the example and run the structural/viewer gates before documenting the
    pattern as supported.
 
-See [Architecture](ARCHITECTURE.md), [Compatibility](COMPATIBILITY.md),
+See [Architecture](../ARCHITECTURE.md), [Compatibility](../COMPATIBILITY.md),
 [Source write-back](SOURCE_WRITEBACK.md), and the
 [Studio security model](STUDIO_SECURITY.md) for the underlying contracts.

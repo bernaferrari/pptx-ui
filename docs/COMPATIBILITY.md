@@ -68,7 +68,9 @@ Mitigations already present:
 - minimum font sizes;
 - overflow diagnostics;
 - paint-order-aware contrast checks for native fills and transparent surfaces;
-- broad-availability fonts in the showcase.
+- broad-availability fonts in the showcase;
+- a deck font registry, viewer availability lint and viewer font names in PPTX (below);
+- line-break drift measured from any viewer's PDF export (see [viewer validation](VIEWER_VALIDATION.md#line-break-drift)).
 
 Contrast checks do not inspect image pixels. When an image is the effective
 background, the alpha marks the result as unverifiable rather than inferring a
@@ -77,11 +79,80 @@ pixel-aware contrast and legibility checks on target screenshots.
 
 Planned mitigations:
 
-- target-aware font registries;
 - fallback metric simulation;
-- viewer screenshot comparison;
-- calibration by font, role and viewer;
+- calibration by font, role and viewer, from recorded drift reports;
 - per-target text-margin policies.
+
+### Fonts
+
+Declare the fonts a deck uses on `<Deck fonts>`:
+
+```tsx
+<Deck
+  compatibility="powerpoint-safe"
+  fonts={[
+    {
+      family: "Acme Sans",
+      files: [{ path: "fonts/AcmeSans-Regular.ttf" }, { path: "fonts/AcmeSans-Bold.ttf", weight: 700 }],
+      fallback: "Liberation Sans",
+      availableIn: ["powerpoint"],
+    },
+  ]}
+>
+```
+
+- `files` are loaded into the Skia measurer before layout, so line breaks use the
+  real font. Paths resolve against the working directory and never appear in
+  layout snapshots or manifests.
+- `fallback` is measured when the family is not installed. A declared fallback
+  is reported as `font/fallback` (info) instead of `font/missing` (warning).
+- `availableIn` overrides the built-in viewer table. Without it,
+  `font/unavailable-in-viewer` warns when a family is not known to ship with
+  every viewer the compatibility profile targets: PowerPoint for `native` and
+  `powerpoint-safe`, Google Slides for `google-slides-safe`, and PowerPoint,
+  Google Slides and Keynote for `portable`.
+
+Layout measures metric-compatible open families (Liberation Sans, Liberation
+Serif, Liberation Mono, Arimo, Tinos, Cousine, Carlito, Caladea), and PPTX files
+name the viewer font they match: Arial, Times New Roman, Courier New, Calibri or
+Cambria. Line breaks do not change, and PowerPoint opens the file without
+substitution.
+
+### Scripts and direction
+
+- Chinese and Japanese break between characters, with basic kinsoku rules: no
+  line starts with closing punctuation or small kana, and no line ends with an
+  opening bracket. Latin words inside CJK text stay whole.
+- Thai, Lao, Khmer and Myanmar break at word boundaries from `Intl.Segmenter`.
+- Korean and other spaced scripts break at spaces.
+- A paragraph whose first strong letter is Arabic, Hebrew or another
+  right-to-left script is right-aligned unless `textAlign` says otherwise, and is
+  written as an RTL paragraph (`rtl="1"`) in PPTX and `direction:rtl` in HTML.
+
+Shaping comes from Skia during measurement and from each viewer during display.
+Record drift for complex scripts per viewer before relying on exact breaks.
+
+## Accessibility
+
+- **Slide titles.** The first visible text with role `title` or `display`
+  becomes the slide's title placeholder, which is what screen readers and
+  PowerPoint's Accessibility Checker look for. A slide that only has
+  `<Slide title>` gets an off-slide title placeholder. A slide with neither is
+  reported as `a11y/missing-slide-title`.
+- **Reading order.** Assistive technology reads objects in paint order.
+  `a11y/reading-order` warns when an object sits entirely above one read before
+  it in the same column. Move it earlier in source, or set
+  `style.readingOrder: "source"` on a region whose source order is the intended
+  order (`Flowchart` does this).
+- **Alternative text.** Images need `alt` unless marked `decorative`, which
+  writes Office's decorative flag. Charts use `alt` or a summary generated from
+  their data (`a11y/chart-summary` notes when the summary is generated).
+- **Manifest.** Each slide records `accessibility.titleSource`, `titleNodeId`
+  and `readingOrder` by node id.
+
+Title placeholder behavior in PowerPoint, Keynote and Google Slides is
+unverified until the viewer matrix runs. The markup passes the ECMA-376 schema
+check.
 
 ## Current validation status
 

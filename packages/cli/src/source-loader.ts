@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolve as resolveImport } from "import-meta-resolve";
 import { SyntaxKind, type Node } from "typescript/ast";
 import {
@@ -191,19 +191,126 @@ async function relativeDependency(
   specifier: string,
 ): Promise<{ authored: string; canonical: string } | undefined> {
   const path = resolve(dirname(importer), specifier.endsWith(".css?raw") ? specifier.slice(0, -4) : specifier);
+  return resolveSourceFile(path);
+}
+
+const SOURCE_SUFFIXES = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".json"];
+
+/** Resolve a path the way a bundler does: exact file, `.js`→`.ts`, added extension, then a directory index. */
+async function resolveSourceFile(path: string): Promise<{ authored: string; canonical: string } | undefined> {
   const extension = extname(path);
-  const candidates =
-    extension === ".js"
+  const candidates = [
+    ...(extension === ".js"
       ? [path, `${path.slice(0, -3)}.ts`, `${path.slice(0, -3)}.tsx`]
       : extension
         ? [path]
-        : [path, ...[".ts", ".tsx", ".js", ".jsx", ".mjs", ".json"].map((suffix) => path + suffix)];
+        : [path, ...SOURCE_SUFFIXES.map((suffix) => path + suffix)]),
+    ...[".ts", ".tsx", ".js", ".jsx"].map((suffix) => resolve(path, `index${suffix}`)),
+  ];
   for (const candidate of candidates) {
     const info = await stat(candidate).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
     });
     if (info?.isFile()) return { authored: candidate, canonical: await realpath(candidate) };
   }
+}
+
+interface PathAliases {
+  readonly base: string;
+  readonly paths: ReadonlyArray<readonly [pattern: string, targets: readonly string[]]>;
+}
+
+/** Read `compilerOptions.paths` from the nearest tsconfig, following relative `extends`. */
+async function findPathAliases(compiler: API, directory: string): Promise<PathAliases | undefined> {
+  let current = directory;
+  for (;;) {
+    const path = resolve(current, "tsconfig.json");
+    if (
+      await stat(path).then(
+        (info) => info.isFile(),
+        () => false,
+      )
+    )
+      return readPathAliases(compiler, path, new Set());
+    const parent = dirname(current);
+    if (parent === current) return undefined;
+    current = parent;
+  }
+}
+
+async function readPathAliases(compiler: API, path: string, seen: Set<string>): Promise<PathAliases | undefined> {
+  if (seen.has(path)) return undefined;
+  seen.add(path);
+  const text = await readFile(path, "utf8").catch(() => undefined);
+  if (text === undefined) return undefined;
+  const { config } = compiler.parseConfigFileTextToJson(path, text);
+  const options = (config as { compilerOptions?: { baseUrl?: unknown; paths?: unknown } } | undefined)?.compilerOptions;
+  if (options && typeof options.paths === "object" && options.paths !== null) {
+    const base = typeof options.baseUrl === "string" ? resolve(dirname(path), options.baseUrl) : dirname(path);
+    const paths = Object.entries(options.paths as Record<string, unknown>).flatMap(([pattern, targets]) =>
+      Array.isArray(targets)
+        ? [[pattern, targets.filter((target): target is string => typeof target === "string")] as const]
+        : [],
+    );
+    return { base, paths };
+  }
+  const parent = (config as { extends?: unknown } | undefined)?.extends;
+  if (typeof parent === "string" && (parent.startsWith("./") || parent.startsWith("../"))) {
+    const target = resolve(dirname(path), parent.endsWith(".json") ? parent : `${parent}.json`);
+    return readPathAliases(compiler, target, seen);
+  }
+  return undefined;
+}
+
+/** Map a bare specifier through tsconfig `paths` (one `*` wildcard, as TypeScript allows). */
+async function aliasDependency(
+  aliases: PathAliases | undefined,
+  specifier: string,
+): Promise<{ authored: string; canonical: string } | undefined> {
+  if (!aliases) return undefined;
+  for (const [pattern, targets] of aliases.paths) {
+    const star = pattern.indexOf("*");
+    let captured: string | undefined;
+    if (star === -1) captured = pattern === specifier ? "" : undefined;
+    else {
+      const prefix = pattern.slice(0, star);
+      const suffix = pattern.slice(star + 1);
+      if (
+        specifier.startsWith(prefix) &&
+        specifier.endsWith(suffix) &&
+        specifier.length >= prefix.length + suffix.length
+      )
+        captured = specifier.slice(prefix.length, specifier.length - suffix.length);
+    }
+    if (captured === undefined) continue;
+    for (const target of targets) {
+      const found = await resolveSourceFile(resolve(aliases.base, target.replace("*", captured)));
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+const TYPESCRIPT_SOURCE = new Set([".ts", ".tsx", ".mts", ".jsx"]);
+
+/**
+ * Monorepo packages often export raw TypeScript. Node cannot import `.tsx`
+ * (or `.ts` under node_modules), so bundle such a package entry like local source.
+ */
+async function workspaceSourceDependency(
+  specifier: string,
+  importer: string,
+): Promise<{ authored: string; canonical: string } | undefined> {
+  let url: string;
+  try {
+    url = resolveImport(specifier, pathToFileURL(importer).href);
+  } catch {
+    return undefined;
+  }
+  if (!url.startsWith("file:")) return undefined;
+  const path = fileURLToPath(url);
+  if (!TYPESCRIPT_SOURCE.has(extname(path).toLowerCase())) return undefined;
+  return { authored: path, canonical: await realpath(path) };
 }
 
 function runDeckWorker(entry: string, trackSources: boolean, onSource?: (file: string) => void): Promise<RawElement> {
@@ -297,6 +404,7 @@ export class DeckSourceLoader {
     const canonicalBase = dirname(entry);
     using compiler = new API();
     const jsxImportSource = await findJsxImportSource(compiler, dirname(entry));
+    const aliases = await findPathAliases(compiler, dirname(entry));
     const graph = new Map<string, CompiledModule>();
     const dependencies = new Map<string, Map<string, string>>();
     const visit = async (file: string): Promise<void> => {
@@ -330,12 +438,16 @@ export class DeckSourceLoader {
       dependencies.set(file, imports);
       for (const { kind, value } of compiled.references) {
         if (kind === "source-file") continue;
+        let resolved: { authored: string; canonical: string } | undefined;
         if (!relativeImport(value)) {
           if (root !== undefined && /^(?:[a-z][a-z0-9+.-]*:|\/)/iu.test(value) && !value.startsWith("node:"))
             throw new Error("Absolute deck source imports are unsupported in the workspace.");
-          continue;
+          if (value.startsWith("node:")) continue;
+          resolved = (await aliasDependency(aliases, value)) ?? (await workspaceSourceDependency(value, file));
+          if (!resolved) continue;
+        } else {
+          resolved = await relativeDependency(file, value);
         }
-        const resolved = await relativeDependency(file, value);
         if (!resolved) throw new Error(`Cannot resolve ${JSON.stringify(value)} imported by ${fileName}.`);
         const dependency = resolved.canonical;
         if (resolved.authored !== dependency) onSource?.(resolved.authored);

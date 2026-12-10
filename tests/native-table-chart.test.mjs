@@ -190,6 +190,7 @@ test("strict builds catch table columns wider than their resolved frame", async 
       id: "museum",
       children: Slide({
         id: "waits",
+        title: "Museum waits",
         style: { padding: 52 },
         children: Table({
           id: "wait-table",

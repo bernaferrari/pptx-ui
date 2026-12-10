@@ -1,6 +1,8 @@
 import { colorContrastRatio, compositeHexColor } from "./color.js";
 import { DiagnosticCollector, pascalType } from "./diagnostics.js";
 import { tableColumnWidths } from "./table-geometry.js";
+import { exportFontFamily, fontAvailableIn, profileViewers } from "./fonts.js";
+import { readingOrderConflicts, slideAccessibility } from "./accessibility.js";
 import type { Diagnostic, Frame, LayoutDeck, LayoutNode, ShapeKind } from "./types.js";
 
 function outside(inner: Frame, outer: Frame, tolerance = 0.5): boolean {
@@ -150,6 +152,7 @@ function locate(slide: LayoutDeck["slides"][number], node: LayoutNode) {
 
 export function lintDeck(deck: LayoutDeck): Diagnostic[] {
   const diagnostics = new DiagnosticCollector();
+  const usedFonts = new Map<string, ReturnType<typeof locate>>();
   for (const slide of deck.slides) {
     const slideFrame: Frame = { x: 0, y: 0, width: slide.size.width, height: slide.size.height };
     const seenMissingFonts = new Set<string>();
@@ -218,26 +221,46 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
         });
       }
       const requestedFont = node.text?.fontFamilyRequested ?? node.text?.fontFamily;
-      if (node.text?.fontMissing && requestedFont && !seenMissingFonts.has(requestedFont)) {
+      if (node.text && requestedFont) usedFonts.set(requestedFont, usedFonts.get(requestedFont) ?? locate(slide, node));
+      const usedFont = node.text?.fontFamilyUsed ?? node.text?.fontFamily;
+      const registration = deck.fonts?.find((entry) => entry.family === requestedFont);
+      if (
+        node.text?.fontSubstituted &&
+        requestedFont &&
+        registration?.fallback !== undefined &&
+        !seenSubstitutedFonts.has(requestedFont)
+      ) {
+        seenSubstitutedFonts.add(requestedFont);
+        diagnostics.info(
+          "font/fallback",
+          `Font "${requestedFont}" is not installed here; measured with its declared fallback "${usedFont}".`,
+          {
+            ...locate(slide, node),
+            suggestion: `Register "${requestedFont}" files on <Deck fonts> for exact line breaks.`,
+          },
+        );
+      } else if (node.text?.fontMissing && requestedFont && !seenMissingFonts.has(requestedFont)) {
         seenMissingFonts.add(requestedFont);
         diagnostics.warning(
           "font/missing",
-          `Font "${requestedFont}" is not available and was substituted with "${node.text.fontFamilyUsed ?? node.text.fontFamily}".`,
+          `Font "${requestedFont}" is not available and was substituted with "${usedFont}".`,
           {
             ...locate(slide, node),
-            suggestion: `Install or license "${requestedFont}", or set an explicit fallback on the theme.`,
+            suggestion: `Register "${requestedFont}" on <Deck fonts> with files or a fallback, or choose an installed family.`,
           },
         );
-      } else if (node.text?.fontSubstituted && requestedFont && !seenSubstitutedFonts.has(requestedFont)) {
+      } else if (
+        node.text?.fontSubstituted &&
+        requestedFont &&
+        usedFont !== undefined &&
+        exportFontFamily(usedFont) !== requestedFont &&
+        !seenSubstitutedFonts.has(requestedFont)
+      ) {
         seenSubstitutedFonts.add(requestedFont);
-        diagnostics.warning(
-          "font/substituted",
-          `Font "${requestedFont}" was substituted with "${node.text.fontFamilyUsed ?? node.text.fontFamily}".`,
-          {
-            ...locate(slide, node),
-            suggestion: `Use "${node.text.fontFamilyUsed ?? node.text.fontFamily}" explicitly if the substitution is intended.`,
-          },
-        );
+        diagnostics.warning("font/substituted", `Font "${requestedFont}" was substituted with "${usedFont}".`, {
+          ...locate(slide, node),
+          suggestion: `Use "${usedFont}" explicitly if the substitution is intended.`,
+        });
       }
       if (node.text) {
         const threshold =
@@ -264,9 +287,16 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
           );
         }
       }
-      if (node.type === "image" && !node.image?.alt.trim()) {
+      if (node.type === "image" && node.image?.decorative !== true && !node.image?.alt.trim()) {
         diagnostics.warning("a11y/missing-alt", "Image is missing useful alternative text.", {
           ...locate(slide, node),
+          suggestion: "Describe what the image shows in alt, or mark it decorative.",
+        });
+      }
+      if (node.type === "chart" && node.chart && !node.chart.alt?.trim() && !node.chart.title?.trim()) {
+        diagnostics.info("a11y/chart-summary", "Chart has no alt or title; its alt text is generated from the data.", {
+          ...locate(slide, node),
+          suggestion: "Set alt to the chart's takeaway, for example which series grew fastest.",
         });
       }
       if (
@@ -345,6 +375,41 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
       for (const child of nodes) checkSiblings(child.children, child);
     }
     checkSiblings(slide.nodes);
+
+    if (!slide.hidden) {
+      if (slideAccessibility(slide).titleSource === "missing") {
+        diagnostics.warning("a11y/missing-slide-title", "Slide has no title for screen readers.", {
+          slideId: slide.id,
+          ...(slide.source === undefined ? {} : { source: slide.source }),
+          suggestion: 'Give a text node role="title", or set <Slide title> to add an off-slide title.',
+        });
+      }
+      for (const { first, later } of readingOrderConflicts(slide)) {
+        diagnostics.warning(
+          "a11y/reading-order",
+          `"${later.id}" sits above "${first.id}" but is read after it; screen readers follow paint order.`,
+          {
+            ...locate(slide, later),
+            frame: later.frame,
+            suggestion: `Move "${later.id}" before "${first.id}" in source, or position it with layout instead of zIndex.`,
+          },
+        );
+      }
+    }
+  }
+
+  const viewers = profileViewers(deck.compatibility);
+  for (const [family, location] of usedFonts) {
+    const missingIn = viewers.filter((viewer) => !fontAvailableIn(family, viewer, deck.fonts));
+    if (missingIn.length === 0) continue;
+    diagnostics.warning(
+      "font/unavailable-in-viewer",
+      `Font "${family}" is not known to be installed in ${missingIn.join(", ")}; the ${deck.compatibility} profile targets ${viewers.join(", ")}.`,
+      {
+        ...location,
+        suggestion: `Choose a family those viewers ship, or declare availableIn on its <Deck fonts> registration if you distribute it.`,
+      },
+    );
   }
   return diagnostics.items;
 }

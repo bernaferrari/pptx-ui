@@ -1,10 +1,10 @@
 # Semantic direct manipulation
 
-| Field    | Value                                                      |
-| -------- | ---------------------------------------------------------- |
-| Status   | Implemented experimental contract                          |
-| Decision | [ADR 0009](decisions/0009-semantic-direct-manipulation.md) |
-| Owner    | Studio maintainers (`website` + `@pptx-ui/components`)     |
+| Field    | Value                                                         |
+| -------- | ------------------------------------------------------------- |
+| Status   | Implemented experimental contract                             |
+| Decision | [ADR 0009](../decisions/0009-semantic-direct-manipulation.md) |
+| Owner    | Studio maintainers (`website` + `@pptx-ui/components`)        |
 
 PPTX UI composes a semantic deck and lets an author manipulate it like a slide.
 The semantic `DeckSpec` remains the document; compiled HTML and PPTX remain
@@ -97,7 +97,7 @@ Write-back is a separate capability from a successful semantic patch:
   internals are refused.
 
 Source-map paths are project-relative, revision-bound, and keyed by explicit
-semantic ID. See [ADR 0007](decisions/0007-compiler-backed-studio.md) and
+semantic ID. See [ADR 0007](../decisions/0007-compiler-backed-studio.md) and
 [Source write-back](SOURCE_WRITEBACK.md).
 
 ## Feature flag and withdrawal
@@ -109,7 +109,7 @@ editing and a view-only outline. It does not restore implicit freeform behavior.
 Use the ADR 0009 withdrawal gate when compiler, patch-protocol,
 compatibility/viewer, or Studio interaction tests are red. Promotion beyond the
 experimental boundary remains gated by
-[the roadmap](ROADMAP.md#1x--visual-authoring-only-after-compiler-trust).
+[the roadmap](../ROADMAP.md#1x--visual-authoring-only-after-compiler-trust).
 
 ## Executable evidence
 
@@ -128,10 +128,10 @@ experimental boundary remains gated by
 
 ## Related architecture
 
-- [Architecture](ARCHITECTURE.md)
+- [Architecture](../ARCHITECTURE.md)
 - [Studio capability matrix](STUDIO_CAPABILITIES.md)
 - [Studio security](STUDIO_SECURITY.md)
 - [Studio performance](STUDIO_PERFORMANCE.md)
-- [ADR 0001: Semantic IR, not HTML](decisions/0001-semantic-ir-not-html.md)
-- [ADR 0007: Compiler-backed Studio](decisions/0007-compiler-backed-studio.md)
-- [ADR 0009: Semantic direct manipulation](decisions/0009-semantic-direct-manipulation.md)
+- [ADR 0001: Semantic IR, not HTML](../decisions/0001-semantic-ir-not-html.md)
+- [ADR 0007: Compiler-backed Studio](../decisions/0007-compiler-backed-studio.md)
+- [ADR 0009: Semantic direct manipulation](../decisions/0009-semantic-direct-manipulation.md)

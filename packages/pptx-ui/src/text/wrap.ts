@@ -33,13 +33,58 @@ function breakLongToken(token: string, maxWidth: number, style: FontMeasureStyle
   return pieces;
 }
 
+// Chinese and Japanese break between characters. Hangul keeps spaces as its
+// break points, like Latin text.
+const IDEOGRAPHIC = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
+// Kinsoku: these never start a line...
+const NO_LINE_START = new Set(
+  "、。，．・：；？！ー々〆ゝゞヽヾぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ）〕］｝〉》」』】〙〗〟’”｠»,.:;?!)]}%",
+);
+// ...and these never end one.
+const NO_LINE_END = new Set("（〔［｛〈《「『【〘〖〝‘“｟«([{");
+
+// Thai, Lao, Khmer and Myanmar write words without spaces; break at dictionary word boundaries.
+const UNSPACED = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/** Split one whitespace-free token at the break opportunities CJK and Southeast Asian text allow. */
+function breakUnits(token: string): string[] {
+  if (UNSPACED.test(token) && !IDEOGRAPHIC.test(token)) {
+    return Array.from(wordSegmenter.segment(token), ({ segment }) => segment);
+  }
+  if (!IDEOGRAPHIC.test(token)) return [token];
+  const units: string[] = [];
+  let latin = "";
+  for (const { segment } of graphemeSegmenter.segment(token)) {
+    if (IDEOGRAPHIC.test(segment) || NO_LINE_START.has(segment) || NO_LINE_END.has(segment)) {
+      if (latin) units.push(latin);
+      latin = "";
+      units.push(segment);
+    } else {
+      latin += segment;
+    }
+  }
+  if (latin) units.push(latin);
+  const merged: string[] = [];
+  for (const unit of units) {
+    const previous = merged.at(-1);
+    const glued =
+      previous !== undefined && (NO_LINE_START.has([...unit][0] ?? "") || NO_LINE_END.has([...previous].at(-1) ?? ""));
+    if (glued) merged[merged.length - 1] = previous + unit;
+    else merged.push(unit);
+  }
+  return merged;
+}
+
 function wrapParagraph(paragraph: string, maxWidth: number, style: FontMeasureStyle, measure: WidthMeasure): string[] {
   if (paragraph.length === 0) return [""];
   if (!Number.isFinite(maxWidth)) return [paragraph];
   if (maxWidth <= 0) return [paragraph];
 
   // NBSP and narrow NBSP join words into one token, as in "10\u00a0am" or "25\u202fkg".
-  const tokens = paragraph.match(/[^\S\u00a0\u202f]+|[\S\u00a0\u202f]+/gu) ?? [];
+  const tokens = (paragraph.match(/[^\S\u00a0\u202f]+|[\S\u00a0\u202f]+/gu) ?? []).flatMap((token) =>
+    /^[^\S\u00a0\u202f]/u.test(token) ? [token] : breakUnits(token),
+  );
   const lines: string[] = [];
   let line = "";
   let space = "";
@@ -84,7 +129,7 @@ function balanceParagraph(
   if (lines.length < 2) return lines;
   let low = 0;
   for (const word of paragraph.matchAll(/[\S\u00a0\u202f]+/gu)) {
-    low = Math.max(low, measure(word[0], style));
+    for (const unit of breakUnits(word[0])) low = Math.max(low, measure(unit, style));
   }
   let high = maxWidth;
   let best = lines;

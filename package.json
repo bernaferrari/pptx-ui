@@ -21,6 +21,7 @@
     "typecheck:tools": "tsc -p tsconfig.tools.json",
     "typecheck": "tsc -b --pretty false",
     "test": "node --test --test-concurrency=4 tests/*.test.mjs tests/*.test.ts",
+    "test:coverage": "node --test --test-concurrency=4 --experimental-test-coverage --test-coverage-include='packages/*/dist/**/*.js' --test-coverage-lines=90 --test-coverage-branches=78 --test-coverage-functions=87 tests/*.test.mjs tests/*.test.ts",
     "example": "node examples/research-deck/build.ts",
     "verify": "pnpm clean && pnpm build && pnpm typecheck:tools && pnpm test && pnpm example",
     "gallery": "node examples/gallery/build.ts",
@@ -40,7 +41,10 @@
     "format:check": "oxfmt --check",
     "images:readme": "node scripts/readme-images.ts",
     "images:brand": "node scripts/brand-images.ts",
-    "verify:ooxml": "node scripts/verify-ooxml.ts"
+    "verify:ooxml": "node scripts/verify-ooxml.ts",
+    "drift": "node scripts/line-break-drift.ts",
+    "visual:check": "node scripts/visual-regression.ts",
+    "visual:update": "node scripts/visual-regression.ts --update"
   },
   "devDependencies": {
     "@pptx-ui/cli": "workspace:*",

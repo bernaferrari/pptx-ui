@@ -58,7 +58,7 @@ test("renderer conformance matrix covers every public visual property and enum v
     ...matrix.variantGroups.map((group) => group.property),
   ]);
   const publicTypes = await readFile(join(root, "packages/core/src/types.ts"), "utf8");
-  const excludedBaseStyle = new Set(["allowOverlap", "allowOutside", "debugLabel"]);
+  const excludedBaseStyle = new Set(["allowOverlap", "allowOutside", "readingOrder", "debugLabel"]);
   const expected = [
     ...interfaceFields(publicTypes, "BaseStyle")
       .filter((field) => !excludedBaseStyle.has(field))

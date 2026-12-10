@@ -23,7 +23,7 @@ import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, Card
 
 export const deck = (
   <Deck id="store-review" layout="wide">
-    <Slide id="sales" style={{ padding: 44 }}>
+    <Slide id="sales" title="Weekly sales" style={{ padding: 44 }}>
       <Row id="sales--cards" style={{ flexGrow: 1, gap: 16 }}>
         <Card id="sales--card" style={{ flexGrow: 1, flexBasis: 0 }}>
           <CardHeader id="sales--header">
@@ -76,7 +76,7 @@ import { Flowchart } from "pptx-ui/components";
 
 export const deck = (
   <Deck id="review-process" layout="wide">
-    <Slide id="process" style={{ padding: 44, justifyContent: "center" }}>
+    <Slide id="process" title="Release process" style={{ padding: 44, justifyContent: "center" }}>
       <Flowchart
         id="flow"
         width={872}
@@ -145,6 +145,35 @@ export const deck = (
   </Deck>
 );
 ```
+
+### When content does not fit
+
+By default a pattern throws when its content exceeds the budget. `MetricGridSlide`,
+`PipelineSlide` and `EvidenceGapContributionSlide` accept two opt-in props:
+
+- `overBudget="split"` spreads extra items over as many slides as the item budget
+  needs, balanced so each slide respects the minimum. Later slides get ids
+  `metrics--part-2` and titles ending `(2 of 2)`. Text over budget still throws.
+- `fallback={(issues) => …}` renders another pattern when content is over budget
+  and splitting cannot help.
+
+```tsx
+<MetricGridSlide
+  id="metrics"
+  eyebrow="RESULTS"
+  title="Every region beat plan."
+  metrics={quarterMetrics}
+  overBudget="split"
+  fallback={() => (
+    <Slide id="metrics" title="Every region beat plan.">
+      {/* a table */}
+    </Slide>
+  )}
+/>
+```
+
+`chooseByBudget(content, candidates)` renders the first pattern whose budget the
+content fits. Use it to step from a spacious layout to a denser one.
 
 The smaller building blocks behind the patterns are exported too: `Surface`, `TextBlock`, `Pill`, `Mark`, `CodeBlock`, `FeatureRow`, `StepCard`, `MetricCard`, `SlideHeader` and `SlideFooter`.
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -178,4 +178,81 @@ export default <Deck id="deck"><Slide id="slide"><Text id="text">{label}</Text><
   );
   const deck = await loadDeckModule(entry);
   assert.deepEqual(deck.children[0].children[0].children, ["from this deck"]);
+});
+
+async function writeFiles(directory, files) {
+  for (const [name, text] of Object.entries(files)) {
+    const path = resolve(directory, name);
+    await mkdir(resolve(path, ".."), { recursive: true });
+    await writeFile(path, text, "utf8");
+  }
+}
+
+const card = (id) => `/** @jsxImportSource @pptx-ui/core */
+import { Text } from "@pptx-ui/core/jsx";
+export const Label = ({ text }: { text: string }) => <Text id="${id}">{text}</Text>;
+`;
+
+test("directory imports, tsconfig path aliases and raw-TypeScript workspace packages bundle like local source", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-resolution-"));
+  try {
+    await writeFiles(directory, {
+      "app/tsconfig.json": JSON.stringify({ extends: "./tsconfig.base.json" }),
+      "app/tsconfig.base.json": JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@/*": ["src/*"] } } }),
+      "app/src/components/index.tsx": card("from-directory"),
+      "app/src/ui/badge.tsx": card("from-alias"),
+      "packages/slides/package.json": JSON.stringify({
+        name: "@acme/slides",
+        type: "module",
+        exports: "./src/index.tsx",
+      }),
+      "packages/slides/src/index.tsx": card("from-workspace"),
+      "app/deck.tsx": `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Slide } from "@pptx-ui/core/jsx";
+import { Label as Directory } from "./src/components";
+import { Label as Alias } from "@/ui/badge";
+import { Label as Workspace } from "@acme/slides";
+export default (
+  <Deck id="resolution">
+    <Slide id="s" title="Resolution">
+      <Directory text="one" />
+      <Alias text="two" />
+      <Workspace text="three" />
+    </Slide>
+  </Deck>
+);
+`,
+    });
+    await mkdir(resolve(directory, "app/node_modules/@acme"), { recursive: true });
+    await symlink(resolve(directory, "packages/slides"), resolve(directory, "app/node_modules/@acme/slides"), "dir");
+    const element = await loadDeckModule(resolve(directory, "app/deck.tsx"));
+    const slide = element.children[0];
+    assert.deepEqual(
+      slide.children.map((child) => [child.props.id, child.children[0]]),
+      [
+        ["from-directory", "one"],
+        ["from-alias", "two"],
+        ["from-workspace", "three"],
+      ],
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("an unmatched path alias still reports the specifier", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-alias-miss-"));
+  try {
+    await writeFiles(directory, {
+      "tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "@/*": ["src/*"] } } }),
+      "deck.tsx": `/** @jsxImportSource @pptx-ui/core */
+import { Deck } from "@pptx-ui/core/jsx";
+import { missing } from "@/nothing-here";
+export default <Deck id={String(missing)} />;
+`,
+    });
+    await assert.rejects(loadDeckModule(resolve(directory, "deck.tsx")), /@\/nothing-here/u);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

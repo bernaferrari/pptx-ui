@@ -147,17 +147,17 @@ test("substituted and missing fonts emit diagnostics naming the requested family
         id: "font-slide",
         style: { padding: 0 },
         children: Text({
-          id: "arial-title",
-          style: { width: 280, height: 40, fontFamily: "Arial", fontSize: 16, overflow: "clip" },
-          children: "Arial text",
+          id: "helvetica-title",
+          style: { width: 280, height: 40, fontFamily: "Helvetica", fontSize: 16, overflow: "clip" },
+          children: "Helvetica text",
         }),
       }),
     }),
     { layoutEngine: new StaticLayoutEngine(), textMeasurer: measurer },
   );
-  const arial = substituted.diagnostics.filter((item) => item.code === "font/substituted");
-  assert.ok(arial.length > 0);
-  assert.match(arial[0]?.message ?? "", /Arial/u);
+  const helvetica = substituted.diagnostics.filter((item) => item.code === "font/substituted");
+  assert.ok(helvetica.length > 0);
+  assert.match(helvetica[0]?.message ?? "", /Helvetica/u);
 
   const missing = compile(
     Deck({

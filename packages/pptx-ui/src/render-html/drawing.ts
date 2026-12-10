@@ -1,4 +1,4 @@
-import { revealFrames } from "@pptx-ui/core";
+import { chartSummary, revealFrames, slideAccessibility } from "@pptx-ui/core";
 type ImageResolver = (node: LayoutNode) => Promise<string>;
 import {
   arrowHeadSize,
@@ -299,6 +299,7 @@ async function renderNode(
     const textDeclarations = [
       `padding:${padding.top}px ${padding.right}px ${padding.bottom}px ${padding.left}px`,
       `font-family:${JSON.stringify(text.fontFamily)},Arial,sans-serif`,
+      ...(text.direction === "rtl" ? ["direction:rtl", "unicode-bidi:plaintext"] : []),
       `font-size:${text.fontSize}px`,
       `font-weight:${text.fontWeight}`,
       `font-style:${text.italic ? "italic" : "normal"}`,
@@ -333,7 +334,7 @@ async function renderNode(
     content = `<svg class="node node-line" data-node-id="${escapeHtml(node.id)}" data-node-type="line" ${fidelityAttributes(node).join(" ")} data-line-dash="${escapeHtml(node.line.dash)}" data-begin-arrow="${escapeHtml(node.line.beginArrow)}" data-end-arrow="${escapeHtml(node.line.endArrow)}" style="${escapeHtml([...frame, `width:${Math.max(1, width)}px`, `height:${Math.max(1, height)}px`, "overflow:visible"].join(";"))}" viewBox="0 0 ${Math.max(1, width)} ${Math.max(1, height)}">${svgStroke(linePath, node.line.beginArrow, node.line.endArrow, node.line.arrowSize, node.line.dash, node.line.color, node.line.width, { x: 0, y: 0 })}${heads}</svg>`;
   } else if (node.type === "image" && node.image) {
     const src = await imageSource(node);
-    content = `<div class="node node-image" ${attributes(node, [...frame, ...surfaceDeclarations(node)])} data-image-fit="${escapeHtml(node.image.fit)}"><img src="${escapeHtml(src)}" alt="${escapeHtml(node.image.alt)}" style="width:100%;height:100%;object-fit:${["cover", "contain", "fill"].includes(node.image.fit) ? node.image.fit : "cover"};display:block;border-radius:${node.style.borderRadius ?? 0}px"/>${debug}</div>`;
+    content = `<div class="node node-image" ${attributes(node, [...frame, ...surfaceDeclarations(node)])} data-image-fit="${escapeHtml(node.image.fit)}"><img src="${escapeHtml(src)}" alt="${node.image.decorative ? "" : escapeHtml(node.image.alt)}"${node.image.decorative ? ' aria-hidden="true"' : ""} style="width:100%;height:100%;object-fit:${["cover", "contain", "fill"].includes(node.image.fit) ? node.image.fit : "cover"};display:block;border-radius:${node.style.borderRadius ?? 0}px"/>${debug}</div>`;
   } else if (node.type === "table" && node.table) {
     content = renderTable(node, deck, frame, debug);
   } else if (node.type === "chart" && node.chart) {
@@ -766,7 +767,7 @@ function renderChart(
   const height = Math.max(1, node.frame.height);
   const seriesNames = chart.series.map((series) => series.name).join(",");
   const plot = chartPlot(width, height, node, palette);
-  return `<div class="node node-chart" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<svg color="#${safeHexColor(ink)}" data-native="chart" data-chart-kind="${escapeHtml(chart.kind)}" data-chart-series="${escapeHtml(seriesNames)}" data-chart-legend="${chart.showLegend === false ? "off" : safeLegendPosition(chart.legendPos)}" viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${plot}</svg></div>`;
+  return `<div class="node node-chart" ${attributes(node, [...frame, ...surfaceDeclarations(node), "overflow:hidden"])}>${debug}<svg role="img" aria-label="${escapeHtml(chart.alt?.trim() || chartSummary(chart))}" color="#${safeHexColor(ink)}" data-native="chart" data-chart-kind="${escapeHtml(chart.kind)}" data-chart-series="${escapeHtml(seriesNames)}" data-chart-legend="${chart.showLegend === false ? "off" : safeLegendPosition(chart.legendPos)}" viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${plot}</svg></div>`;
 }
 
 function diagnosticsForSlide(diagnostics: readonly Diagnostic[], slideId: string): string {
@@ -803,7 +804,7 @@ export async function drawHtmlDocument(
     const nodes = await Promise.all(slide.nodes.map((node) => renderNode(node, deck, imageSource)));
     const flags = [slide.section ?? "", slide.hidden ? "Hidden" : "", slide.notes ? "Notes" : ""].filter(Boolean);
     slides.push(`
-      <section class="slide-card${slide.hidden ? " slide-card-hidden" : ""}" id="preview-${escapeHtml(slide.id)}" ${slideFidelityAttributes(slide)}>
+      <section class="slide-card${slide.hidden ? " slide-card-hidden" : ""}" id="preview-${escapeHtml(slide.id)}" ${slideFidelityAttributes(slide)} aria-label="${escapeHtml(`Slide ${index + 1}${slideAccessibility(slide).title ? `: ${slideAccessibility(slide).title}` : ""}`)}">
         <header><div><strong>${String(index + 1).padStart(2, "0")}</strong><span>${escapeHtml(slide.title ?? slide.id)}</span>${flags.length > 0 ? `<span class="slide-flags">${escapeHtml(flags.join(" · "))}</span>` : ""}</div>${diagnosticsForSlide(diagnostics, slide.id)}</header>
         <div class="slide-frame" style="--sw:${slide.size.width};--sh:${slide.size.height}"><div class="slide" style="width:${slide.size.width}px;height:${slide.size.height}px;background:#${safeHexColor(slide.background, "F7F8FA")}">${nodes.join("")}</div></div>
         ${slide.notes ? `<aside class="slide-notes" data-native="notes" hidden>${escapeHtml(slide.notes)}</aside>` : ""}

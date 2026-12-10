@@ -34,11 +34,23 @@ Delivered:
 Delivered since the audit (verified 2026-08-25):
 
 - incremental TypeScript transpilation and emitted-module caching for the CLI preview server;
-- multi-file TSX loading with relative-import bundling, cycle detection and importer-relative ESM resolution for bare specifiers — full bundler graphs and `node_modules` resolution edge cases remain open;
+- multi-file TSX loading with relative-import bundling, cycle detection and importer-relative ESM resolution for bare specifiers — conditional `exports` beyond Node's resolver, CSS modules and non-TypeScript asset imports remain open;
 - semantic groups whose children export as editable native objects, plus reusable master and placeholder composition;
 - native tables with pagination (`rowsPerPage`, split policy) and continued headers;
 - richer native charts — area, doughnut and scatter kinds plus stacked series and extra-small sizing;
 - connector routing with straight and elbow variants and labels.
+
+Delivered on 2026-12-09:
+
+- deck font registry (`<Deck fonts>`: files, declared fallback, viewer availability), `font/unavailable-in-viewer` lint against the compatibility profile, and viewer font names in PPTX for metric-compatible open families ([ADR 0022](decisions/0022-font-registry-and-viewer-fonts.md));
+- line-break drift measurement from any viewer PDF, attached to every verified export in the viewer matrix;
+- visual regression baselines for the example decks (`pnpm visual:check`, `pnpm visual:update`), strict on the recording platform and tolerant of anti-aliasing elsewhere;
+- accessible slide titles (title placeholders and off-slide titles), chart alt text, decorative images, reading-order lint and manifest accessibility records ([ADR 0023](decisions/0023-accessible-titles-and-reading-order.md));
+- content-budget fallbacks: `overBudget="split"`, `fallback` and `chooseByBudget` ([ADR 0024](decisions/0024-content-budget-fallbacks.md));
+- CJK, Thai/Lao/Khmer/Myanmar line breaking and right-to-left paragraphs, with dense and multilingual benchmark decks;
+- deck loading through tsconfig `paths`, directory imports and raw-TypeScript workspace packages;
+- test coverage thresholds in CI;
+- Studio scope frozen behind `docs/studio/` ([ADR 0021](decisions/0021-freeze-studio-scope.md)).
 
 Required:
 
@@ -47,15 +59,11 @@ Required:
 - public API/export audit and stabilization of the existing Node convenience facade without collapsing internal package boundaries;
 - generated utility-reference documentation and a compatibility table for the Tailwind subset;
 - optional Tailwind v4 theme-variable importer through public compiler APIs, while retaining the presentation-safe property allowlist;
-- font registry and missing-font diagnostics;
 - target-aware text margin policies;
 - separate fill/stroke/text transparency from whole-node opacity so color alpha modifiers can remain native;
-- visual regression snapshots;
 - official source registry hosting;
-- accessibility metadata and reading order;
 - image-aware contrast evaluation from rendered target screenshots;
-- benchmark suite with multilingual and dense decks;
-- content-budget fallback strategies that select alternate patterns or split slides instead of only throwing.
+- record line-break drift and title-placeholder behavior in PowerPoint, Keynote and Google Slides;
 
 ## `0.2` — Presentation CI
 
@@ -108,7 +116,7 @@ A visual editor may arrive when the semantic source format, layout behavior and 
 
 The durable trust boundaries are [ADR 0007](decisions/0007-compiler-backed-studio.md),
 [ADR 0009](decisions/0009-semantic-direct-manipulation.md), the
-[capability matrix](STUDIO_CAPABILITIES.md), and the executable Studio,
+[capability matrix](studio/STUDIO_CAPABILITIES.md), and the executable Studio,
 source-map, compatibility, and viewer suites. Historical delivery notes are not
 release evidence.
 

@@ -1,4 +1,5 @@
 import {
+  textDirection,
   resolveColorToken,
   resolveEdges,
   type ComputedText,
@@ -59,6 +60,7 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
     color: visuals.color,
     textAlign: visuals.textAlign,
     verticalAlign: visuals.verticalAlign,
+    ...(textDirection(text) === "rtl" ? { direction: "rtl" as const } : {}),
     overflowed: measured.overflowed,
     truncated: measured.truncated,
     naturalWidth: measured.width,
@@ -121,6 +123,7 @@ export function decorateLayoutNode(
     result.image = {
       src: node.image.src,
       alt: node.image.alt,
+      ...(node.image.decorative === true ? { decorative: true } : {}),
       fit: node.image.fit ?? "cover",
       exportAs: node.image.exportAs ?? "safe-raster",
     };

@@ -248,6 +248,7 @@ class Painter {
     if ("letterSpacing" in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${text.letterSpacing}px`;
     ctx.fillStyle = hex(text.color);
     ctx.textBaseline = "middle";
+    ctx.direction = text.direction ?? "ltr";
     ctx.textAlign = text.textAlign === "center" ? "center" : text.textAlign === "right" ? "right" : "left";
     const lineHeight = text.fontSize * text.lineHeight;
     const blockHeight = lineHeight * text.lines.length;

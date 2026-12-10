@@ -33,6 +33,18 @@ jobs:
       - name: Verify (clean, bootstrap, build, test, example)
         run: pnpm verify
 
+      - name: Upload visual regression diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-diff-node-${{ matrix.node }}
+          path: artifacts/visual-diff/**
+          if-no-files-found: ignore
+
+      - name: Test coverage thresholds
+        if: matrix.node == 26
+        run: pnpm test:coverage
+
       - name: Smoke-test packed public packages
         run: pnpm package:smoke
 

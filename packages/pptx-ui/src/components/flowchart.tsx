@@ -299,7 +299,18 @@ export function Flowchart({
   });
 
   return (
-    <Box id={id} style={{ width, height, flexShrink: 0, position: "relative", allowOverlap: true, ...style }}>
+    <Box
+      id={id}
+      style={{
+        width,
+        height,
+        flexShrink: 0,
+        position: "relative",
+        allowOverlap: true,
+        readingOrder: "source",
+        ...style,
+      }}
+    >
       {shapes}
       {links}
     </Box>

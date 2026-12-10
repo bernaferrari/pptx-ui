@@ -1,5 +1,8 @@
 export { createDeckSpec } from "./authoring.js";
 export * from "./types.js";
+export * from "./fonts.js";
+export * from "./bidi.js";
+export * from "./accessibility.js";
 export * from "./connector-geometry.js";
 export * from "./table-geometry.js";
 export * from "./color.js";
@@ -22,3 +25,4 @@ export * from "./reveals.js";
 
 export * from "./shape-geometry.js";
 export * from "./layout-snapshot.js";
+export * from "./line-drift.js";

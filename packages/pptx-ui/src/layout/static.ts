@@ -416,6 +416,7 @@ export class StaticLayoutEngine implements LayoutEngine {
       metadata: deck.metadata,
       theme: deck.theme,
       compatibility: deck.compatibility,
+      ...(deck.fonts === undefined ? {} : { fonts: deck.fonts }),
       size: deck.size,
       slides: deck.slides.map((slide) => layoutSlide(slide, deck.size, textMeasurer)),
     };

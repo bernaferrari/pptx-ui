@@ -90,10 +90,10 @@ session. Unknown OOXML stays opaque; it does not become responsive DeckSpec.
 
 ## Go deeper
 
-- [Architecture and the compiler boundary](ARCHITECTURE.md)
-- [Compatibility and round-trip tiers](COMPATIBILITY.md)
-- [Themes](THEMING.md)
-- [Safe presentation utilities](TAILWIND.md)
+- [Architecture and the compiler boundary](../ARCHITECTURE.md)
+- [Compatibility and round-trip tiers](../COMPATIBILITY.md)
+- [Themes](../THEMING.md)
+- [Safe presentation utilities](../TAILWIND.md)
 - [Local data and security](STUDIO_SECURITY.md)
 - [Performance budgets](STUDIO_PERFORMANCE.md)
 - [Accessibility checklist](STUDIO_ACCESSIBILITY.md)

@@ -56,6 +56,28 @@ are never silently omitted from `report.json`.
 Evidence is host-specific and timestamped. Do not copy stale evidence into
 documentation claims; re-run the harness.
 
+## Line-break drift
+
+Opening a file only proves that it opens. Line-break drift measures how far a
+viewer's text layout differs from PPTX UI's layout. For each text node it
+compares the lines layout computed with the lines the viewer drew, read from the
+viewer's PDF with Poppler's `pdftotext -bbox-layout`:
+
+```sh
+pnpm drift --layout dist/deck.layout.json --pdf powerpoint.pdf --viewer powerpoint-windows --out drift.json --max-drift 0.1
+```
+
+Each node is `exact`, `same-line-count` (same number of lines, different
+breaks), `different-line-count`, or `not-found` (no text in the PDF inside or
+below its frame, for example when text exported as an image). The summary
+reports `driftRate`, the share of compared nodes that did not break exactly,
+and the largest line-count delta. `--max-drift` makes the command fail above a
+threshold.
+
+`scripts/viewer-matrix.ts` writes `<target>.line-breaks.json` next to every
+verified PDF export, so the first PowerPoint run produces drift numbers without
+extra steps.
+
 ## Fixture results, 2 December 2026
 
 The source fixture SHA-256 was `e9ace0d5ab85eaf07314c53453ede094d15237ee8bb03617803d2442fd07c9ad`.

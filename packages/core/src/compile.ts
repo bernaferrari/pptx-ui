@@ -1,8 +1,9 @@
 import { isDeckSpec, toRawElement, type CompileInput } from "./deckspec.js";
 import { formatDiagnostic } from "./diagnostics.js";
 import { lintDeck } from "./lint.js";
+import { withFontRegistry } from "./fonts.js";
 import { normalizeDeck } from "./normalize.js";
-import type { CompileOptions, CompileResult, LayoutNode } from "./types.js";
+import type { CompileOptions, CompileResult, DeckProps, LayoutNode } from "./types.js";
 
 function countNodes(nodes: readonly LayoutNode[]): { nodes: number; text: number; overflow: number } {
   let total = 0;
@@ -26,7 +27,8 @@ export function compile(input: CompileInput, options: CompileOptions): CompileRe
   const started = performance.now();
   const element = isDeckSpec(input) ? toRawElement(input) : input;
   const normalized = normalizeDeck(element);
-  const deck = options.layoutEngine.layout(normalized, options.textMeasurer);
+  const textMeasurer = withFontRegistry(options.textMeasurer, (element.props as DeckProps).fonts);
+  const deck = options.layoutEngine.layout(normalized, textMeasurer);
   const diagnostics = options.lint === false ? [] : lintDeck(deck);
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
   if (options.strict && errors.length > 0) {

@@ -1,0 +1,25 @@
+{
+  "format": "pptx-ui-visual-baselines/v1",
+  "platform": "darwin",
+  "scale": 0.5,
+  "layout": "yoga",
+  "text": "heuristic",
+  "slides": {
+    "data-deck": ["data-deck--table", "data-deck--charts"],
+    "hero-deck": ["results"],
+    "metrics-deck": ["metrics-deck--quarterly", "metrics-deck--adoption"],
+    "quote-deck": ["quote-deck--pull-one", "quote-deck--pull-two"],
+    "timeline-deck": ["timeline-deck--pipeline", "timeline-deck--sprint"],
+    "title-deck": ["title-deck--cover", "title-deck--divider"],
+    "research-deck": [
+      "hero",
+      "contract",
+      "architecture",
+      "theming",
+      "compatibility",
+      "case-study",
+      "native-data",
+      "tailwind"
+    ]
+  }
+}

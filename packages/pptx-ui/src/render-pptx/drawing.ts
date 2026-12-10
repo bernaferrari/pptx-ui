@@ -1,5 +1,8 @@
 import PptxGenJSImport from "pptxgenjs";
 import {
+  chartSummary,
+  exportFontFamily,
+  slideAccessibility,
   toInches,
   arrowHeadSteps,
   shapeArc,
@@ -139,13 +142,14 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
     ...basePosition(node),
     objectName: node.id,
     altText: node.role ? `${node.role}: ${text.text}` : text.text,
-    fontFace: xmlAttribute(text.fontFamily),
+    fontFace: xmlAttribute(exportFontFamily(text.fontFamily)),
     fontSize: text.fontSize,
     bold: text.fontWeight >= 600,
     italic: text.italic,
     color: text.color,
     align: text.textAlign,
     valign: text.verticalAlign,
+    ...(text.direction === "rtl" ? { rtlMode: true } : {}),
     // PptxGenJS maps text box `margin` as [left, right, bottom, top] (lIns, rIns, bIns, tIns).
     margin: [padding.left + border, padding.right + border, padding.bottom + border, padding.top + border],
     fit: "none",
@@ -415,7 +419,7 @@ async function renderImage(
     ...position,
     ...(prepared.path ? { path: prepared.path } : { data: prepared.data ?? "" }),
     objectName: node.id,
-    altText: node.image.alt || " ",
+    altText: node.image.decorative ? "" : node.image.alt || " ",
     ...(pptxShadow(node.style.shadow) === undefined ? {} : { shadow: pptxShadow(node.style.shadow) }),
     transparency: transparency(node.style.opacity),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
@@ -532,7 +536,7 @@ function renderTable(slide: PptxSlide, node: LayoutNode, deck: LayoutDeck): void
     align: "left",
     valign: "middle",
     margin: [4, 12, 4, 12],
-    fontFace: xmlAttribute(deck.theme.fonts.sans),
+    fontFace: xmlAttribute(exportFontFamily(deck.theme.fonts.sans)),
     fontSize: table.fontSize ?? 12,
     color: deck.theme.colors.foreground,
     ...(rowCount > 0 ? { rowH: toInches(node.frame.height / rowCount) } : {}),
@@ -599,6 +603,7 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
         ...chartInk,
         showTitle: Boolean(chart.title),
         ...(chart.title === undefined ? {} : { title: chart.title }),
+        altText: chart.alt?.trim() || chartSummary(chart),
         showLegend: chart.showLegend ?? true,
         legendPos: chart.legendPos ?? "b",
         // Markers-only styling: no connecting line between points.
@@ -621,6 +626,7 @@ function renderChart(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance, dec
     ...chartInk,
     showTitle: Boolean(chart.title),
     ...(chart.title === undefined ? {} : { title: chart.title }),
+    altText: chart.alt?.trim() || chartSummary(chart),
     showLegend: chart.showLegend ?? true,
     legendPos: chart.legendPos ?? "b",
     // pptxgenjs emits <c:grouping val="stacked"/> + overlap 100 for bar AND area
@@ -662,6 +668,13 @@ export function strokedLineIds(deck: LayoutDeck): Set<string> {
   return ids;
 }
 
+const HIDDEN_TITLE_HEIGHT = 36;
+
+/** Object name of the off-slide accessible title added for `<Slide title>` without a visible title. */
+export function hiddenTitleId(slideId: string): string {
+  return `${slideId}--accessible-title`;
+}
+
 export const PPTX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
 export async function drawPresentation(deck: LayoutDeck, prepareImage: ImageResolver) {
@@ -675,8 +688,8 @@ export async function drawPresentation(deck: LayoutDeck, prepareImage: ImageReso
   pptx.title = deck.metadata.title ?? "Untitled presentation";
   pptx.lang = xmlAttribute(deck.metadata.language);
   pptx.theme = {
-    headFontFace: xmlAttribute(deck.theme.fonts.display),
-    bodyFontFace: xmlAttribute(deck.theme.fonts.sans),
+    headFontFace: xmlAttribute(exportFontFamily(deck.theme.fonts.display)),
+    bodyFontFace: xmlAttribute(exportFontFamily(deck.theme.fonts.sans)),
   };
 
   const convertedAssets: ConvertedAsset[] = [];
@@ -701,6 +714,22 @@ export async function drawPresentation(deck: LayoutDeck, prepareImage: ImageReso
     if (layoutSlide.notes) slide.addNotes(layoutSlide.notes);
     for (const node of layoutSlide.nodes)
       await renderNode(slide, node, pptx, deck, prepareImage, convertedAssets, marker);
+    // A slide named only by <Slide title> gets the title Microsoft recommends
+    // for screen readers: a title placeholder positioned above the slide.
+    const accessibility = slideAccessibility(layoutSlide);
+    if (accessibility.titleSource === "hidden" && accessibility.title) {
+      slide.addText(accessibility.title, {
+        objectName: hiddenTitleId(layoutSlide.id),
+        x: 0,
+        y: toInches(-HIDDEN_TITLE_HEIGHT - 12),
+        w: toInches(deck.size.width),
+        h: toInches(HIDDEN_TITLE_HEIGHT),
+        fontSize: 18,
+        fontFace: xmlAttribute(exportFontFamily(deck.theme.fonts.display)),
+        color: "000000",
+        lang: xmlAttribute(deck.metadata.language),
+      });
+    }
   }
 
   const bytes = await pptx.write({ outputType: "uint8array", compression: false });

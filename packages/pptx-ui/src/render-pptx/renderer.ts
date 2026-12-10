@@ -1,6 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { revealFrames, type DeckSpec, type LayoutDeck, type LayoutNode, type RenderArtifact } from "@pptx-ui/core";
+import {
+  revealFrames,
+  slideAccessibility,
+  type DeckSpec,
+  type LayoutDeck,
+  type LayoutNode,
+  type RenderArtifact,
+} from "@pptx-ui/core";
 import { drawPresentation, strokedLineIds, PPTX_MEDIA_TYPE } from "./drawing.js";
 export { PPTX_MEDIA_TYPE } from "./drawing.js";
 import { prepareImage } from "./assets.js";
@@ -135,6 +142,8 @@ export async function renderPptx(deck: LayoutDeck, options: RenderPptxOptions): 
         hidden: slide.hidden,
         ...(slide.reveals ? { reveals: slide.reveals } : {}),
         hasNotes: Boolean(slide.notes),
+        // Ids only: manifests never copy deck text.
+        accessibility: (({ slideId: _slideId, title: _title, ...rest }) => rest)(slideAccessibility(slide)),
         ...previewFidelity(slide.hidden || slide.notes ? ["native-slide-state"] : []),
         nodes: flattenManifestNodes(slide.nodes),
       })),

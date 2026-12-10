@@ -42,7 +42,7 @@ const guides: Record<string, readonly [string, string?]> = {
   "Tailwind utilities": ["docs/TAILWIND.md"],
   "Edit one slide": ["packages/pptx-ui/docs/editing.md"],
   "Agent guide": ["packages/pptx-ui/docs/llms.txt"],
-  Studio: ["docs/STUDIO_QUICKSTART.md"],
+  Studio: ["docs/studio/STUDIO_QUICKSTART.md"],
   Compatibility: ["docs/COMPATIBILITY.md"],
 };
 

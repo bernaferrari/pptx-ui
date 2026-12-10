@@ -1,7 +1,7 @@
-import type { LayoutNode, LayoutSlide } from "@pptx-ui/core";
+import { slideAccessibility, type LayoutNode, type LayoutSlide } from "@pptx-ui/core";
 import { applyRevealTiming } from "./reveal-timing.js";
 import JSZip from "jszip";
-import { nativeArrowDimensions } from "./drawing.js";
+import { hiddenTitleId, nativeArrowDimensions } from "./drawing.js";
 
 // ZIP's DOS timestamp starts in 1980. DeckSpec has no creation or modification date.
 const zipEpoch = new Date("1980-01-01T00:00:00Z");
@@ -83,6 +83,61 @@ function groupOpacity(xml: string, marker: string): string {
         : `<a:effectDag><a:alphaModFix amt="${Math.round(opacity * 100000)}"/></a:effectDag>`;
     return `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${props?.[1]}" name="${match[7]}"${opacity === 0 ? ' hidden="1"' : ""}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm${rotation === 0 ? "" : ` rot="${rotation}"`}><a:off ${offset}/><a:ext ${extent}/><a:chOff ${offset}/><a:chExt ${extent}/></a:xfrm>${effect}</p:grpSpPr>`;
   });
+}
+
+function encodeAttribute(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+/**
+ * Screen readers and PowerPoint's accessibility checker find a slide's title
+ * through its title placeholder. Promote the accessible title text box to one;
+ * its explicit position, size and run formatting keep the master's title style
+ * from changing how it looks.
+ */
+function markTitlePlaceholder(xml: string, slide: LayoutSlide): string {
+  const accessibility = slideAccessibility(slide);
+  const name =
+    accessibility.titleSource === "text"
+      ? accessibility.titleNodeId
+      : accessibility.titleSource === "hidden"
+        ? hiddenTitleId(slide.id)
+        : undefined;
+  if (name === undefined) return xml;
+  const names = new Set([name, encodeAttribute(name)]);
+  let marked = false;
+  return xml.replace(/<p:sp>[\s\S]*?<\/p:sp>/gu, (shape) => {
+    if (marked) return shape;
+    const shapeName = /<p:cNvPr id="\d+" name="([^"]*)"/u.exec(shape)?.[1];
+    if (shapeName === undefined || !names.has(shapeName)) return shape;
+    marked = true;
+    return shape
+      .replace(/<p:cNvSpPr txBox="1"\/>|<p:cNvSpPr\/>/u, '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>')
+      .replace(/<p:nvPr><\/p:nvPr>|<p:nvPr\/>/u, '<p:nvPr><p:ph type="title"/></p:nvPr>');
+  });
+}
+
+const DECORATIVE_EXTENSION =
+  '<a:extLst><a:ext uri="{C183D7F6-B498-43B3-948B-1728B52AA6E4}"><adec:decorative xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative" val="1"/></a:ext></a:extLst>';
+
+/** Office's decorative flag tells screen readers to skip a purely visual picture. */
+function markDecorativePictures(xml: string, nodes: ReadonlyMap<string, LayoutNode>): string {
+  return xml.replace(/<p:pic>[\s\S]*?<\/p:pic>/gu, (picture) =>
+    picture.replace(
+      /<p:cNvPr\b([^>]*?)(\/>|>([\s\S]*?)<\/p:cNvPr>)/u,
+      (tag, attributes: string, _end, body?: string) => {
+        const name = /\bname="([^"]*)"/u.exec(attributes)?.[1];
+        const node = name === undefined ? undefined : nodes.get(decodeAttribute(name));
+        if (node?.image?.decorative !== true || (body ?? "").includes("decorative")) return tag;
+        return `<p:cNvPr${attributes}>${body ?? ""}${DECORATIVE_EXTENSION}</p:cNvPr>`;
+      },
+    ),
+  );
 }
 
 function decodeAttribute(text: string): string {
@@ -172,7 +227,9 @@ export async function serializeGeneratedPackage(
       const xml = await part.async("string");
       const slide = slides?.[Number(/slide(\d+)\.xml$/u.exec(part.name)?.[1]) - 1];
       const nodes = nodeIndex(slide);
-      const rounded = roundPictures(roundLines.size ? roundLineEnds(xml, roundLines, nodes) : xml, nodes);
+      const lined = roundLines.size ? roundLineEnds(xml, roundLines, nodes) : xml;
+      const titled = slide ? markTitlePlaceholder(lined, slide) : lined;
+      const rounded = markDecorativePictures(roundPictures(titled, nodes), nodes);
       const grouped = uniqueDrawingIds(marker ? groupOpacity(rounded, marker) : rounded);
       const updated = slide ? applyRevealTiming(grouped, slide) : grouped;
       if (rasterizeSvg) await replaceSvgFallbacks(zip, part, updated, rasterizeSvg);

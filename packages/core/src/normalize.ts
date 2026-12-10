@@ -36,6 +36,7 @@ import { defaultTheme, extendTheme, resolveSlideSize } from "./theme.js";
 import { resolveColorToken, token } from "./tokens.js";
 import { arrowHeadDimensions } from "./connector-geometry.js";
 import { computeDeckRevision } from "./operations.js";
+import { resolveFontRegistrations } from "./fonts.js";
 import { AuthoringError, pascalType } from "./diagnostics.js";
 
 /**
@@ -374,6 +375,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
           ...(props.legendPos === undefined ? {} : { legendPos: props.legendPos }),
           ...(props.stacked === undefined ? {} : { stacked: props.stacked }),
           ...(props.xs === undefined ? {} : { xs: props.xs }),
+          ...(typeof props.alt === "string" ? { alt: props.alt } : {}),
         },
         theme,
         children: [],
@@ -391,7 +393,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
         throw new AuthoringError("Connector width must be a finite, non-negative number.", located(child));
       const paint = props.style ?? {};
       const unsupported = Object.keys(paint).find(
-        (key) => !["opacity", "zIndex", "allowOverlap", "allowOutside"].includes(key),
+        (key) => !["opacity", "zIndex", "allowOverlap", "allowOutside", "readingOrder"].includes(key),
       );
       if (unsupported) throw new AuthoringError(`Connector style.${unsupported} is unsupported.`, located(child));
       output.push({
@@ -637,6 +639,7 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
     theme,
     compatibility: props.compatibility ?? "portable",
     size,
+    ...(props.fonts === undefined ? {} : { fonts: resolveFontRegistrations(props.fonts) }),
     slides: paginatedSlides,
   };
 }

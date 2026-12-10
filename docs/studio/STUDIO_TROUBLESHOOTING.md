@@ -102,5 +102,5 @@ and the content-free smoke or benchmark JSON when relevant. Do not attach a deck
 source file, absolute path, bearer token, or browser draft unless the owner has
 explicitly approved sharing it.
 
-See [Studio security](STUDIO_SECURITY.md), [Compatibility](COMPATIBILITY.md), and
+See [Studio security](STUDIO_SECURITY.md), [Compatibility](../COMPATIBILITY.md), and
 the [capability matrix](STUDIO_CAPABILITIES.md) for exact boundaries.

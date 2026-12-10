@@ -1,4 +1,5 @@
 import type { ConnectorPathCommand } from "./connector-geometry.js";
+import type { FontRegistration, ResolvedFontRegistration } from "./fonts.js";
 
 export const PPTX_UI_ELEMENT = Symbol.for("pptx-ui.element");
 /** Marker used by adapters that transform a fully-expanded semantic subtree. */
@@ -119,6 +120,12 @@ export interface BaseStyle {
   zIndex?: number;
   allowOverlap?: boolean;
   allowOutside?: boolean;
+  /**
+   * `source` declares that this region's source order is its intended reading
+   * order (for example a flowchart read along its flow), so lint does not
+   * compare it with top-to-bottom position. Defaults to `visual`.
+   */
+  readingOrder?: "visual" | "source";
   debugLabel?: string;
 }
 
@@ -190,6 +197,8 @@ export interface DeckProps extends SourceProps {
   layout?: SlideSizeName | SlideSize;
   /** Reusable slide masters providing background chrome and placeholder frames. */
   masters?: MasterSpec[];
+  /** Fonts the deck uses: measurement files, declared fallbacks and viewer availability. */
+  fonts?: readonly FontRegistration[];
 }
 
 export interface ClassNameProps {
@@ -342,6 +351,8 @@ export interface ImageProps extends ClassNameProps, SourceProps {
   id?: string;
   src: string;
   alt: string;
+  /** Purely visual: screen readers skip it and lint does not ask for `alt`. */
+  decorative?: boolean;
   fit?: ImageFit;
   style?: BaseStyle;
   exportAs?: "native" | "safe-raster";
@@ -436,6 +447,8 @@ export interface ChartProps extends ClassNameProps, SourceProps {
    * When absent, zero-based indices are implied.
    */
   xs?: number[];
+  /** What the chart shows, for screen readers. Defaults to a summary built from the data. */
+  alt?: string;
 }
 
 export interface RawPropsMap {
@@ -596,6 +609,8 @@ export interface ComputedText {
   color: string;
   textAlign: TextAlign;
   verticalAlign: VerticalAlign;
+  /** Set to `rtl` for Arabic, Hebrew and other right-to-left paragraphs. */
+  direction?: "rtl";
   overflowed: boolean;
   truncated: boolean;
   naturalWidth: number;
@@ -634,6 +649,7 @@ export interface LayoutNode {
   image?: {
     src: string;
     alt: string;
+    decorative?: boolean;
     fit: ImageFit;
     exportAs: "native" | "safe-raster";
   };
@@ -660,6 +676,7 @@ export interface LayoutNode {
     legendPos?: ChartLegendPos;
     stacked?: boolean;
     xs?: number[];
+    alt?: string;
   };
   /** Endpoint references resolved by layout engines into slide-absolute geometry. */
   connector?: {
@@ -723,6 +740,8 @@ export interface LayoutDeck {
   theme: Theme;
   compatibility: CompatibilityProfile;
   size: SlideSize;
+  /** Deck font registry, without file paths. */
+  fonts?: ResolvedFontRegistration[];
   slides: LayoutSlide[];
 }
 
@@ -758,6 +777,7 @@ export interface NormalizedNode {
     legendPos?: ChartLegendPos;
     stacked?: boolean;
     xs?: number[];
+    alt?: string;
   };
   /** UNRESOLVED endpoint references; layout engines resolve frames to line geometry. */
   connector?: {
@@ -803,6 +823,8 @@ export interface NormalizedDeck {
   theme: Theme;
   compatibility: CompatibilityProfile;
   size: SlideSize;
+  /** Deck font registry, without file paths. */
+  fonts?: ResolvedFontRegistration[];
   slides: NormalizedSlide[];
 }
 
@@ -841,6 +863,11 @@ export interface TextMeasureResult {
 export interface TextMeasurer {
   readonly name: string;
   measure(request: TextMeasureRequest): TextMeasureResult;
+  /**
+   * Make registered font files available before layout. Measurers that cannot
+   * load files (for example the heuristic measurer) omit this method.
+   */
+  registerFonts?(fonts: readonly FontRegistration[]): void;
 }
 
 export interface LayoutEngine {

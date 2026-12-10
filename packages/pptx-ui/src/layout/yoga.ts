@@ -108,6 +108,7 @@ export class YogaLayoutEngine implements LayoutEngine {
       metadata: deck.metadata,
       theme: deck.theme,
       compatibility: deck.compatibility,
+      ...(deck.fonts === undefined ? {} : { fonts: deck.fonts }),
       size: deck.size,
       slides: deck.slides.map((slide) => this.layoutSlide(slide, deck, textMeasurer)),
     };

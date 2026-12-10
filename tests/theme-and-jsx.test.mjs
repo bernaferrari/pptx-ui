@@ -69,6 +69,7 @@ test("semantic themes cascade from deck to slide to scoped provider", () => {
     theme,
     children: Slide({
       id: "theme-slide",
+      title: "Theme cascade",
       theme: { colors: { primary: "00AA00" } },
       style: { padding: 0 },
       children: ThemeProvider({

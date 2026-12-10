@@ -117,7 +117,7 @@
       "primitives": ["chart"],
       "properties": [
         "chart.kind", "chart.title", "chart.categories", "chart.series", "chart.series.name", "chart.series.values",
-        "chart.series.color", "chart.showLegend", "chart.legendPos", "chart.stacked", "chart.xs"
+        "chart.series.color", "chart.showLegend", "chart.legendPos", "chart.stacked", "chart.xs", "chart.alt"
       ],
       "classification": "native-approximate",
       "artifactFidelity": "native-chart"
@@ -178,5 +178,5 @@
       "values": ["b", "t", "l", "r"]
     }
   ],
-  "excludedAuthoringMetadata": ["id", "role", "source", "className", "style.allowOverlap", "style.allowOutside", "style.debugLabel"]
+  "excludedAuthoringMetadata": ["id", "role", "source", "className", "style.allowOverlap", "style.allowOutside", "style.readingOrder", "style.debugLabel"]
 }

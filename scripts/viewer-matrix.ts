@@ -12,6 +12,8 @@ import {
   powerpointProbeRecord,
   renderViewerFixture,
 } from "../tests/helpers/viewer-probes.ts";
+import { createLayoutSnapshot } from "@pptx-ui/core";
+import { formatDriftSummary, lineBreakDriftFromPdf } from "./line-break-drift.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const viewersDirectory = resolve(root, "artifacts", "viewers");
@@ -42,8 +44,23 @@ for (const entry of report.targets) {
           ? join(workDirectory, "libreoffice", "viewer-fixture.pdf")
           : join(workDirectory, "powerpoint.pdf");
     await copyFile(pdf, output);
+    // Line-break drift turns a verified export into a measurement, not just a yes.
+    const drift = await lineBreakDriftFromPdf(createLayoutSnapshot(rendered.compile.deck), output, entry.target).catch(
+      (error: Error) => {
+        console.warn(`Line-break drift for ${entry.target} skipped: ${error.message}`);
+        return undefined;
+      },
+    );
+    if (drift) {
+      await writeFile(
+        join(viewersDirectory, `${entry.target}.line-breaks.json`),
+        `${JSON.stringify(drift, null, 2)}\n`,
+      );
+      console.log(formatDriftSummary(drift));
+    }
   } else {
     await rm(output, { force: true });
+    await rm(join(viewersDirectory, `${entry.target}.line-breaks.json`), { force: true });
   }
   await writeFile(join(viewersDirectory, `${entry.target}.json`), `${JSON.stringify(entry, null, 2)}\n`);
 }
