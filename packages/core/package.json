@@ -2,7 +2,16 @@
   "name": "@pptx-ui/core",
   "version": "0.0.0-alpha.3",
   "description": "Zero-dependency semantic presentation IR, JSX runtime, Tailwind utility compiler, themes, diagnostics, and testing helpers for PPTX UI.",
+  "homepage": "https://github.com/bernaferrari/pptx-ui#readme",
+  "bugs": {
+    "url": "https://github.com/bernaferrari/pptx-ui/issues"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bernaferrari/pptx-ui.git",
+    "directory": "packages/core"
+  },
   "files": [
     "dist",
     "!dist/.tsbuildinfo"
@@ -43,6 +52,10 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsc -b",

@@ -1,0 +1,46 @@
+name: Bug report
+description: Output that is wrong, a crash, or a diagnostic that should not fire
+labels: [bug]
+body:
+  - type: textarea
+    id: deck
+    attributes:
+      label: Smallest deck that shows it
+      description: A TSX snippet or a link to a repository. Remove anything private.
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true
+  - type: dropdown
+    id: viewer
+    attributes:
+      label: Where you saw it
+      multiple: true
+      options:
+        - Build or CLI output
+        - HTML preview
+        - PowerPoint (Windows)
+        - PowerPoint (macOS)
+        - Keynote
+        - Google Slides
+        - LibreOffice
+        - Studio
+        - MCP server
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: PPTX UI version, Node version, viewer version.
+      placeholder: "pptx-ui 0.1.0-beta.0, Node 24.15, PowerPoint 16.92"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Compatibility profile
+      options: [native, powerpoint-safe, google-slides-safe, portable, not sure]

@@ -11,11 +11,11 @@ pnpm install --frozen-lockfile
 pnpm verify
 ```
 
-Offline artifact environment:
+Offline environment, with dependencies already in the store:
 
 ```bash
-npm run bootstrap:local
-npm run verify
+pnpm bootstrap:local
+pnpm verify
 ```
 
 ## Quality gate
@@ -30,9 +30,38 @@ pnpm example
 
 TypeScript scripts and integration tests run directly on Node 24.15+ and are checked by `pnpm typecheck:tools` during verification. The JavaScript entry points in the published packages include the CLI launchers and the plain JavaScript export example.
 
-Changes to rendering should also regenerate the sample PPTX, convert it to PDF through LibreOffice and inspect the slide montage.
+Changes to rendering should also regenerate the sample PPTX, convert it to PDF through LibreOffice and inspect the slide montage. Changes to text layout should rerun `pnpm viewers:gallery` on a host with Keynote, PowerPoint or LibreOffice and compare the drift numbers with [VIEWER_VALIDATION.md](docs/VIEWER_VALIDATION.md).
+
+Changes to Tailwind utilities should run `pnpm docs:tailwind` and commit the regenerated [utility reference](docs/TAILWIND_REFERENCE.md).
+
+## Changesets
+
+Every pull request that changes a published package adds a changeset:
+
+```bash
+pnpm changeset
+```
+
+The six public packages version together. Below `1.0`, a breaking change is a
+`minor` bump and everything else is a `patch`. Merging to `main` opens a
+"Version packages" pull request; merging that one publishes to npm. See
+[.changeset/README.md](.changeset/README.md).
 
 ## API changes
+
+Every subpath export has a stability tier in [api/stability.json](api/stability.json)
+(`stable`, `experimental` or `internal`, see
+[ADR 0025](docs/decisions/0025-api-tiers-and-reports.md)). After changing a
+public name, run:
+
+```bash
+pnpm build
+pnpm api:report
+```
+
+and commit the diff under `api/`. `pnpm test` fails when a report is stale or a
+new subpath has no tier. Changing a `stable` name needs a changeset that says
+what users must change.
 
 - Keep package boundaries narrow.
 - Avoid public `any`.

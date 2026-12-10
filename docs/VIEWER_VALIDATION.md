@@ -78,6 +78,56 @@ threshold.
 verified PDF export, so the first PowerPoint run produces drift numbers without
 extra steps.
 
+For a larger sample, `pnpm viewers:gallery` builds every gallery deck, exports
+each one through every installed viewer and writes per-deck reports plus a
+`summary.json` under `artifacts/viewers/gallery/`. Pass `--max-drift 0.05` to
+fail above a threshold.
+
+How words are attributed to text frames:
+
+- a word inside a text frame belongs to the deepest, smallest such frame;
+- words inside a table or chart frame belong to that object, never to text above it;
+- a word below every frame counts as overflow of the nearest text frame above it
+  only while the overflow stays contiguous, within 1.5 line heights of the frame
+  or of that frame's previous overflow line, so a flowchart label further down
+  the slide is not mistaken for a wrapped title;
+- letter-spaced text that the PDF splits into one word per glyph compares
+  without whitespace;
+- hidden slides take no page, and outside the `native` profile a slide with
+  reveal steps pairs with its last, fully revealed page.
+
+### Why Keynote fits more words per line
+
+The default theme measures text 3.5% wider than the font's advance widths
+(`textMetrics.horizontalSafety: 1.035`). That margin keeps text inside its frame
+in viewers that set type wider than the measurer. A viewer that sets type at
+the font's true widths, such as Keynote, can therefore fit an extra word on
+some lines. That drift is in the safe direction: the viewer draws the same
+number of lines or fewer, never more. Do not reduce the margin until
+PowerPoint drift numbers exist; lowering it trades a measured, safe drift for
+an unmeasured overflow risk.
+
+## Gallery drift, 10 December 2026
+
+Keynote 14.5 on macOS (arm64), Node 24.22, `pnpm viewers:gallery`, seven
+gallery decks built with Skia text measurement:
+
+| Deck             | Exact breaks | Max line delta |
+| ---------------- | ------------ | -------------- |
+| data-deck        | 22/22        | 0              |
+| hero-deck        | 3/3          | 0              |
+| metrics-deck     | 32/32        | 0              |
+| quarterly-review | 13/13        | 0              |
+| quote-deck       | 19/21        | 1              |
+| timeline-deck    | 36/36        | 0              |
+| title-deck       | 16/18        | 1              |
+| **Total**        | **141/145**  | **1**          |
+
+All four differences are narrow paragraphs where Keynote fits one more word on
+a line, ending with the same number of lines or one fewer. None overflowed.
+PowerPoint and LibreOffice were not installed on this host and remain
+unmeasured.
+
 ## Fixture results, 2 December 2026
 
 The source fixture SHA-256 was `e9ace0d5ab85eaf07314c53453ede094d15237ee8bb03617803d2442fd07c9ad`.

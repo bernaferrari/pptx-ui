@@ -2,7 +2,16 @@
   "name": "pptx-ui",
   "version": "0.0.0-alpha.3",
   "description": "Write slides in React and export editable PowerPoint files, in Node or the browser.",
+  "homepage": "https://github.com/bernaferrari/pptx-ui#readme",
+  "bugs": {
+    "url": "https://github.com/bernaferrari/pptx-ui/issues"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bernaferrari/pptx-ui.git",
+    "directory": "packages/pptx-ui"
+  },
   "files": [
     "dist",
     "docs",
@@ -39,14 +48,6 @@
       "types": "./dist/components/themes.d.ts",
       "import": "./dist/components/themes.js"
     },
-    "./components/blocks": {
-      "types": "./dist/components/blocks.d.ts",
-      "import": "./dist/components/blocks.js"
-    },
-    "./components/target-composition": {
-      "types": "./dist/components/target-composition.d.ts",
-      "import": "./dist/components/target-composition.js"
-    },
     "./components/studio-starter": {
       "types": "./dist/components/studio-starter.d.ts",
       "import": "./dist/components/studio-starter.js"
@@ -55,49 +56,21 @@
       "types": "./dist/shadcn/index.d.ts",
       "import": "./dist/shadcn/index.js"
     },
-    "./tailwind": {
-      "types": "./dist/tailwind.d.ts",
-      "import": "./dist/tailwind.js"
-    },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.js"
-    },
     "./layout": {
       "types": "./dist/layout/index.d.ts",
       "import": "./dist/layout/index.js"
-    },
-    "./layout/static": {
-      "types": "./dist/layout/static.d.ts",
-      "import": "./dist/layout/static.js"
     },
     "./text": {
       "types": "./dist/text/index.d.ts",
       "import": "./dist/text/index.js"
     },
-    "./text/heuristic": {
-      "types": "./dist/text/heuristic.d.ts",
-      "import": "./dist/text/heuristic.js"
-    },
-    "./text/canvas": {
-      "types": "./dist/text/canvas.d.ts",
-      "import": "./dist/text/canvas.js"
-    },
     "./render-pptx": {
       "types": "./dist/render-pptx/index.d.ts",
       "import": "./dist/render-pptx/index.js"
     },
-    "./render-pptx/browser": {
-      "types": "./dist/render-pptx/browser.d.ts",
-      "import": "./dist/render-pptx/browser.js"
-    },
     "./render-html": {
       "types": "./dist/render-html/index.d.ts",
       "import": "./dist/render-html/index.js"
-    },
-    "./render-html/browser": {
-      "types": "./dist/render-html/drawing.d.ts",
-      "import": "./dist/render-html/drawing.js"
     },
     "./studio": {
       "types": "./dist/studio.d.ts",
@@ -115,6 +88,10 @@
     "./docs/typography.md": "./docs/typography.md",
     "./docs/theming.md": "./docs/theming.md",
     "./docs/editing.md": "./docs/editing.md"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsc -b",

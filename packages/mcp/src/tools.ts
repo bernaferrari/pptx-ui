@@ -14,53 +14,43 @@ import {
   type DeckOperation,
   type DeckPatch,
   type DeckSpec,
-  type Diagnostic,
-  type LayoutNode,
   type RawElement,
   type SerializedRawElement,
   type SourceMapSpec,
 } from "@pptx-ui/core";
-import { deckHandle, elementDefs, layoutEngine, operationSchema, textEngine } from "./schemas.js";
 import { sha256, Workspace } from "./workspace.js";
+import { TOOLS, type McpToolDefinition, type McpToolResult } from "./tool-definitions.js";
+import {
+  McpToolInputError,
+  assertExplicitIds,
+  fail,
+  input,
+  layoutTree,
+  netOperations,
+  ok,
+  optionalBoolean,
+  optionalEnum,
+  outline,
+  parentIndex,
+  record,
+  rejectUnknownArguments,
+  slideIds,
+  slideOf,
+  string,
+  summarizeDiagnostics,
+} from "./tool-helpers.js";
 
-export type McpToolName =
-  | "read_guide"
-  | "open_deck"
-  | "inspect_deck"
-  | "check_deck"
-  | "edit_deck"
-  | "undo_edit"
-  | "render_slide"
-  | "save_deck"
-  | "export_deck";
+export {
+  isMcpToolName,
+  listMcpTools,
+  type McpContent,
+  type McpToolAnnotations,
+  type McpToolDefinition,
+  type McpToolName,
+  type McpToolResult,
+} from "./tool-definitions.js";
+export { McpToolInputError } from "./tool-helpers.js";
 
-export type McpContent =
-  | { readonly type: "text"; readonly text: string }
-  | { readonly type: "image"; readonly data: string; readonly mimeType: string };
-
-export interface McpToolResult {
-  readonly content: readonly McpContent[];
-  readonly structuredContent: Record<string, unknown>;
-  readonly isError?: boolean;
-}
-
-export interface McpToolAnnotations {
-  readonly title: string;
-  readonly readOnlyHint: boolean;
-  readonly destructiveHint: boolean;
-  readonly idempotentHint: boolean;
-  readonly openWorldHint: false;
-}
-
-export interface McpToolDefinition {
-  readonly name: McpToolName;
-  readonly title: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-  readonly annotations: McpToolAnnotations;
-}
-
-/** Loads a TSX/JSX deck module. `pptx-ui mcp` injects the CLI's source loader. */
 export type DeckSourceLoaderFunction = (
   absolutePath: string,
   onSource: (file: string) => void,
@@ -76,191 +66,9 @@ export interface McpToolHostOptions {
   readonly maxOpenDecks?: number;
 }
 
-export class McpToolInputError extends Error {}
-
 const SOURCE_EXTENSIONS = [".tsx", ".ts", ".jsx"] as const;
 const DECKSPEC_EXTENSIONS = [".json"] as const;
 const MAX_UNDO = 200;
-
-function annotations(title: string, readOnly: boolean, destructive = false, idempotent = readOnly): McpToolAnnotations {
-  return {
-    title,
-    readOnlyHint: readOnly,
-    destructiveHint: destructive,
-    idempotentHint: idempotent,
-    openWorldHint: false,
-  };
-}
-
-const TOOLS: readonly McpToolDefinition[] = Object.freeze([
-  {
-    name: "read_guide",
-    title: "Read the PPTX UI guide",
-    description:
-      "Read the guide that ships with this installation. Start with topic index; authoring covers TSX decks, editing covers patches, capabilities is the renderer support catalog (JSON).",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: { topic: { type: "string", enum: guideTopics, default: "index" } },
-    },
-    annotations: annotations("Read the PPTX UI guide", true),
-  },
-  {
-    name: "open_deck",
-    title: "Open a deck",
-    description:
-      "Open a deck and get a handle for the other tools. Pass exactly one of: path (a .tsx/.ts/.jsx deck module or a DeckSpec .json file in the workspace), tree (a new deck as a JSON semantic tree), or document (a DeckSpec object). Returns the slide outline and the current revision. Opening the same path again reloads it from disk.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        path: { type: "string", description: "Workspace-relative path, e.g. deck.tsx or decks/q3.json." },
-        tree: {
-          allOf: [{ $ref: "#/$defs/element" }, { properties: { type: { const: "deck" } } }],
-          description: "Root deck node. Every node needs an explicit props.id.",
-        },
-        document: { type: "object", description: "A DeckSpec document, e.g. from `pptx-ui source`." },
-      },
-      $defs: elementDefs,
-    },
-    annotations: annotations("Open a deck", true, false, true),
-  },
-  {
-    name: "inspect_deck",
-    title: "Inspect a deck",
-    description:
-      "Without slideId: list slides with their titles and text. With slideId: list that slide's nodes in order with id, type, role, parent, text and props. Text nodes include textEdit with the set-text operation and its individual source write-back capability. Use the IDs it returns as edit targets.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck"],
-      properties: { deck: deckHandle, slideId: { type: "string" } },
-    },
-    annotations: annotations("Inspect a deck", true),
-  },
-  {
-    name: "check_deck",
-    title: "Check a deck for layout and lint problems",
-    description:
-      "Compile the deck exactly as `pptx-ui build` does and return diagnostics: overflowing text, overlaps, out-of-slide nodes, low-contrast or undersized text and unsupported features. Pass slideId to limit the report to one slide.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck"],
-      properties: { deck: deckHandle, slideId: { type: "string" }, text: textEngine, layout: layoutEngine },
-    },
-    annotations: annotations("Check a deck", true),
-  },
-  {
-    name: "edit_deck",
-    title: "Edit a deck",
-    description:
-      "Apply typed operations to the open deck in memory. baseRevision must be the revision you last saw; a stale revision is rejected so you never overwrite edits you did not read. Returns the new revision and the diagnostics for every slide the edit touched. Use undo_edit to revert, save_deck to persist.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck", "baseRevision", "operations"],
-      properties: {
-        deck: deckHandle,
-        baseRevision: { type: "string", description: "Revision from open_deck, inspect_deck or the previous edit." },
-        operations: { type: "array", minItems: 1, items: { $ref: "#/$defs/operation" } },
-        reason: { type: "string", description: "Short human-readable reason, recorded in the audit trail." },
-      },
-      $defs: { ...elementDefs, operation: operationSchema },
-    },
-    annotations: annotations("Edit a deck", false, false, false),
-  },
-  {
-    name: "undo_edit",
-    title: "Undo the last edit",
-    description:
-      "Revert the most recent edit_deck calls on an open deck. Undo history lives in memory and covers edits since the deck was opened.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck"],
-      properties: { deck: deckHandle, steps: { type: "integer", minimum: 1, default: 1 } },
-    },
-    annotations: annotations("Undo the last edit", false, false, false),
-  },
-  {
-    name: "render_slide",
-    title: "Render a slide",
-    description:
-      "Render one slide. format png (default) returns an image so you can look at the result; html returns the standalone preview markup; layout returns measured frames and fitted text lines for every node.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck", "slideId"],
-      properties: {
-        deck: deckHandle,
-        slideId: { type: "string" },
-        format: { type: "string", enum: ["png", "html", "layout"], default: "png" },
-        scale: {
-          type: "number",
-          exclusiveMinimum: 0,
-          maximum: 4,
-          default: 1,
-          description: "PNG pixels per point. 1 renders a 16:9 slide at 960×540.",
-        },
-        showFrames: { type: "boolean", default: false, description: "Outline every node frame in the PNG." },
-        text: textEngine,
-        layout: layoutEngine,
-      },
-    },
-    annotations: annotations("Render a slide", true),
-  },
-  {
-    name: "save_deck",
-    title: "Save edits back to the source file",
-    description:
-      "Persist the in-memory edits to the file the deck was opened from. For TSX decks only literal text and prop edits are written back; the tool refuses (with the reason) when an edited value is computed, comes through a component boundary or the edit is structural. For JSON decks the whole DeckSpec is written. A deck created from a tree needs path (a .json file). Set dryRun to see the diff without writing.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck"],
-      properties: {
-        deck: deckHandle,
-        dryRun: { type: "boolean", default: false },
-        path: {
-          type: "string",
-          description: "Only for decks created from a tree or document: a workspace .json path.",
-        },
-        overwrite: { type: "boolean", default: false, description: "Allow path to replace an existing file." },
-      },
-    },
-    annotations: annotations("Save edits to source", false, true, false),
-  },
-  {
-    name: "export_deck",
-    title: "Export an editable PowerPoint",
-    description:
-      "Write a native .pptx inside the workspace. Refuses to replace an existing file unless overwrite is true. Set sidecars to also write the HTML preview, diagnostics, layout snapshot and object manifest next to it.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["deck", "outputPath"],
-      properties: {
-        deck: deckHandle,
-        outputPath: { type: "string", description: "Workspace-relative path ending in .pptx." },
-        overwrite: { type: "boolean", default: false },
-        sidecars: { type: "boolean", default: false },
-        text: textEngine,
-        layout: layoutEngine,
-      },
-    },
-    annotations: annotations("Export an editable PowerPoint", false, true, true),
-  },
-] satisfies McpToolDefinition[]);
-
-export function listMcpTools(): readonly McpToolDefinition[] {
-  return TOOLS;
-}
-
-const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
-export function isMcpToolName(name: string): name is McpToolName {
-  return TOOL_NAMES.has(name);
-}
 
 type DeckSource =
   | {
@@ -304,235 +112,6 @@ interface Engines {
   readonly layout: "yoga" | "static";
 }
 
-function ok(payload: Record<string, unknown>, extra: readonly McpContent[] = []): McpToolResult {
-  return { content: [...extra, { type: "text", text: JSON.stringify(payload) }], structuredContent: payload };
-}
-
-function fail(error: unknown): McpToolResult {
-  const message = error instanceof Error ? error.message : String(error);
-  return {
-    content: [{ type: "text", text: JSON.stringify({ error: message }) }],
-    structuredContent: { error: message },
-    isError: true,
-  };
-}
-
-function input(message: string): never {
-  throw new McpToolInputError(message);
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function rejectUnknownArguments(args: Record<string, unknown>, allowed: readonly string[]): void {
-  const unknown = Object.keys(args).filter((key) => !allowed.includes(key));
-  if (unknown.length > 0)
-    input(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Allowed: ${allowed.join(", ")}.`);
-}
-
-function string(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) input(`${field} must be a non-empty string.`);
-  return value;
-}
-
-function optionalEnum<T extends string>(value: unknown, field: string, values: readonly T[]): T | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "string" || !values.includes(value as T))
-    input(`${field} must be one of: ${values.join(", ")}.`);
-  return value as T;
-}
-
-function optionalBoolean(value: unknown, field: string): boolean | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "boolean") input(`${field} must be true or false.`);
-  return value;
-}
-
-/** Agent-authored trees must name every node so later edits have stable targets. */
-function assertExplicitIds(tree: unknown, path = "tree", seen = new Map<string, string>()): void {
-  if (!record(tree)) input(`${path} must be a node object with type, props and children.`);
-  const type = typeof tree.type === "string" ? tree.type : "node";
-  const props = tree.props;
-  const id = record(props) ? props.id : undefined;
-  if (typeof id !== "string" || id.trim().length === 0) {
-    input(`${path} (${type}) needs props.id. Every node in a tree needs a stable explicit ID so edits can target it.`);
-  }
-  const previous = seen.get(id);
-  if (previous !== undefined) input(`Duplicate ID ${JSON.stringify(id)} at ${path}; first used at ${previous}.`);
-  seen.set(id, path);
-  const children = tree.children ?? [];
-  if (!Array.isArray(children)) input(`${path}.children must be an array.`);
-  const visit = (items: readonly unknown[], prefix: string): void => {
-    items.forEach((child, index) => {
-      if (Array.isArray(child)) visit(child, `${prefix}[${index}]`);
-      else if (record(child)) assertExplicitIds(child, `${prefix}[${index}]`, seen);
-    });
-  };
-  visit(children, `${path}.children`);
-}
-
-function slideTitle(document: DeckSpec, slideId: string): string | undefined {
-  const slide = document.structure.nodes[slideId];
-  if (typeof slide?.props.title === "string") return slide.props.title;
-  const queue = [...(slide?.childIds ?? [])];
-  let firstText: string | undefined;
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    const node = document.structure.nodes[id];
-    if (!node) continue;
-    const text = document.data[id];
-    if (node.type === "text" && typeof text === "string") {
-      if (node.props.role === "title" || node.props.role === "display") return text;
-      firstText ??= text;
-    }
-    queue.push(...node.childIds);
-  }
-  return firstText;
-}
-
-function slideIds(document: DeckSpec): string[] {
-  const ids: string[] = [];
-  const visit = (id: string): void => {
-    const node = document.structure.nodes[id];
-    if (!node) return;
-    if (node.type === "slide") ids.push(id);
-    else node.childIds.forEach(visit);
-  };
-  visit(document.structure.rootId);
-  return ids;
-}
-
-function parentIndex(document: DeckSpec): Map<string, string> {
-  const parents = new Map<string, string>();
-  for (const node of Object.values(document.structure.nodes))
-    for (const child of node.childIds) parents.set(child, node.id);
-  return parents;
-}
-
-function slideOf(document: DeckSpec, nodeId: string, parents = parentIndex(document)): string | undefined {
-  let current: string | undefined = nodeId;
-  while (current !== undefined) {
-    if (document.structure.nodes[current]?.type === "slide") return current;
-    current = parents.get(current);
-  }
-  return undefined;
-}
-
-function outline(document: DeckSpec): Record<string, unknown>[] {
-  return slideIds(document).map((id, index) => {
-    const texts: string[] = [];
-    const queue = [...(document.structure.nodes[id]?.childIds ?? [])];
-    let nodeCount = 0;
-    while (queue.length > 0) {
-      const childId = queue.shift()!;
-      const node = document.structure.nodes[childId];
-      if (!node) continue;
-      nodeCount += 1;
-      const text = document.data[childId];
-      if (typeof text === "string" && texts.length < 6) texts.push(text.length > 90 ? `${text.slice(0, 87)}…` : text);
-      queue.push(...node.childIds);
-    }
-    const title = slideTitle(document, id);
-    return { index: index + 1, id, ...(title === undefined ? {} : { title }), nodeCount, text: texts };
-  });
-}
-
-function summarizeDiagnostics(diagnostics: readonly Diagnostic[]): Record<string, unknown> {
-  return {
-    errors: diagnostics.filter((item) => item.severity === "error").length,
-    warnings: diagnostics.filter((item) => item.severity === "warning").length,
-    diagnostics: diagnostics.map((item) => ({
-      severity: item.severity,
-      code: item.code,
-      message: item.message,
-      ...(item.slideId === undefined ? {} : { slideId: item.slideId }),
-      ...(item.nodeId === undefined ? {} : { nodeId: item.nodeId }),
-      ...(item.suggestion === undefined ? {} : { suggestion: item.suggestion }),
-    })),
-  };
-}
-
-function layoutTree(node: LayoutNode): Record<string, unknown> {
-  const round = (value: number) => Math.round(value * 100) / 100;
-  return {
-    id: node.id,
-    type: node.type,
-    frame: {
-      x: round(node.frame.x),
-      y: round(node.frame.y),
-      width: round(node.frame.width),
-      height: round(node.frame.height),
-    },
-    ...(node.text
-      ? {
-          text: node.text.text,
-          lines: node.text.lines,
-          fontSize: node.text.fontSize,
-          ...(node.text.overflowed ? { overflowed: true } : {}),
-          ...(node.text.fontSubstituted ? { fontUsed: node.text.fontFamilyUsed } : {}),
-        }
-      : {}),
-    ...(node.shape ? { kind: node.shape.kind } : {}),
-    ...(node.children.length > 0 ? { children: node.children.map(layoutTree) } : {}),
-  };
-}
-
-/**
- * Reduces the operations since the last save to their net effect so source
- * write-back sees one edit per target. Structural operations are kept as-is.
- */
-function netOperations(
-  operations: readonly DeckOperation[],
-  baseline: DeckSpec,
-): { operations: DeckOperation[]; structural: boolean } {
-  if (operations.some((operation) => operation.type !== "set-text" && operation.type !== "set-props")) {
-    return { operations: [...operations], structural: true };
-  }
-  const texts = new Map<string, string>();
-  const props = new Map<string, { props: Record<string, unknown>; unset: Set<string> }>();
-  for (const operation of operations) {
-    if (operation.type === "set-text") {
-      texts.set(operation.targetId, operation.text);
-    } else if (operation.type === "set-props") {
-      const entry = props.get(operation.targetId) ?? { props: {}, unset: new Set<string>() };
-      for (const [key, value] of Object.entries(operation.props ?? {})) {
-        entry.props[key] = value;
-        entry.unset.delete(key);
-      }
-      for (const key of operation.unset ?? []) {
-        delete entry.props[key];
-        entry.unset.add(key);
-      }
-      props.set(operation.targetId, entry);
-    }
-  }
-  const result: DeckOperation[] = [];
-  for (const [targetId, text] of texts) {
-    if (baseline.data[targetId] !== text) result.push({ type: "set-text", targetId, text });
-  }
-  for (const [targetId, entry] of props) {
-    const original = baseline.structure.nodes[targetId]?.props ?? {};
-    const changed = Object.fromEntries(
-      Object.entries(entry.props).filter(([key, value]) => JSON.stringify(original[key]) !== JSON.stringify(value)),
-    );
-    const unset = [...entry.unset].filter((key) => key in original);
-    if (Object.keys(changed).length > 0 || unset.length > 0) {
-      result.push({
-        type: "set-props",
-        targetId,
-        ...(Object.keys(changed).length > 0 ? { props: changed } : {}),
-        ...(unset.length > 0 ? { unset } : {}),
-      });
-    }
-  }
-  return { operations: result, structural: false };
-}
-
-/**
- * One MCP tool host owns the open decks for one server process. Requests
- * should be serialized by the caller (the stdio server does this).
- */
 export class McpToolHost {
   readonly workspace: Workspace;
   readonly #loadSource: DeckSourceLoaderFunction | undefined;

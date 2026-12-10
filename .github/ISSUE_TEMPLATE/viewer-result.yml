@@ -1,0 +1,27 @@
+name: Viewer result
+description: How an exported deck looked in PowerPoint, Keynote, Google Slides or LibreOffice
+labels: [viewer-evidence]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real viewer results are the evidence this project needs most. If you can, attach
+        `artifacts/viewers/gallery/summary.json` from `pnpm viewers:gallery`.
+  - type: input
+    id: viewer
+    attributes:
+      label: Viewer, version and operating system
+      placeholder: "PowerPoint 16.92 on Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What you saw
+      description: Text that wrapped differently, overflowed, lost editability, or rendered as an image.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Drift report or screenshots

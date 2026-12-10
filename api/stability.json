@@ -1,0 +1,53 @@
+{
+  "$comment": "Stability tier for every public package subpath. stable: semver applies once 0.1 ships. experimental: may change in any minor release; documented in its own guide. internal: for PPTX UI's own Studio, CLI and MCP; no compatibility promise. `tests/api-surface.test.mjs` fails when a subpath has no tier.",
+  "@pptx-ui/core": {
+    ".": "stable",
+    "./jsx": "stable",
+    "./jsx-runtime": "stable",
+    "./jsx-dev-runtime": "stable",
+    "./tailwind": "stable",
+    "./testing": "experimental",
+    "./image-files": "internal",
+    "./studio": "internal"
+  },
+  "@pptx-ui/react": {
+    ".": "stable",
+    "./jsx-dev-runtime": "stable"
+  },
+  "pptx-ui": {
+    ".": "stable",
+    "./node": "stable",
+    "./export": "stable",
+    "./jsx": "stable",
+    "./components": "stable",
+    "./guide": "stable",
+    "./components/themes": "experimental",
+    "./shadcn": "experimental",
+    "./layout": "experimental",
+    "./text": "experimental",
+    "./render-pptx": "experimental",
+    "./render-html": "experimental",
+    "./components/studio-starter": "internal",
+    "./studio": "internal",
+    "./docs/illustration.tsx": "stable",
+    "./docs/renderer-conformance.v1.json": "stable",
+    "./docs/llms.txt": "stable",
+    "./docs/authoring.md": "stable",
+    "./docs/briefing.tsx": "stable",
+    "./docs/typography.md": "stable",
+    "./docs/theming.md": "stable",
+    "./docs/editing.md": "stable"
+  },
+  "@pptx-ui/cli": {
+    ".": "stable",
+    "./registry": "experimental"
+  },
+  "@pptx-ui/mcp": {
+    ".": "stable",
+    "./render-image": "experimental",
+    "./tsx-writeback": "internal"
+  },
+  "create-pptx-ui": {
+    ".": "stable"
+  }
+}

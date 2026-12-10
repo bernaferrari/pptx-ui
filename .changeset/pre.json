@@ -1,0 +1,14 @@
+{
+  "mode": "pre",
+  "tag": "beta",
+  "initialVersions": {
+    "@pptx-ui/example-research-deck": "0.0.0",
+    "@pptx-ui/cli": "0.0.0-alpha.3",
+    "@pptx-ui/core": "0.0.0-alpha.3",
+    "create-pptx-ui": "0.0.0-alpha.3",
+    "@pptx-ui/mcp": "0.0.0-alpha.3",
+    "pptx-ui": "0.0.0-alpha.3",
+    "@pptx-ui/react": "0.0.0-alpha.3"
+  },
+  "changesets": []
+}

@@ -180,7 +180,10 @@ import { cn } from "@pptx-ui/core/tailwind";
 
 ## Supported utility families
 
-The alpha supports the highest-value static families:
+The table below shows examples. The [generated utility reference](TAILWIND_REFERENCE.md)
+lists every utility the compiler accepts, which primitives take it and which style
+properties it sets. It is rebuilt from the compiler with `pnpm docs:tailwind`, and a
+test fails when it falls out of date.
 
 | Family              | Examples                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------ |

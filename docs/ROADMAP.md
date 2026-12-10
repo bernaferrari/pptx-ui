@@ -52,18 +52,25 @@ Delivered on 2026-12-09:
 - test coverage thresholds in CI;
 - Studio scope frozen behind `docs/studio/` ([ADR 0021](decisions/0021-freeze-studio-scope.md)).
 
+Delivered on 2026-12-10:
+
+- public API audit: nine unused `pptx-ui` subpaths removed, a stability tier for every remaining subpath, and checked API reports under `api/` ([ADR 0025](decisions/0025-api-tiers-and-reports.md));
+- Changesets in `beta` pre-release mode and a release workflow that publishes all six packages with npm provenance once an `NPM_TOKEN` secret exists;
+- a generated [Tailwind utility reference](TAILWIND_REFERENCE.md), checked against the compiler in tests;
+- line-break drift measured across all seven gallery decks in Keynote 14.5 (141/145 text nodes exact, every difference in the safe direction), with `pnpm viewers:gallery` wired into the viewer evidence workflow;
+- a `chart/image-in-google-slides` diagnostic for profiles that target Google Slides.
+
 Required:
 
 - publish package scope and naming after availability/trademark review;
-- pnpm lockfile, Changesets and reproducible package release workflow;
-- public API/export audit and stabilization of the existing Node convenience facade without collapsing internal package boundaries;
-- generated utility-reference documentation and a compatibility table for the Tailwind subset;
+- first npm publish (`0.1.0-beta.0`) after adding the `NPM_TOKEN` secret;
 - optional Tailwind v4 theme-variable importer through public compiler APIs, while retaining the presentation-safe property allowlist;
 - target-aware text margin policies;
 - separate fill/stroke/text transparency from whole-node opacity so color alpha modifiers can remain native;
 - official source registry hosting;
 - image-aware contrast evaluation from rendered target screenshots;
-- record line-break drift and title-placeholder behavior in PowerPoint, Keynote and Google Slides;
+- record line-break drift and title-placeholder behavior in PowerPoint and Google Slides (Keynote is measured);
+- run the five-pair developer and account-manager study described in VIEWER_VALIDATION.md;
 
 ## `0.2` — Presentation CI
 

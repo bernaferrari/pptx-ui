@@ -93,20 +93,50 @@ interface TextTarget {
   readonly id: string;
   readonly frame: Frame;
   readonly lines: readonly string[];
+  readonly lineHeight: number;
   readonly depth: number;
 }
+
+/** Largest gap, in line heights, between a frame (or its overflow) and the next overflow line. */
+const OVERFLOW_LINE_GAP = 1.5;
 
 function collectText(nodes: readonly LayoutSnapshotNode[], output: TextTarget[], depth = 0): void {
   for (const node of nodes) {
     if (node.text && node.text.value.trim()) {
-      output.push({ id: node.id, frame: node.frame, lines: node.text.lines, depth });
+      output.push({
+        id: node.id,
+        frame: node.frame,
+        lines: node.text.lines,
+        lineHeight: node.text.fontSize * 1.2,
+        depth,
+      });
     }
     collectText(node.children, output, depth + 1);
   }
 }
 
+/**
+ * Frames of leaf objects that draw their own text without being a text target,
+ * such as tables and charts. Words inside them belong to that object, never to
+ * a text frame that happens to sit above it.
+ */
+function collectOpaqueFrames(nodes: readonly LayoutSnapshotNode[], output: Frame[]): void {
+  for (const node of nodes) {
+    if (node.type === "table" || node.type === "chart" || node.type === "connector") output.push(node.frame);
+    collectOpaqueFrames(node.children, output);
+  }
+}
+
 function normalizeLine(line: string): string {
   return line.normalize("NFKC").replace(/\s+/gu, " ").trim();
+}
+
+/**
+ * PDF text extraction splits letter-spaced text into one "word" per glyph, so
+ * line contents compare without whitespace. Line boundaries still compare.
+ */
+function sameLine(observed: string, expected: string | undefined): boolean {
+  return expected !== undefined && observed.replace(/\s+/gu, "") === expected.replace(/\s+/gu, "");
 }
 
 function contains(frame: Frame, x: number, y: number, tolerance: number): boolean {
@@ -144,6 +174,35 @@ function groupLines(words: readonly ObservedWord[]): string[] {
   );
 }
 
+/**
+ * A viewer that wraps more lines than layout draws them below the frame. Give
+ * such a word to the nearest frame directly above it, but only while the
+ * overflow stays contiguous: within one and a half line heights of the frame's
+ * bottom edge or of the lowest overflow line already given to that frame.
+ */
+function overflowOwner(
+  targets: readonly TextTarget[],
+  word: ObservedWord,
+  tolerance: number,
+  reach: Map<string, number>,
+): TextTarget | undefined {
+  const cx = (word.xMin + word.xMax) / 2;
+  const cy = (word.yMin + word.yMax) / 2;
+  const nearest = targets
+    .filter(
+      (target) =>
+        cx >= target.frame.x - tolerance &&
+        cx <= target.frame.x + target.frame.width + tolerance &&
+        cy > target.frame.y + target.frame.height,
+    )
+    .sort((a, b) => b.frame.y + b.frame.height - (a.frame.y + a.frame.height))[0];
+  if (!nearest) return undefined;
+  const bottom = reach.get(nearest.id) ?? nearest.frame.y + nearest.frame.height;
+  if (cy - bottom > nearest.lineHeight * OVERFLOW_LINE_GAP) return undefined;
+  reach.set(nearest.id, Math.max(bottom, cy));
+  return nearest;
+}
+
 export interface LineBreakDriftOptions {
   /** Label written into the report, for example `powerpoint-windows`. */
   readonly viewer?: string;
@@ -154,7 +213,9 @@ export interface LineBreakDriftOptions {
 /**
  * Compare the line breaks layout computed for every text node with the lines a
  * viewer actually drew, read from that viewer's PDF export. Pages pair with
- * visible slides in order.
+ * visible slides in order. Hidden slides consume no page. Outside the `native`
+ * profile a slide with reveal steps exports one page per step first, and pairs
+ * with its last, fully revealed page.
  */
 export function measureLineBreakDrift(
   snapshot: LayoutSnapshot,
@@ -164,15 +225,28 @@ export function measureLineBreakDrift(
   const tolerance = options.tolerance ?? 2;
   const results: LineBreakNodeResult[] = [];
   let textNodes = 0;
-  snapshot.slides.forEach((slide, index) => {
+  let pageIndex = 0;
+  for (const slide of snapshot.slides) {
+    if (slide.hidden) continue;
+    if (snapshot.compatibility !== "native") pageIndex += slide.revealSteps ?? 0;
+    const index = pageIndex;
+    pageIndex += 1;
     const targets: TextTarget[] = [];
     collectText(slide.nodes, targets);
+    const opaque: Frame[] = [];
+    collectOpaqueFrames(slide.nodes, opaque);
     textNodes += targets.length;
     const page = pages[index];
     const assigned = new Map<string, ObservedWord[]>();
     if (page) {
       const scaleX = snapshot.size.width / page.width;
       const scaleY = snapshot.size.height / page.height;
+      const assign = (owner: TextTarget, word: ObservedWord) => {
+        const list = assigned.get(owner.id) ?? [];
+        list.push(word);
+        assigned.set(owner.id, list);
+      };
+      const below: ObservedWord[] = [];
       for (const word of page.words) {
         const scaled: ObservedWord = {
           text: word.text,
@@ -184,24 +258,19 @@ export function measureLineBreakDrift(
         const cx = (scaled.xMin + scaled.xMax) / 2;
         const cy = (scaled.yMin + scaled.yMax) / 2;
         // The deepest, then smallest, frame owns a word drawn inside nested text.
-        const owner =
-          targets
-            .filter((target) => contains(target.frame, cx, cy, tolerance))
-            .sort((a, b) => b.depth - a.depth || a.frame.width * a.frame.height - b.frame.width * b.frame.height)[0] ??
-          // A viewer that wraps more lines than layout draws them below the
-          // frame. Give such a word to the nearest frame directly above it.
-          targets
-            .filter(
-              (target) =>
-                cx >= target.frame.x - tolerance &&
-                cx <= target.frame.x + target.frame.width + tolerance &&
-                cy > target.frame.y + target.frame.height,
-            )
-            .sort((a, b) => b.frame.y + b.frame.height - (a.frame.y + a.frame.height))[0];
-        if (!owner) continue;
-        const list = assigned.get(owner.id) ?? [];
-        list.push(scaled);
-        assigned.set(owner.id, list);
+        const owner = targets
+          .filter((target) => contains(target.frame, cx, cy, tolerance))
+          .sort((a, b) => b.depth - a.depth || a.frame.width * a.frame.height - b.frame.width * b.frame.height)[0];
+        if (owner) assign(owner, scaled);
+        // Words another object drew (a table cell, a chart label) are never overflow.
+        else if (!opaque.some((frame) => contains(frame, cx, cy, 0))) below.push(scaled);
+      }
+      // Walk leftover words top to bottom so overflow chains line by line.
+      const reach = new Map<string, number>();
+      below.sort((a, b) => a.yMin + a.yMax - (b.yMin + b.yMax));
+      for (const word of below) {
+        const owner = overflowOwner(targets, word, tolerance, reach);
+        if (owner) assign(owner, word);
       }
     }
     for (const target of targets) {
@@ -213,7 +282,7 @@ export function measureLineBreakDrift(
           ? "not-found"
           : observed.length !== expected.length
             ? "different-line-count"
-            : observed.every((line, lineIndex) => line === expected[lineIndex])
+            : observed.every((line, lineIndex) => sameLine(line, expected[lineIndex]))
               ? "exact"
               : "same-line-count";
       results.push({
@@ -225,7 +294,7 @@ export function measureLineBreakDrift(
         lineCountDelta: observed.length - expected.length,
       });
     }
-  });
+  }
   const count = (status: LineBreakStatus) => results.filter((result) => result.status === status).length;
   const compared = results.length - count("not-found");
   const exact = count("exact");

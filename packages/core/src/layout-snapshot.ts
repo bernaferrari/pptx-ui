@@ -21,6 +21,13 @@ export interface LayoutSnapshotSlide {
   readonly id: string;
   readonly title?: string;
   readonly background: string;
+  /** Set when the slide is hidden; viewers usually leave it out of PDF exports. */
+  readonly hidden?: true;
+  /**
+   * Number of click-to-reveal steps. Profiles other than `native` export one
+   * extra slide per step before the fully revealed slide.
+   */
+  readonly revealSteps?: number;
   readonly nodes: readonly LayoutSnapshotNode[];
 }
 
@@ -89,6 +96,8 @@ export function createLayoutSnapshot(deck: LayoutDeck, options: SnapshotOptions 
       id: slide.id,
       ...(slide.title === undefined ? {} : { title: slide.title }),
       background: slide.background,
+      ...(slide.hidden ? { hidden: true as const } : {}),
+      ...(slide.reveals?.length ? { revealSteps: slide.reveals.length } : {}),
       nodes: slide.nodes.map((node) => snapshotNode(node, precision)),
     })),
   };

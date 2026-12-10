@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [["@pptx-ui/core", "@pptx-ui/react", "pptx-ui", "@pptx-ui/cli", "@pptx-ui/mcp", "create-pptx-ui"]],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": ["@pptx-ui/example-research-deck", "@pptx-ui/landing"]
+}

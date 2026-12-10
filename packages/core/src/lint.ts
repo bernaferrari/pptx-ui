@@ -152,6 +152,9 @@ function locate(slide: LayoutDeck["slides"][number], node: LayoutNode) {
 
 export function lintDeck(deck: LayoutDeck): Diagnostic[] {
   const diagnostics = new DiagnosticCollector();
+  // Google Slides imports a native PowerPoint chart as a picture (recorded in
+  // docs/VIEWER_VALIDATION.md), so its data stops being editable there.
+  const targetsGoogleSlides = profileViewers(deck.compatibility).includes("google-slides");
   const usedFonts = new Map<string, ReturnType<typeof locate>>();
   for (const slide of deck.slides) {
     const slideFrame: Frame = { x: 0, y: 0, width: slide.size.width, height: slide.size.height };
@@ -298,6 +301,17 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
           ...locate(slide, node),
           suggestion: "Set alt to the chart's takeaway, for example which series grew fastest.",
         });
+      }
+      if (node.type === "chart" && targetsGoogleSlides) {
+        diagnostics.info(
+          "chart/image-in-google-slides",
+          `Google Slides imports this chart as a picture; its data will not be editable there (${deck.compatibility} profile).`,
+          {
+            ...locate(slide, node),
+            suggestion:
+              "If people will edit the numbers in Google Slides, put them in a native Table next to the chart. Use the native or powerpoint-safe profile for PowerPoint-only decks.",
+          },
+        );
       }
       if (
         parent &&

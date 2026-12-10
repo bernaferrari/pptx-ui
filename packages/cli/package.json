@@ -2,7 +2,16 @@
   "name": "@pptx-ui/cli",
   "version": "0.0.0-alpha.3",
   "description": "Preview, build, lint, add registry components, and inspect semantic presentation modules.",
+  "homepage": "https://github.com/bernaferrari/pptx-ui#readme",
+  "bugs": {
+    "url": "https://github.com/bernaferrari/pptx-ui/issues"
+  },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bernaferrari/pptx-ui.git",
+    "directory": "packages/cli"
+  },
   "bin": {
     "pptx-ui": "./bin.mjs"
   },
@@ -23,6 +32,10 @@
       "types": "./dist/registry/index.d.ts",
       "import": "./dist/registry/index.js"
     }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsc -b",

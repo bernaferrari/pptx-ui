@@ -13,7 +13,7 @@ Presentation compatibility is a build target. PPTX UI does not assume that a fil
 
 A slide can declare ordered click-to-appear steps using `reveals`. The native profile writes PowerPoint animation timing. Each safe profile and the portable default write one editable slide per state. HTML previews show all states in order. See the [quarterly review viewer results](VIEWER_VALIDATION.md#quarterly-review-reveal-check-2-december-2026).
 
-The Google Slides import of the viewer fixture retained the editable text and table and converted the native chart to an image. See [dated viewer results](VIEWER_VALIDATION.md#fixture-results-2-december-2026).
+The Google Slides import of the viewer fixture retained the editable text and table and converted the native chart to an image. See [dated viewer results](VIEWER_VALIDATION.md#fixture-results-2-december-2026). When a deck's profile targets Google Slides (`google-slides-safe` or `portable`), lint reports `chart/image-in-google-slides` for each chart, at info level because the conversion happens in Google's importer rather than in the exported file. If people will edit the numbers in Google Slides, show them in a native `Table` next to the chart.
 
 The profile is stored in the layout deck and manifest.
 
