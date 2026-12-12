@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createDocsHighlight } from "./docs-highlight.ts";
 import MarkdownIt from "markdown-it";
 import { createFileSystemLayer } from "typescript/fs";
 import {
@@ -24,6 +25,7 @@ export interface CatalogPage extends Entry {
   description?: string;
   html?: string;
   example?: string;
+  exampleHtml?: string;
   props?: Record<string, { type: string; required: boolean; description: string; typeDescription: string }>;
   toc: { title: string; url: string; depth: number }[];
 }
@@ -136,7 +138,8 @@ export function componentPages(): CatalogPage[] {
 
 export function docsCatalog(): CatalogPage[] {
   const entries = new Map<string, Entry>();
-  const markdown = new MarkdownIt();
+  const highlight = createDocsHighlight();
+  const markdown = new MarkdownIt({ highlight });
   function register(file: string, title: string, group: string, url: string) {
     const key = resolve(root, file);
     const entry = { title, group, url };
@@ -191,7 +194,7 @@ export function docsCatalog(): CatalogPage[] {
     }
     pages.push({ ...entry, toc, html: markdown.renderer.render(tokens, markdown.options, {}) });
   }
-  const components = componentPages();
+  const components = componentPages().map((page) => ({ ...page, exampleHtml: highlight(page.example!, "tsx") }));
   const indexes = [components, pages.filter((page) => page.group === "Packages")].map((items) => {
     const group = items[0]?.group;
     if (!group) throw new Error("Empty documentation index.");

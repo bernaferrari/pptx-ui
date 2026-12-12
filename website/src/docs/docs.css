@@ -49,3 +49,16 @@ body {
   color: var(--color-fd-muted-foreground);
   font-size: 0.8125rem;
 }
+
+/* Fumadocs lays out one flex child per line. Our spans are inline tokens. */
+#docs-root pre > code {
+  display: block;
+}
+
+#docs-root pre code span {
+  color: var(--shiki-light, inherit);
+}
+
+.dark #docs-root pre code span {
+  color: var(--shiki-dark, inherit);
+}

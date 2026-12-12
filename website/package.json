@@ -42,6 +42,7 @@
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",
     "markdown-it": "^15.0.3",
+    "shiki": "4.6.0",
     "tailwindcss": "^4.3.5",
     "typescript": "7.1.1-rc",
     "vite": "^8.4.0",

@@ -31,3 +31,40 @@ test("image example includes a complete deck and its downloadable asset", async 
   const photo = await page.request.get((await link.getAttribute("href")) as string);
   expect(photo.headers()["content-type"]).toContain("image/jpeg");
 });
+
+test("guide and component syntax colors follow the theme without altering copied TSX", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/docs/");
+  const code = page.locator("pre code").first();
+  const colors = () =>
+    code.locator("span").evaluateAll((tokens) => [...new Set(tokens.map((token) => getComputedStyle(token).color))]);
+  await expect.poll(async () => (await colors()).length).toBeGreaterThan(1);
+  await page.goto("/docs/components/grid/");
+  await expect(code).toContainText("Swifts at dusk");
+  expect(await code.innerText()).toBe(await code.textContent());
+  const light = await colors();
+  expect(light.length).toBeGreaterThan(3);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect.poll(colors).not.toEqual(light);
+  expect((await colors()).length).toBeGreaterThan(3);
+  await page.evaluate(() => {
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(text: string) {
+          copied = text;
+        },
+        async readText() {
+          return copied;
+        },
+      },
+    });
+  });
+  const source = await code.textContent();
+  expect(source).toContain("\n\nexport default (\n");
+  await page
+    .getByRole("button", { name: /copy text/i })
+    .first()
+    .click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+});

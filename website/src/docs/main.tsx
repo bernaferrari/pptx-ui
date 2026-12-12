@@ -144,7 +144,7 @@ function Documentation() {
                 )}
                 <CodeBlock title="deck.tsx">
                   <Pre className="px-4">
-                    <code>{page.example}</code>
+                    <code dangerouslySetInnerHTML={{ __html: page.exampleHtml! }} />
                   </Pre>
                 </CodeBlock>
               </>
