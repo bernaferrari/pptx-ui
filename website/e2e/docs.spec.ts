@@ -1,4 +1,20 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function mockClipboard(page: Page) {
+  await page.evaluate(() => {
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(text: string) {
+          copied = text;
+        },
+        async readText() {
+          return copied;
+        },
+      },
+    });
+  });
+}
 
 test("find a component from the landing page, inspect a prop, and reopen it on mobile", async ({ page }) => {
   await page.goto("/#top");
@@ -47,19 +63,7 @@ test("guide and component syntax colors follow the theme without altering copied
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await expect.poll(colors).not.toEqual(light);
   expect((await colors()).length).toBeGreaterThan(3);
-  await page.evaluate(() => {
-    let copied = "";
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        async writeText(text: string) {
-          copied = text;
-        },
-        async readText() {
-          return copied;
-        },
-      },
-    });
-  });
+  await mockClipboard(page);
   const source = await code.textContent();
   expect(source).toContain("\n\nexport default (\n");
   await page
@@ -92,5 +96,26 @@ test("mobile setup commands and component code stay inside their panels", async 
           ),
       ).toEqual([]);
     }
+  }
+});
+
+test("guide copy buttons target only their own block on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/docs/");
+  await mockClipboard(page);
+  const panels = page.locator(".docs-guide figure");
+  await expect(panels.first()).toBeVisible();
+  expect(await panels.count()).toBe(await page.locator(".docs-guide pre").count());
+  for (const panel of [panels.first(), panels.nth(1), panels.last()]) {
+    const button = panel.getByRole("button", { name: "Copy Text" });
+    await button.scrollIntoViewIfNeeded();
+    const frame = (await panel.boundingBox())!;
+    const rect = (await button.boundingBox())!;
+    expect(rect.x + rect.width).toBeGreaterThan(frame.x + frame.width - 20);
+    expect(rect.y - frame.y).toBeLessThan(20);
+    const source = await panel.locator("code").textContent();
+    await button.click();
+    await expect(panel.getByRole("button", { name: "Copied Text" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
   }
 });

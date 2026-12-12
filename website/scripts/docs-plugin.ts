@@ -56,7 +56,7 @@ export function docsPlugin(): Plugin {
             )
             .join("");
           const content =
-            page.html ??
+            page.blocks?.map((block) => (block.code ? `<pre><code>${block.html}</code></pre>` : block.html)).join("") ??
             `<p>${escape(page.description ?? "")}</p><h2 id="example">Example</h2><pre><code>${page.exampleHtml ?? escape(page.example ?? "")}</code></pre><h2 id="props">Props</h2><table><thead><tr><th>Prop</th><th>Type</th><th>Description</th></tr></thead><tbody>${propRows}</tbody></table>`;
           const source = template
             .replace("<title>PPTX UI documentation</title>", `<title>${title} · PPTX UI</title>`)

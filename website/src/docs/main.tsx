@@ -128,7 +128,21 @@ function Documentation() {
           <DocsTitle>{page?.title ?? "Page not found"}</DocsTitle>
           {page?.description && <DocsDescription>{page.description}</DocsDescription>}
           <DocsBody>
-            {page?.html && <div className="docs-guide" dangerouslySetInnerHTML={{ __html: page.html }} />}
+            {page?.blocks && (
+              <div className="docs-guide">
+                {page.blocks.map((block, index) =>
+                  block.code ? (
+                    <CodeBlock key={index}>
+                      <Pre>
+                        <code dangerouslySetInnerHTML={{ __html: block.html }} />
+                      </Pre>
+                    </CodeBlock>
+                  ) : (
+                    <div key={index} dangerouslySetInnerHTML={{ __html: block.html }} />
+                  ),
+                )}
+              </div>
+            )}
             {page?.example && (
               <>
                 <h2 id="example">Example</h2>

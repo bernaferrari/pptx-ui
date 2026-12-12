@@ -2,7 +2,7 @@ declare module "virtual:pptx-docs" {
   interface DocPage {
     title: string;
     description?: string;
-    html?: string;
+    blocks?: { html: string; code?: boolean }[];
     example?: string;
     exampleHtml?: string;
     /** Compiled HTML of the slide the example produces. */

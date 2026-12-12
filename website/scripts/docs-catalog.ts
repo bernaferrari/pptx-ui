@@ -23,7 +23,7 @@ interface Entry {
 }
 export interface CatalogPage extends Entry {
   description?: string;
-  html?: string;
+  blocks?: { html: string; code?: boolean }[];
   example?: string;
   exampleHtml?: string;
   props?: Record<string, { type: string; required: boolean; description: string; typeDescription: string }>;
@@ -159,7 +159,7 @@ export function docsCatalog(): CatalogPage[] {
   for (const [file, entry] of entries) {
     const content = readFileSync(file, "utf8");
     if (!/\.(md|txt)$/.test(file)) {
-      pages.push({ ...entry, toc: [], html: `<pre><code>${markdown.utils.escapeHtml(content)}</code></pre>` });
+      pages.push({ ...entry, toc: [], blocks: [{ code: true, html: markdown.utils.escapeHtml(content) }] });
       continue;
     }
     const tokens = markdown.parse(content, {});
@@ -192,7 +192,21 @@ export function docsCatalog(): CatalogPage[] {
         child.attrSet("href", doc.url + (hash ? "#" + hash : ""));
       }
     }
-    pages.push({ ...entry, toc, html: markdown.renderer.render(tokens, markdown.options, {}) });
+    // Keep complete prose sections together and render each standalone snippet
+    // through the same copyable code panel as the component examples.
+    const blocks: NonNullable<CatalogPage["blocks"]> = [];
+    let start = 0;
+    function prose(end: number) {
+      if (end > start) blocks.push({ html: markdown.renderer.render(tokens.slice(start, end), markdown.options, {}) });
+    }
+    for (const [index, token] of tokens.entries()) {
+      if (token.level !== 0 || (token.type !== "fence" && token.type !== "code_block")) continue;
+      prose(index);
+      blocks.push({ code: true, html: highlight(token.content, token.info.trim().split(/\s+/u)[0] ?? "") });
+      start = index + 1;
+    }
+    prose(tokens.length);
+    pages.push({ ...entry, toc, blocks });
   }
   const components = componentPages().map((page) => ({ ...page, exampleHtml: highlight(page.example!, "tsx") }));
   const indexes = [components, pages.filter((page) => page.group === "Packages")].map((items) => {
@@ -202,11 +216,18 @@ export function docsCatalog(): CatalogPage[] {
       const label = `<a href="${item.url}">${markdown.utils.escapeHtml(item.title)}</a>`;
       return `<li>${label}${item.description ? " — " + markdown.utils.escapeHtml(item.description) : ""}</li>`;
     });
-    return { title: group, group, url: `/docs/${group.toLowerCase()}/`, toc: [], html: `<ul>${links.join("")}</ul>` };
+    return {
+      title: group,
+      group,
+      url: `/docs/${group.toLowerCase()}/`,
+      toc: [],
+      blocks: [{ html: `<ul>${links.join("")}</ul>` }],
+    };
   });
   const home = pages.find((page) => page.url === "/docs/");
   if (!home) throw new Error("Missing documentation home page.");
-  home.html +=
-    '<p>Browse the <a href="/docs/components/">component reference</a> for TSX examples and typed props, or find a library in the <a href="/docs/packages/">package reference</a>.</p>';
+  home.blocks!.push({
+    html: '<p>Browse the <a href="/docs/components/">component reference</a> for TSX examples and typed props, or find a library in the <a href="/docs/packages/">package reference</a>.</p>',
+  });
   return [...pages, ...components, ...indexes];
 }
