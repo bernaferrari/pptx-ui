@@ -21,9 +21,13 @@
 }
 .landing .site-header {
   min-height: 80px;
+  gap: 16px;
 }
 .landing .site-header::after {
-  background: #19191819;
+  background: var(--line);
+}
+.landing .site-header .brand {
+  margin-right: auto;
 }
 .landing .brand {
   font: 680 20px var(--font-display);
@@ -42,7 +46,7 @@
 }
 .landing .button-secondary {
   background: transparent;
-  border-color: #1a191833;
+  border-color: var(--line-strong);
   color: var(--ink);
 }
 .landing .button-secondary:hover,
@@ -79,7 +83,7 @@
   font:
     italic 1.115em/0.9 "Times New Roman",
     serif;
-  color: #303ec1;
+  color: var(--teal);
   letter-spacing: -0.075em;
 }
 .intro > p {
@@ -197,7 +201,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid #17171629;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
 }
 .reel-bar > span {
@@ -405,4 +409,71 @@
   .landing .eyebrow {
     margin-bottom: 12px;
   }
+}
+
+@media (max-width: 880px) {
+  .landing .menu-toggle {
+    order: 1;
+  }
+  .landing .site-header {
+    gap: 6px;
+  }
+}
+
+.landing[data-appearance="dark"] {
+  color-scheme: dark;
+  --canvas: #141417;
+  --canvas-deep: #202025;
+  --surface: #26262c;
+  --ink: #faf9f5;
+  --ink-soft: #c6c6cc;
+  --ink-muted: #a6a6b1;
+  --line: #ffffff1c;
+  --line-strong: #ffffff38;
+  --teal: #a6afff;
+  --teal-ink: #bdc3ff;
+  --teal-soft: #30334e;
+  --gold: #f4ba66;
+}
+.landing[data-appearance="dark"] :is(.button-dark, .button-primary, .template-filters button[aria-pressed="true"]) {
+  color: var(--canvas);
+  background: var(--ink);
+}
+.landing[data-appearance="dark"] :is(.button-dark, .button-primary):hover {
+  background: #dddde5;
+}
+.landing[data-appearance="dark"] .gallery-dots button[aria-pressed="true"] {
+  color: var(--canvas);
+}
+.landing[data-appearance="dark"]
+  :is(.gallery-card, .review-workbench fieldset, .review-workbench button:not(.review-actions button:first-child)) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.landing[data-appearance="dark"] .review-workbench :is(input, textarea) {
+  background: var(--canvas);
+  border-color: var(--line-strong);
+}
+.landing[data-appearance="dark"] .review-workbench button:hover:enabled {
+  background: #404047;
+}
+.landing[data-appearance="dark"] .showcase button[aria-current] {
+  background: var(--teal-soft);
+  color: var(--ink);
+}
+.landing[data-appearance="dark"] .showcase button[aria-current] span {
+  color: var(--teal);
+}
+.landing[data-appearance="dark"] .code-window {
+  border-color: var(--line);
+}
+.landing[data-appearance="dark"] .deck-tile {
+  box-shadow: 0 16px 34px #0005;
+}
+.landing[data-appearance="dark"] .brand-mark {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.landing .gallery-snapshot {
+  color-scheme: light;
 }

@@ -13,7 +13,7 @@ import {
   TypeFlags,
   TypeFormatFlags,
 } from "typescript/sync";
-import { componentExamples } from "./component-examples.ts";
+import { componentExamples, exampleDeckSource } from "./component-examples.ts";
 
 interface Entry {
   title: string;
@@ -116,13 +116,12 @@ export function componentPages(): CatalogPage[] {
       }),
     );
     if (!Object.keys(props).length) throw new Error(`Cannot resolve props for ${name}.`);
-    const imports = [...new Set([...example[1].matchAll(/<([A-Z]\w*)/g)].map((match) => match[1]))];
     pages.push({
       title: name,
       group: "Components",
       url: `/docs/components/${slug(name)}/`,
       description: example[0],
-      example: `import { ${imports.join(", ")} } from "pptx-ui";\n\n${example[1]}`,
+      example: exampleDeckSource(example[1], name),
       props,
       toc: [
         { title: "Example", url: "#example", depth: 2 },

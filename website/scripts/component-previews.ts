@@ -30,8 +30,8 @@ export async function renderComponentPreviews(): Promise<Map<string, string>> {
   const directory = await mkdtemp(join(tmpdir(), "pptx-ui-docs-previews-"));
   const previews = new Map<string, string>();
   try {
-    // Local files the examples name, such as ./river.jpg.
-    await cp(new URL("./preview-assets/", import.meta.url), directory, { recursive: true });
+    // Local files the examples name, such as ./swifts.jpg.
+    await cp(new URL("../public/examples/", import.meta.url), directory, { recursive: true });
     for (const [name, [, fragment]] of Object.entries(componentExamples)) {
       const file = join(directory, `${name}.tsx`);
       await writeFile(file, exampleDeckSource(fragment, name), "utf8");

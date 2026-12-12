@@ -22,3 +22,12 @@ test("find a component from the landing page, inspect a prop, and reopen it on m
   await expect(page.getByRole("button", { name: /^columnGap/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("image example includes a complete deck and its downloadable asset", async ({ page }) => {
+  await page.goto("/docs/components/image/");
+  await expect(page.locator("pre code").filter({ hasText: "export default" }).first()).toContainText("./swifts.jpg");
+  const link = page.getByRole("link", { name: "swifts.jpg" });
+  await expect(link).toHaveAttribute("download", "swifts.jpg");
+  const photo = await page.request.get((await link.getAttribute("href")) as string);
+  expect(photo.headers()["content-type"]).toContain("image/jpeg");
+});

@@ -71,3 +71,30 @@ test("source opens without moving the card or losing the current slide", async (
   expect(await source.boundingBox()).toEqual(before);
   await expect(card.locator('[aria-pressed="true"]')).toHaveText("2");
 });
+
+test("one theme button follows the system and remembers an override across pages", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#top");
+  const toggle = page.getByRole("button", { name: /Switch to (light|dark) mode/ });
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toHaveAccessibleName("Switch to light mode");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(toggle).toHaveAccessibleName("Switch to dark mode");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect(toggle).toBeInViewport();
+  await toggle.click();
+  await page.reload();
+  await expect(toggle).toHaveAccessibleName("Switch to light mode");
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto("/docs/components/grid/");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  const preview = page.frameLocator(".docs-slide-stage iframe");
+  await expect(preview.locator('[data-node-id="heading"]')).toContainText("Swifts at dusk");
+  await expect(preview.locator('[data-node-id$="-count"]')).toHaveCount(4);
+  await toggle.click();
+  await expect(page.locator("html")).toHaveClass(/light/);
+  await page.goto("/#top");
+  await expect(toggle).toHaveAccessibleName("Switch to dark mode");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(toggle).toHaveAccessibleName("Switch to light mode");
+});

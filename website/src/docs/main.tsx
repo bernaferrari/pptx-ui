@@ -25,6 +25,8 @@ import {
 } from "fumadocs-ui/components/dialog/search";
 import "fumadocs-ui/style.css";
 import "./docs.css";
+import { useTheme } from "fumadocs-ui/provider/base";
+import { themeKey, ThemeSwitch } from "../landing/ThemeSwitch";
 import entries from "virtual:pptx-docs";
 
 const tree: Root = {
@@ -81,6 +83,7 @@ async function loadDoc({ request }: LoaderFunctionArgs) {
 const previewHead = `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <style>*{box-sizing:border-box}body{margin:0;overflow:hidden}.slide{position:absolute;inset:0;overflow:hidden}
+.node-text>span:first-child{width:100%}.rich-line{display:block;position:relative;white-space:pre}.rich-marker{position:absolute;top:0;text-align:left}.rich-line a{color:inherit}
 .node-table table{width:100%;height:100%;border-collapse:collapse}
 .node-table th,.node-table td{padding:7px 12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
 .debug-label{display:none}.node-chart{background:transparent}</style>`;
@@ -102,14 +105,19 @@ function SlidePreview({ html, title }: { html: string; title: string }) {
   );
 }
 
+function DocsThemeSwitch() {
+  const { resolvedTheme, systemTheme, setTheme } = useTheme();
+  return <ThemeSwitch appearance={resolvedTheme} system={systemTheme} choose={setTheme} />;
+}
+
 function Documentation() {
   const page = useLoaderData<typeof loadDoc>();
   return (
-    <RootProvider theme={{ enabled: false }} search={{ SearchDialog: DocsSearch }}>
+    <RootProvider theme={{ storageKey: themeKey, hotKey: false }} search={{ SearchDialog: DocsSearch }}>
       <DocsLayout
         tree={tree}
         nav={{ title: "PPTX UI", url: "/docs/" }}
-        themeSwitch={{ enabled: false }}
+        slots={{ themeSwitch: DocsThemeSwitch }}
         links={[
           { text: "Slide gallery", url: "/#gallery", external: true },
           { text: "GitHub", url: "https://github.com/bernaferrari/pptx-ui", external: true },
@@ -125,6 +133,15 @@ function Documentation() {
               <>
                 <h2 id="example">Example</h2>
                 {page.preview && <SlidePreview html={page.preview} title={page.title} />}
+                {page.example.includes('"./swifts.jpg"') && (
+                  <p>
+                    Save{" "}
+                    <a href="/examples/swifts.jpg" download="swifts.jpg">
+                      swifts.jpg
+                    </a>{" "}
+                    beside <code>deck.tsx</code> or use your own photo.
+                  </p>
+                )}
                 <CodeBlock title="deck.tsx">
                   <Pre className="px-4">
                     <code>{page.example}</code>

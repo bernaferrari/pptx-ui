@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { heroDeck } from "./gallery/hero-deck";
 import { SnapshotStage } from "./gallery/SnapshotStage";
+import { ThemeSwitch, useAppearance } from "./landing/ThemeSwitch";
 import { DeckReel } from "./landing/DeckReel";
 import { SourceCode } from "./landing/SourceCode";
 import { enterStudioStageIfHosted } from "./studio/stage";
@@ -232,6 +233,7 @@ function GetStarted({ onCopy }: { onCopy: () => void }) {
 }
 
 export function App() {
+  const { appearance, system, choose } = useAppearance();
   const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string>();
   const [stage, setStage] = useState(() => typeof window !== "undefined" && enterStudioStageIfHosted());
@@ -301,7 +303,7 @@ export function App() {
   }
 
   return (
-    <div className="page-shell landing">
+    <div className="page-shell landing" data-appearance={appearance}>
       <header className={`site-header ${menuOpen ? "nav-open" : ""}`}>
         <a className="brand" href="#top" aria-label="PPTX UI home">
           <BrandMark />
@@ -331,6 +333,7 @@ export function App() {
             GitHub <ArrowUpRight aria-hidden="true" />
           </a>
         </nav>
+        <ThemeSwitch appearance={appearance} system={system} choose={choose} />
       </header>
       <main id="main-content">
         <Hero />
