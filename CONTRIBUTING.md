@@ -1,6 +1,6 @@
 # Contributing
 
-PPTX UI is in alpha. Changes to the compiler, slide components and experimental Studio share the semantic deck and export contracts in [AGENTS.md](AGENTS.md).
+Changes to the compiler, slide components and experimental Studio share the semantic deck and export contracts in [AGENTS.md](AGENTS.md).
 
 ## Setup
 

@@ -591,7 +591,7 @@ describe("DeckSpec-backed editor", () => {
       document,
       target: "portrait" as const,
       revision: document.provenance.revision,
-      generator: { package: "pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
+      generator: { package: "pptx-ui/render-pptx", version: "0.0.1" },
       slideCount: 2,
     }));
     const onToast = vi.fn();

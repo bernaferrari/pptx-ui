@@ -1,7 +1,15 @@
 {
   "name": "@pptx-ui/cli",
-  "version": "0.0.0-alpha.3",
+  "version": "0.0.1",
   "description": "Preview, build, lint, add registry components, and inspect semantic presentation modules.",
+  "keywords": [
+    "cli",
+    "powerpoint",
+    "pptx",
+    "presentation",
+    "react",
+    "slides"
+  ],
   "homepage": "https://pptx-ui.vercel.app/",
   "bugs": {
     "url": "https://github.com/bernaferrari/pptx-ui/issues"

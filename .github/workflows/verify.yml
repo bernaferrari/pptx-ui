@@ -51,12 +51,12 @@ jobs:
       - name: Cache ECMA-376 Transitional schemas
         uses: actions/cache@v4
         with:
-          path: ~/.cache/pptx-ui/ecma-376
+          path: ${{ runner.temp }}/pptx-ui/ecma-376
           key: ecma-376-bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd
 
       - name: Validate Office Open XML output
         env:
-          PPTX_UI_ECMA376_ZIP: ${{ runner.home }}/.cache/pptx-ui/ecma-376/ECMA-376-4_5th_edition_december_2016.zip
+          PPTX_UI_ECMA376_ZIP: ${{ runner.temp }}/pptx-ui/ecma-376/ECMA-376-4_5th_edition_december_2016.zip
         run: |
           sudo apt-get update
           sudo apt-get install -y libxml2-utils

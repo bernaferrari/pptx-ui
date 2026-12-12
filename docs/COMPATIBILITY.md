@@ -218,7 +218,7 @@ renderer expresses the same intent with browser-native markup.
 viewer and the HTML is schematic. None of these classifications assert
 pixel-identical output from PowerPoint, Google Slides, or Keynote.
 
-The alpha has been validated in this environment by:
+Local validation covers the following checks.
 
 - TypeScript compilation;
 - semantic and layout tests;

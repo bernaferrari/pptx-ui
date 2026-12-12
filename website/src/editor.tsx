@@ -69,7 +69,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 const CodePanel = lazy(() => import("./studio/CodePanel"));
 const ProofPanel = lazy(() => import("./studio/ProofPanel"));
-const productVersion = "0.0.0-alpha.3";
+const productVersion = "0.0.1";
 const menuItemClass =
   "grid min-h-12 w-full grid-cols-[25px_minmax(0,1fr)] items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-muted-foreground transition-colors duration-150 hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-45 [&>svg]:size-4 [&>svg]:justify-self-center [&>span]:grid [&>span]:gap-0.5 [&_strong]:text-[10px] [&_strong]:text-foreground [&_small]:text-[8px] [&_small]:font-medium [&_small]:text-muted-foreground";
 

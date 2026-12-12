@@ -155,7 +155,7 @@ describe("Studio protocol client", () => {
           document,
           target: "portrait",
           revision: document.provenance.revision,
-          generator: { package: "pptx-ui/render-pptx", version: "0.0.0-alpha.3" },
+          generator: { package: "pptx-ui/render-pptx", version: "0.0.1" },
           slideCount: 2,
         }),
         { status: 200, headers: { "content-type": "application/json" } },

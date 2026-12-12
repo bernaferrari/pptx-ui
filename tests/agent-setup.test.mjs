@@ -92,7 +92,7 @@ test("doctor identifies stale instructions, preserving edits outside the block d
   const original = await contents(root, "AGENTS.md");
   assert.match(original, /pnpm exec pptx-ui guide/u);
   assert.equal(check(await doctor(root, true), "AGENTS.md").status, "ok");
-  const stale = "Before\n" + original.replace(/create-pptx-ui@[^ ]+/u, "create-pptx-ui@0.0.1") + "After\n";
+  const stale = "Before\n" + original.replace(/create-pptx-ui@[^ ]+/u, "create-pptx-ui@0.0.0") + "After\n";
   await writeFile(join(root, "AGENTS.md"), stale);
   const report = await doctor(root, true);
   assert.equal(check(report, "AGENTS.md").status, "warning");

@@ -247,13 +247,13 @@ const diagnostics = [];
 
 This mode should not be used for strict production builds.
 
-## Why the alpha does not run arbitrary Tailwind-generated CSS
+## How PPTX UI compiles Tailwind utilities
 
 Tailwind CSS ultimately emits browser CSS. Parsing that output back into a presentation
 model would reintroduce selectors, cascade, CSS variables, `calc()`, browser units and
 properties with no native PowerPoint equivalent.
 
-The alpha therefore compiles supported utility names directly into semantic PPTX UI
+PPTX UI compiles supported utility names directly into semantic PPTX UI
 properties. This gives:
 
 - deterministic output;
@@ -301,7 +301,7 @@ const probe = inspectClassName("p-4 hover:bg-primary unknown-filter", {}, { node
 
 Committed builds should still use the default strict mode. `inspectClassName` is intended for planning, migrations, registry validation and agent candidate generation.
 
-## Testing guarantees in alpha.2
+## What the tests cover
 
 The Tailwind adapter has focused coverage for:
 

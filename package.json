@@ -1,8 +1,8 @@
 {
   "name": "pptx-ui-monorepo",
-  "version": "0.0.0-alpha.3",
+  "version": "0.0.1",
   "private": true,
-  "description": "Architecture alpha for a React Email-style presentation compiler with optional Tailwind utilities, semantic themes, deterministic layout, native editable PPTX output, and presentation linting.",
+  "description": "Author, preview and export editable PowerPoint presentations with React or JavaScript.",
   "license": "MIT",
   "workspaces": [
     "packages/*",

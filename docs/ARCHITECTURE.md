@@ -283,7 +283,7 @@ The `TextMeasurer` contract accepts:
 - overflow policy;
 - horizontal and vertical safety factors.
 
-The alpha includes:
+The compiler includes the following features.
 
 - `SkiaTextMeasurer` for real local font measurement;
 - `HeuristicTextMeasurer` for dependency-light deterministic tests;
@@ -411,7 +411,7 @@ Agents should modify semantics, not coordinates. `DeckPatch` provides:
 - audit entries;
 - automatically generated inverse patch.
 
-The alpha supports:
+The compiler supports the following features.
 
 - `set-text`;
 - `set-props`;

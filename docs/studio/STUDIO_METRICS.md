@@ -28,7 +28,7 @@ const record = createStudioMetricsRecorder(sink);
 await record({
   schemaVersion: 1,
   name: "compile",
-  productVersion: "0.0.0-alpha.3",
+  productVersion: "0.0.1",
   stage: "compile",
   outcome: "success",
   target: "wide",

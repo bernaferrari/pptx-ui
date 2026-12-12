@@ -4,7 +4,7 @@ The roadmap protects the compiler-first product boundary. A WYSIWYG editor is in
 
 For the competitive baseline and proposed release benchmarks, see [Where PPTX UI can compete with Figma Slides](research/009-figma-slides-and-portable-authoring.md).
 
-## `0.0.x` — architecture alpha
+## `0.0.1` — first public release
 
 Delivered:
 
@@ -55,7 +55,7 @@ Delivered on 2026-12-09:
 Delivered on 2026-12-10:
 
 - public API audit: nine unused `pptx-ui` subpaths removed, a stability tier for every remaining subpath, and checked API reports under `api/` ([ADR 0025](decisions/0025-api-tiers-and-reports.md));
-- Changesets in `beta` pre-release mode and a release workflow that publishes all six packages with npm provenance once an `NPM_TOKEN` secret exists;
+- a Changesets release workflow that versions the six public packages together;
 - a generated [Tailwind utility reference](TAILWIND_REFERENCE.md), checked against the compiler in tests;
 - line-break drift measured across all seven gallery decks in Keynote 14.5 (141/145 text nodes exact, every difference in the safe direction), with `pnpm viewers:gallery` wired into the viewer evidence workflow;
 - a `chart/image-in-google-slides` diagnostic for profiles that target Google Slides;
@@ -69,8 +69,6 @@ Delivered on 2026-12-10:
 
 Required:
 
-- publish package scope and naming after availability/trademark review;
-- first npm publish (`0.1.0-beta.0`) after adding the `NPM_TOKEN` secret;
 - official source registry hosting;
 - record line-break drift and title-placeholder behavior in PowerPoint and Google Slides (Keynote is measured);
 - run the five-pair developer and account-manager study described in VIEWER_VALIDATION.md;

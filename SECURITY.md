@@ -1,17 +1,9 @@
 # Security policy
 
-The project is an unpublished architecture alpha and does not yet have a public security intake address.
+Report suspected vulnerabilities privately. Check [GitHub Security](https://github.com/bernaferrari/pptx-ui/security) for a reporting option. If none is available, open an issue asking for a private contact without posting technical details.
 
-Do not publish a suspected vulnerability in an issue. Once the repository is published, use GitHub private vulnerability reporting. Reports should include the affected package/version, reproduction, impact, and whether untrusted presentation content or registry input is required.
+Include the affected package and version, the impact, and a minimal reproduction using synthetic data. Remove credentials, private presentation content and local file paths from attachments.
 
-Security-sensitive areas include:
+## Working with presentations
 
-- registry path traversal and overwrite behavior;
-- remote asset fetching;
-- image decoder inputs;
-- OOXML package generation and parsing;
-- agent patch authorization and provenance;
-- template import;
-- external renderer workers.
-
-The current registry installer validates target paths and refuses overwrites by default. Arbitrary remote asset fetching and arbitrary PPTX import are intentionally out of scope for the alpha.
+Deck source runs as JavaScript. Review source and dependencies before running a project from someone else. Keep remote image permissions limited to the hosts a deck needs. Review changes to source templates before accepting them into your project.

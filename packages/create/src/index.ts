@@ -187,7 +187,7 @@ function readmeSource(name: string, workspace: boolean, template?: string): stri
   const manager = workspace ? "pnpm" : "npm";
   const installNote = workspace
     ? "Run these commands from this deck’s directory. pnpm links the local PPTX UI packages declared with `workspace:*`."
-    : "This project uses versioned PPTX UI packages. Until the alpha is on your package registry, start from the PPTX UI checkout and scaffold under `examples/`.";
+    : "Run these commands from the directory containing `deck.tsx`.";
   return `# ${name}
 
 Edit \`deck.tsx\` to change your presentation. Use Node.js 22.15 or newer.

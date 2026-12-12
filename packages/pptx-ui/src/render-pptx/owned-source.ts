@@ -214,7 +214,7 @@ export function createOwnedSourceEnvelope(document: DeckSpec, metadata: OwnedSou
       `Owned PPTX DeckSpec exceeds the ${OWNED_SOURCE_MAX_PAYLOAD_BYTES}-byte uncompressed payload limit.`,
     );
   }
-  const generator = metadata.generator ?? { package: "pptx-ui/render-pptx", version: "0.0.0-alpha.3" };
+  const generator = metadata.generator ?? { package: "pptx-ui/render-pptx", version: "0.0.1" };
   if (!generator.package || !generator.version) throw new Error("Owned PPTX generator metadata is required.");
   return Object.freeze({
     schemaVersion: OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION,

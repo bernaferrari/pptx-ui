@@ -36,7 +36,7 @@ body:
     attributes:
       label: Versions
       description: PPTX UI version, Node version, viewer version.
-      placeholder: "pptx-ui 0.1.0-beta.0, Node 24.15, PowerPoint 16.92"
+      placeholder: "pptx-ui 0.0.1, Node 24.15, PowerPoint 16.92"
     validations:
       required: true
   - type: dropdown
