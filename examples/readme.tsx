@@ -1,20 +1,19 @@
-import { Deck, Slide, Table, Text } from "pptx-ui";
+import { Chart, Deck, Slide, Text } from "pptx-ui";
+
+const rides = [42, 65, 58, 82, 74, 120, 96];
 
 export default (
-  <Deck id="growth">
-    <Slide id="trial" style={{ padding: 48, justifyContent: "center" }}>
-      <Text id="headline" role="title">
-        Every mix grew better under cover.
+  <Deck id="city">
+    <Slide id="bridge" background="#EEE9FF" style={{ padding: 48, gap: 32 }}>
+      <Text id="title" role="title" style={{ fontSize: 54, color: "#241547" }}>
+        Bikes across the bridge
       </Text>
-      <Table
-        id="results"
-        header
-        columns={[{ header: "Seed mix" }, { header: "Open bench" }, { header: "Covered" }]}
-        rows={[
-          ["Meadow", "57", "74"],
-          ["Upland", "52", "68"],
-          ["Coastal", "41", "63"],
-        ]}
+      <Chart
+        id="traffic"
+        kind="bar"
+        categories={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+        series={[{ name: "Rides", values: rides, color: "#6034E9" }]}
+        style={{ height: 320 }}
       />
     </Slide>
   </Deck>

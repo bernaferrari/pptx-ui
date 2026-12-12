@@ -52,8 +52,9 @@ export function Dial({ id, size, minutes, finish = paper }: DialProps) {
     const a = (value * Math.PI) / 30;
     return { x: center + size * radius * Math.sin(a), y: center - size * radius * Math.cos(a) };
   }
-  const pointer = polar(minutes, 0.104);
-  const tip = polar(minutes, 0.195);
+  const handWidth = size * 0.018;
+  const handLength = size * 0.16;
+  const pointer = polar(minutes, 0.125);
   return (
     <Box id={id} style={{ width: size, height: size, allowOverlap: true, readingOrder: "source", flexShrink: 0 }}>
       {disc("rim", 1, ink)}
@@ -111,26 +112,13 @@ export function Dial({ id, size, minutes, finish = paper }: DialProps) {
         fill={accent}
         style={{
           ...absolute,
-          left: pointer.x - size * 0.012,
-          top: pointer.y - size * 0.109,
-          width: size * 0.024,
-          height: size * 0.218,
+          left: pointer.x - handWidth / 2,
+          top: pointer.y - handLength / 2,
+          width: handWidth,
+          height: handLength,
           rotate: minutes * 6,
         }}
       />
-      <Shape
-        id={`${id}-tip`}
-        kind="ellipse"
-        fill={accent}
-        style={{
-          ...absolute,
-          left: tip.x - size * 0.019,
-          top: tip.y - size * 0.019,
-          width: size * 0.038,
-          height: size * 0.038,
-        }}
-      />
-      {disc("pin", 0.046, accent)}
     </Box>
   );
 }
