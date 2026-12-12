@@ -1,8 +1,20 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { token } from "@pptx-ui/core";
-import { Chart, Column, Deck, Row, Slide, Table, Text } from "@pptx-ui/core/jsx";
-import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "pptx-ui/components";
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Chart,
+  Column,
+  Deck,
+  Row,
+  Slide,
+  Table,
+  Text,
+  token,
+} from "pptx-ui";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const stats = [
@@ -80,16 +92,16 @@ export const deck = (
             { header: "vs Q2", width: 1.4, align: "right" },
           ]}
           rows={[
-            ["Harbor Road", "1,412", "38.20", "3.2", { text: "flat", color: "71717A" }],
-            ["Elm Park", "1,208", "41.75", "2.4", { text: "+4%", color: "15803D", bold: true }],
-            ["Depot Lane", "512", "36.90", "2.9", { text: "−2%", color: "B91C1C", bold: true }],
-            ["Ridge Road", "488", "39.40", "2.7", { text: "+1%", color: "15803D", bold: true }],
+            ["Harbor Road", "1,412", "38.20", "3.2", { text: "flat", color: "#71717A" }],
+            ["Elm Park", "1,208", "41.75", "2.4", { text: "+4%", color: "#15803D", bold: true }],
+            ["Depot Lane", "512", "36.90", "2.9", { text: "−2%", color: "#B91C1C", bold: true }],
+            ["Ridge Road", "488", "39.40", "2.7", { text: "+1%", color: "#15803D", bold: true }],
             [
               { text: "Mill Street", bold: true },
               "964",
               "44.10",
               { text: "1.6", bold: true },
-              { text: "+11%", color: "15803D", bold: true },
+              { text: "+11%", color: "#15803D", bold: true },
             ],
           ]}
         />
@@ -191,4 +203,4 @@ export const deck = (
       </Row>
     </Slide>
   </Deck>
-) as RawElement;
+);

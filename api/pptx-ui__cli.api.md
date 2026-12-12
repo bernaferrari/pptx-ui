@@ -17,6 +17,7 @@ Tier: stable
 | `BuildDeckResult` | interface |
 | `createLayoutEngine` | function |
 | `createTextMeasurer` | function |
+| `DeckBuildError` | class |
 | `DeckSourceLoader` | class |
 | `DevServerHandle` | interface |
 | `DevServerOptions` | interface |

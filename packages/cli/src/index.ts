@@ -16,6 +16,8 @@ import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
 import { HeuristicTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
 import { renderHtml } from "pptx-ui/render-html";
 import { renderPptx } from "pptx-ui/render-pptx";
+import { checkImageContrast } from "pptx-ui/node";
+import type { RemoteImagePolicy } from "@pptx-ui/core/image-files";
 import { installFromRegistry, validateRegistryTree, type InstallRegistryResult } from "./registry/index.js";
 import {
   createLayoutSnapshot,
@@ -45,10 +47,20 @@ export interface BuildDeckOptions {
   name?: string;
   layout?: LayoutEngineName;
   text?: TextMeasurerName;
+  /**
+   * Write the `.pptx` even when compilation reports errors. By default a build with
+   * errors writes the HTML preview, diagnostics and layout snapshot, removes any stale
+   * `.pptx` and manifest, and rejects with {@link DeckBuildError} — the same contract
+   * as `toPptx`.
+   */
+  allowErrors?: boolean;
+  /** @deprecated Builds stop on errors by default; use `allowErrors` to opt out. */
   strict?: boolean;
   showFrames?: boolean;
   /** Base directory for relative image assets. Defaults to the deck module directory. */
   cwd?: string;
+  /** Hosts `https:` images may be downloaded from. Without it, remote images fail the build. */
+  remoteImages?: RemoteImagePolicy;
 }
 
 export interface BuildDeckResult {
@@ -154,25 +166,57 @@ function diagnosticsSummary(diagnostics: readonly Diagnostic[]): { errors: numbe
   );
 }
 
+/**
+ * A build stopped because the deck has compile errors. The preview, diagnostics and
+ * layout snapshot were still written so the problem can be inspected; no `.pptx` was.
+ */
+export class DeckBuildError extends Error {
+  readonly compile: CompileResult;
+  readonly htmlPath: string;
+  readonly diagnosticsPath: string;
+  readonly layoutSnapshotPath: string;
+
+  constructor(
+    compiled: CompileResult,
+    paths: { htmlPath: string; diagnosticsPath: string; layoutSnapshotPath: string },
+  ) {
+    const errors = compiled.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+    super(
+      `PPTX UI build stopped: ${errors.length} error(s). No .pptx was written; see ${paths.htmlPath} and ${paths.diagnosticsPath}.\n` +
+        errors.map((error) => formatDiagnostic(error)).join("\n"),
+    );
+    this.name = "DeckBuildError";
+    this.compile = compiled;
+    this.htmlPath = paths.htmlPath;
+    this.diagnosticsPath = paths.diagnosticsPath;
+    this.layoutSnapshotPath = paths.layoutSnapshotPath;
+  }
+}
+
 interface RenderDeckOptions {
   modulePath: string;
   outputDirectory: string;
   name?: string;
   layout?: LayoutEngineName;
   text?: TextMeasurerName;
+  allowErrors?: boolean;
   strict?: boolean;
   showFrames?: boolean;
   cwd?: string;
+  remoteImages?: RemoteImagePolicy;
 }
 
 async function compileAndRenderDeck(element: RawElement, options: RenderDeckOptions): Promise<BuildDeckResult> {
   const layoutEngine = await createLayoutEngine(options.layout);
   const textMeasurer = createTextMeasurer(options.text);
-  const compiled = compile(element, {
-    layoutEngine,
-    textMeasurer,
-    strict: options.strict ?? false,
+  const assetRoot = resolve(options.cwd ?? dirname(resolve(options.modulePath)));
+  const compiled = await checkImageContrast(compile(element, { layoutEngine, textMeasurer, strict: false }), {
+    cwd: assetRoot,
+    strict: false,
+    ...(options.remoteImages === undefined ? {} : { remoteImages: options.remoteImages }),
   });
+  const hasErrors = compiled.diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  const writePptx = !hasErrors || options.allowErrors === true;
   const outputDirectory = resolve(options.outputDirectory);
   await mkdir(outputDirectory, { recursive: true });
   const name = outputName(options.name ?? sourceName(options.modulePath));
@@ -181,13 +225,19 @@ async function compileAndRenderDeck(element: RawElement, options: RenderDeckOpti
   const diagnosticsPath = resolve(outputDirectory, `${name}.diagnostics.json`);
   const manifestPath = resolve(outputDirectory, `${name}.manifest.json`);
   const layoutSnapshotPath = resolve(outputDirectory, `${name}.layout.json`);
-  const assetRoot = resolve(options.cwd ?? dirname(resolve(options.modulePath)));
 
-  const pptx = await renderPptx(compiled.deck, {
-    outputPath: pptxPath,
-    cwd: assetRoot,
-    writeManifest: true,
-  });
+  const pptx = writePptx
+    ? await renderPptx(compiled.deck, {
+        outputPath: pptxPath,
+        cwd: assetRoot,
+        ...(options.remoteImages === undefined ? {} : { remoteImages: options.remoteImages }),
+        writeManifest: true,
+      })
+    : undefined;
+  if (!writePptx) {
+    // A stale deck from an earlier successful build must not sit next to new error diagnostics.
+    await Promise.all([rm(pptxPath, { force: true }), rm(manifestPath, { force: true })]);
+  }
   await renderHtml(compiled.deck, {
     outputPath: htmlPath,
     diagnostics: compiled.diagnostics,
@@ -200,7 +250,7 @@ async function compileAndRenderDeck(element: RawElement, options: RenderDeckOpti
       {
         stats: reproducibleCompileStats(compiled.stats),
         diagnostics: compiled.diagnostics,
-        convertedAssets: pptx.convertedAssets,
+        convertedAssets: pptx?.convertedAssets ?? [],
       },
       null,
       2,
@@ -208,6 +258,7 @@ async function compileAndRenderDeck(element: RawElement, options: RenderDeckOpti
     "utf8",
   );
   await writeFile(layoutSnapshotPath, `${JSON.stringify(createLayoutSnapshot(compiled.deck), null, 2)}\n`, "utf8");
+  if (!writePptx) throw new DeckBuildError(compiled, { htmlPath, diagnosticsPath, layoutSnapshotPath });
   return { compile: compiled, pptxPath, htmlPath, diagnosticsPath, manifestPath, layoutSnapshotPath };
 }
 
@@ -223,13 +274,19 @@ export async function buildDeck(options: BuildDeckOptions): Promise<BuildDeckRes
 
 export async function lintDeckModule(
   modulePath: string,
-  options: { layout?: LayoutEngineName; text?: TextMeasurerName } = {},
+  options: { layout?: LayoutEngineName; text?: TextMeasurerName; remoteImages?: RemoteImagePolicy } = {},
 ): Promise<CompileResult> {
   const element = await loadDeckModule(modulePath);
-  return compile(element, {
-    layoutEngine: await createLayoutEngine(options.layout),
-    textMeasurer: createTextMeasurer(options.text),
-  });
+  return checkImageContrast(
+    compile(element, {
+      layoutEngine: await createLayoutEngine(options.layout),
+      textMeasurer: createTextMeasurer(options.text),
+    }),
+    {
+      cwd: dirname(resolve(modulePath)),
+      ...(options.remoteImages === undefined ? {} : { remoteImages: options.remoteImages }),
+    },
+  );
 }
 
 export async function inspectManifest(path: string): Promise<Record<string, unknown>> {

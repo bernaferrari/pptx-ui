@@ -1,7 +1,7 @@
-import { ENCODED_ELEMENT_KEY } from "./deckspec.js";
-import type { DeckSpec, DeckSpecAsset } from "./deckspec.js";
-import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION } from "./deckspec.js";
-import { isPrimitiveType, type Diagnostic, type PrimitiveType } from "./types.js";
+import { ENCODED_ELEMENT_KEY } from "@pptx-ui/core";
+import type { DeckSpec, DeckSpecAsset } from "@pptx-ui/core";
+import { DECK_SPEC_FORMAT, DECK_SPEC_SCHEMA_VERSION } from "@pptx-ui/core";
+import { isPrimitiveType, type Diagnostic, type PrimitiveType } from "@pptx-ui/core";
 import {
   isTemplateBindingSpec,
   isTemplateSpec,

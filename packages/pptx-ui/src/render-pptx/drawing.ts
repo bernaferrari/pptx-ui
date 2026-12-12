@@ -44,7 +44,7 @@ type PptxSlide = {
   hidden?: boolean;
   addNotes(notes: string): void;
   addShape(type: string, options: Record<string, unknown>): void;
-  addText(text: string, options: Record<string, unknown>): void;
+  addText(text: string | { text: string; options: Record<string, unknown> }[], options: Record<string, unknown>): void;
   addImage(options: Record<string, unknown>): void;
   addTable(rows: unknown[], options: Record<string, unknown>): void;
   addChart(type: string, data: unknown, options: Record<string, unknown>): void;
@@ -66,8 +66,8 @@ function shapeType(pptx: PptxInstance, kind: NonNullable<LayoutNode["shape"]>["k
   return mapping[kind];
 }
 
-function transparency(opacity = 1): number {
-  return Math.max(0, Math.min(100, Math.round((1 - opacity) * 100)));
+function transparency(opacity = 1, paint = 1): number {
+  return Math.max(0, Math.min(100, Math.round((1 - opacity * paint) * 100)));
 }
 
 function pptxShadow(shadow: Shadow | undefined): Record<string, unknown> | undefined {
@@ -114,16 +114,82 @@ function renderBackground(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance
       objectName: `${node.id}__surface`,
       rectRadius: cornerRadius(node),
       fill: style.backgroundColor
-        ? { color: style.backgroundColor, transparency: transparency(style.opacity) }
+        ? { color: style.backgroundColor, transparency: transparency(style.opacity, style.backgroundOpacity) }
         : { color: "FFFFFF", transparency: 100 },
       line:
         style.borderColor && (style.borderWidth ?? 0) > 0
-          ? { color: style.borderColor, width: style.borderWidth, transparency: transparency(style.opacity) }
+          ? {
+              color: style.borderColor,
+              width: style.borderWidth,
+              transparency: transparency(style.opacity, style.borderOpacity),
+            }
           : { color: "FFFFFF", transparency: 100 },
       ...(pptxShadow(style.shadow) === undefined ? {} : { shadow: pptxShadow(style.shadow) }),
       ...(style.rotate === undefined ? {} : { rotate: style.rotate }),
     },
   );
+}
+
+type TextRunObject = { text: string; options: Record<string, unknown> };
+
+/**
+ * Native runs for rich text. Every run states its full formatting because
+ * PptxGenJS lets truthy shape-level options overwrite falsy run values. Each
+ * paragraph ends with `breakLine`; a forced or locked line break inside a
+ * paragraph is a soft break, so a list item keeps one marker.
+ */
+function richTextRuns(node: LayoutNode): TextRunObject[] {
+  const text = node.text!;
+  const paragraphs = text.paragraphs ?? [];
+  const objects: TextRunObject[] = [];
+  const chunksFor = (index: number): { run: number; text: string }[][] => {
+    if (text.lockLines && text.lineRuns) {
+      return text.lineRuns.filter((line) => line.paragraph === index).map((line) => line.segments);
+    }
+    const chunks: { run: number; text: string }[][] = [[]];
+    paragraphs[index]!.runs.forEach((run, runIndex) => {
+      run.text.split("\n").forEach((piece, pieceIndex) => {
+        if (pieceIndex > 0) chunks.push([]);
+        chunks[chunks.length - 1]!.push({ run: runIndex, text: piece });
+      });
+    });
+    return chunks;
+  };
+  paragraphs.forEach((paragraph, index) => {
+    const start = objects.length;
+    chunksFor(index).forEach((chunk, chunkIndex) => {
+      const pieces = chunk.length > 0 ? chunk : [{ run: 0, text: "" }];
+      pieces.forEach((piece, pieceIndex) => {
+        const run = paragraph.runs[piece.run] ?? paragraph.runs[0]!;
+        objects.push({
+          text: piece.text,
+          options: {
+            fontFace: xmlAttribute(exportFontFamily(run.fontFamily)),
+            bold: run.fontWeight >= 600,
+            italic: run.italic,
+            color: run.color,
+            transparency: transparency(node.style.opacity, run.colorOpacity),
+            underline: { style: run.underline ? "sng" : "none" },
+            ...(run.strike ? { strike: "sngStrike" } : {}),
+            ...(run.href === undefined ? {} : { hyperlink: { url: run.href } }),
+            ...(chunkIndex > 0 && pieceIndex === 0 ? { softBreakBefore: true } : {}),
+          },
+        });
+      });
+    });
+    const first = objects[start]!.options;
+    if (paragraph.list) {
+      first.bullet = paragraph.list.ordered
+        ? { type: "number", style: "arabicPeriod", numberStartAt: paragraph.list.start, indent: paragraph.indent }
+        : { characterCode: paragraph.list.level % 2 === 1 ? "2013" : "2022", indent: paragraph.indent };
+      if (paragraph.list.level > 0) first.indentLevel = paragraph.list.level;
+    } else {
+      first.bullet = false;
+    }
+    if (index > 0 && (text.paragraphGap ?? 0) > 0) first.paraSpaceBefore = text.paragraphGap;
+    if (index < paragraphs.length - 1) objects.at(-1)!.options.breakLine = true;
+  });
+  return objects;
 }
 
 function renderText(slide: PptxSlide, node: LayoutNode, language: string): void {
@@ -138,15 +204,21 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
   const singleLine = text.lines.length === 1 && !text.overflowed && text.maxLines === 1;
   const padding = resolveEdges(node.style.padding);
   const border = node.style.borderColor ? (node.style.borderWidth ?? 0) : 0;
-  slide.addText(text.lockLines ? text.lines.join("\n") : text.text, {
+  const rich = text.paragraphs !== undefined;
+  slide.addText(rich ? richTextRuns(node) : text.lockLines ? text.lines.join("\n") : text.text, {
     ...basePosition(node),
     objectName: node.id,
     altText: node.role ? `${node.role}: ${text.text}` : text.text,
-    fontFace: xmlAttribute(exportFontFamily(text.fontFamily)),
+    ...(rich
+      ? {}
+      : {
+          fontFace: xmlAttribute(exportFontFamily(text.fontFamily)),
+          bold: text.fontWeight >= 600,
+          italic: text.italic,
+          color: text.color,
+          transparency: transparency(node.style.opacity, text.colorOpacity),
+        }),
     fontSize: text.fontSize,
-    bold: text.fontWeight >= 600,
-    italic: text.italic,
-    color: text.color,
     align: text.textAlign,
     valign: text.verticalAlign,
     ...(text.direction === "rtl" ? { rtlMode: true } : {}),
@@ -158,7 +230,6 @@ function renderText(slide: PptxSlide, node: LayoutNode, language: string): void 
     lineSpacing: text.fontSize * text.lineHeight,
     charSpacing: text.letterSpacing,
     lang: language,
-    transparency: transparency(node.style.opacity),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),
   });
 }
@@ -194,11 +265,15 @@ function renderShape(slide: PptxSlide, node: LayoutNode, pptx: PptxInstance): vo
     ...basePosition(node),
     objectName: node.id,
     fill: node.shape.fill
-      ? { color: node.shape.fill, transparency: transparency(node.style.opacity) }
+      ? { color: node.shape.fill, transparency: transparency(node.style.opacity, node.style.backgroundOpacity) }
       : { color: "FFFFFF", transparency: 100 },
     line:
       node.shape.stroke && node.shape.strokeWidth > 0
-        ? { color: node.shape.stroke, width: node.shape.strokeWidth, transparency: transparency(node.style.opacity) }
+        ? {
+            color: node.shape.stroke,
+            width: node.shape.strokeWidth,
+            transparency: transparency(node.style.opacity, node.style.borderOpacity),
+          }
         : { color: "FFFFFF", transparency: 100 },
     ...(pptxShadow(node.style.shadow) === undefined ? {} : { shadow: pptxShadow(node.style.shadow) }),
     ...(node.style.rotate === undefined ? {} : { rotate: node.style.rotate }),

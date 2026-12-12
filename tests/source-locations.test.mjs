@@ -9,7 +9,7 @@ import {
   deserializeRawElement,
   toDeckSpec,
 } from "@pptx-ui/core";
-import { buildDeck, loadDeckModule } from "@pptx-ui/cli";
+import { DeckBuildError, buildDeck, loadDeckModule } from "@pptx-ui/cli";
 import { Deck, Slide, Text, jsxDEV } from "@pptx-ui/core/jsx";
 import { StaticLayoutEngine } from "pptx-ui/layout";
 import { transformTailwindTree } from "@pptx-ui/core/tailwind";
@@ -141,6 +141,7 @@ test("buildDeck writes only portable source locations to diagnostic sidecars", a
       name: "source-location",
       layout: "static",
       text: "heuristic",
+      allowErrors: true,
     });
     const diagnostics = await readFile(result.diagnosticsPath, "utf8");
     const manifest = await readFile(result.manifestPath, "utf8");
@@ -149,6 +150,54 @@ test("buildDeck writes only portable source locations to diagnostic sidecars", a
     assert.match(diagnostics, /tests\/fixtures\/source-location-overflow\.tsx/u);
     assert.equal(`${diagnostics}${manifest}${layout}`.includes(root), false);
     assert.equal(`${diagnostics}${manifest}${layout}`.includes(sourceFixture), false);
+  } finally {
+    await rm(outputDirectory, { recursive: true, force: true });
+  }
+});
+
+test("buildDeck stops on errors: writes the preview and diagnostics, never a .pptx", async () => {
+  const outputDirectory = await mkdtemp(resolve(tmpdir(), "pptx-ui-build-errors-"));
+  try {
+    const stalePptx = resolve(outputDirectory, "stopped.pptx");
+    const staleManifest = resolve(outputDirectory, "stopped.manifest.json");
+    await writeFile(stalePptx, "stale deck from an earlier build");
+    await writeFile(staleManifest, "{}");
+    const error = await buildDeck({
+      modulePath: sourceFixture,
+      outputDirectory,
+      name: "stopped",
+      layout: "static",
+      text: "heuristic",
+    }).then(
+      () => assert.fail("expected the build to stop on the overflow error"),
+      (reason) => reason,
+    );
+    assert.ok(error instanceof DeckBuildError);
+    assert.match(error.message, /No \.pptx was written/u);
+    assert.ok(error.compile.diagnostics.some((diagnostic) => diagnostic.code === "text/overflow"));
+    assert.match(await readFile(error.htmlPath, "utf8"), /cli-tight-title/u);
+    assert.match(await readFile(error.diagnosticsPath, "utf8"), /text\/overflow/u);
+    await assert.rejects(readFile(stalePptx), { code: "ENOENT" });
+    await assert.rejects(readFile(staleManifest), { code: "ENOENT" });
+  } finally {
+    await rm(outputDirectory, { recursive: true, force: true });
+  }
+});
+
+test("pptx-ui build exits 1 on errors and --allow-errors writes the deck anyway", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const bin = resolve(root, "packages/cli/dist/bin.js");
+  const outputDirectory = await mkdtemp(resolve(tmpdir(), "pptx-ui-build-errors-cli-"));
+  try {
+    const args = [bin, "build", sourceFixture, "--out", outputDirectory, "--layout", "static", "--text", "heuristic"];
+    const stopped = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(stopped.status, 1, stopped.stderr);
+    assert.match(stopped.stderr, /no \.pptx was written/u);
+    assert.match(stopped.stdout, /text\/overflow/u);
+
+    const forced = spawnSync(process.execPath, [...args, "--allow-errors"], { encoding: "utf8" });
+    assert.equal(forced.status, 0, forced.stderr);
+    assert.match(forced.stdout, /PPTX: /u);
   } finally {
     await rm(outputDirectory, { recursive: true, force: true });
   }

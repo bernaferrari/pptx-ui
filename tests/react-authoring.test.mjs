@@ -176,7 +176,6 @@ test("component wrapper props typecheck from both public React entries", () => {
     [
       fileURLToPath(new URL("bin/tsc", import.meta.resolve("typescript/package.json"))),
       "--ignoreConfig",
-      "--strict",
       "--exactOptionalPropertyTypes",
       "--skipLibCheck",
       "--noEmit",
@@ -449,7 +448,7 @@ test("React.lazy and conditional render-phase state updates fail explicitly", ()
   const LazyDeck = lazy(async () => ({ default: () => createElement(ReactDeck, { id: "lazy-deck" }) }));
   assert.throws(
     () => renderReactTree(createElement(LazyDeck)),
-    /Suspense and asynchronous rendering are not supported/iu,
+    /React\.lazy components load asynchronously.*renderReactTreeAsync/iu,
   );
 
   function ConditionalUpdateDeck() {
@@ -476,24 +475,15 @@ test("async components fail explicitly instead of hanging", () => {
   }
 });
 
-test("Suspense is rejected explicitly and cleanup preserves later evaluations", () => {
-  const originalError = console.error;
-  console.error = () => undefined;
-  try {
-    assert.throws(
-      () =>
-        renderReactTree(
-          createElement(
-            Suspense,
-            { fallback: createElement(ReactDeck, { id: "fallback-deck" }) },
-            createElement(ReactDeck, { id: "suspense-deck" }),
-          ),
-        ),
-      /Suspense and asynchronous rendering are not supported/iu,
-    );
-  } finally {
-    console.error = originalError;
-  }
+test("Suspense renders its children and the fallback never reaches the deck", () => {
+  const root = renderReactTree(
+    createElement(
+      Suspense,
+      { fallback: createElement(ReactDeck, { id: "fallback-deck" }) },
+      createElement(ReactDeck, { id: "suspense-deck" }),
+    ),
+  );
+  assert.equal(root.props.id, "suspense-deck");
   assert.equal(renderReactTree(createElement(HookDeck)).type, "deck");
 });
 

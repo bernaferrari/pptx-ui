@@ -1,238 +1,194 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { Box, Deck, Row, Slide, Text } from "@pptx-ui/core/jsx";
-import { Tailwind } from "@pptx-ui/core/tailwind";
-import { EvidenceGapContributionSlide, HeroSlide, MetricGridSlide } from "pptx-ui/components";
-import { researchTheme } from "./theme.js";
-import { CompatibilitySlide, NativeDataSlide, ThemeSystemSlide } from "./showcase.js";
+import { Box, Column, Deck, Image, Row, Shape, Slide, Tailwind, Text } from "pptx-ui";
+import { coral, gold, ink, iris, lilac, paper, researchTheme } from "./theme.js";
+import { body, Folio, heading, NativeDataSlide, Orbit, ThemeSystemSlide } from "./showcase.js";
+
+const steps = [
+  ["author", "Author", "Write the headline and data in React."],
+  ["normalize", "Normalize", "Resolve the theme, text roles and object IDs."],
+  ["layout", "Measure", "Fit the text and place each object in points."],
+  ["render", "Export", "Write the PowerPoint file and HTML preview."],
+] as const;
 
 export const deck = (
-  <Tailwind
-    config={{
-      theme: {
-        extend: {
-          colors: {
-            utility: "38BDF8",
-            "utility-deep": "1D4ED8",
-          },
-        },
-      },
-    }}
-  >
+  <Tailwind>
     <Deck
       id="pptx-ui-alpha-showcase"
-      title="PPTX UI — React Email for presentations"
-      subject="Semantic React in. Native PowerPoint out."
+      title="PPTX UI — The editable slide"
+      subject="A field guide to building editable PowerPoint decks in React"
       author="PPTX UI"
-      company="Open source"
       language="en-US"
       compatibility="portable"
       theme={researchTheme}
       layout="wide"
     >
-      <HeroSlide
-        id="hero"
-        eyebrow="THE REACT EMAIL LAYER FOR PRESENTATIONS"
-        title="Build beautiful, editable decks from a semantic React component system."
-        description="Write slides the way you write email: typed components, honest errors, and native output you can still edit."
-        footer="Semantic React · native PowerPoint"
-        brand="PPTX UI"
-        badge="NATIVE · EDITABLE PPTX"
-        tags={["Native objects", "Semantic layout", "Agent-ready"]}
-        code={`<Deck theme={brand} layout="wide">\n  <Slide id="growth">\n    <Text id="title" role="title">\n      One semantic source\n    </Text>\n    <Row>\n      <MetricCard id="growth--conversion" value="42%" label="growth" />\n      <Table rows={metrics} />\n    </Row>\n  </Slide>\n</Deck>`}
-      />
-
-      <MetricGridSlide
-        id="contract"
-        eyebrow="THE PRODUCT CONTRACT"
-        title="Not another AI slide app. Presentation infrastructure."
-        description="The first release optimizes for deterministic code, source ownership and reliable native output—not a WYSIWYG editor."
-        page="02 / 08"
-        metrics={[
-          {
-            id: "source-tree",
-            value: "1",
-            label: "semantic source tree",
-            detail: "Stable IDs and meaningful roles instead of anonymous coordinates.",
-            tone: "primary",
-          },
-          {
-            id: "profiles",
-            value: "4",
-            label: "compatibility profiles",
-            detail: "Native, PowerPoint-safe, Google Slides-safe and portable.",
-            tone: "accent",
-          },
-          {
-            id: "overflows",
-            value: "0",
-            label: "silent overflows",
-            detail: "Text is measured, constrained and reported before export.",
-            tone: "warning",
-          },
-        ]}
-      />
-
-      <Slide id="architecture" title="How a slide becomes a PowerPoint file" style={{ padding: 42, gap: 24 }}>
-        <Text id="architecture--title" role="title">
-          How a slide becomes a PowerPoint file
+      <Slide id="hero" background={ink} style={{ flexDirection: "row", alignItems: "center" }}>
+        <Column id="hero--story" style={{ width: 432, height: 432, justifyContent: "space-between" }}>
+          <Text id="hero--brand" role="label" style={{ fontSize: 16, letterSpacing: 2, color: lilac }}>
+            PPTX UI / FIELD GUIDE
+          </Text>
+          <Text
+            id="hero--title"
+            role="title"
+            style={{ fontSize: 82, fontWeight: 700, letterSpacing: -3, lineHeight: 1, color: paper, maxLines: 3 }}
+          >
+            {"The\neditable\nslide."}
+          </Text>
+          <Text id="hero--description" role="body" style={{ ...body, color: paper, width: 370 }}>
+            {"Write it in React.\nEdit it in PowerPoint."}
+          </Text>
+        </Column>
+        <Orbit id="hero--orbit" />
+      </Slide>
+      <Slide id="contract" style={{ gap: 30 }}>
+        <Folio id="contract" label="HANDOFF" page={2} />
+        <Text id="contract--title" role="title" style={{ ...heading, fontSize: 54 }}>
+          What can I change after export?
         </Text>
-        <Box id="architecture--steps" style={{ gap: 18 }}>
+        <Row id="contract--objects" style={{ gap: 24, flexGrow: 1, alignItems: "center" }}>
           {(
             [
-              ["author", "Author", "Describe the slide in JSX."],
-              ["normalize", "Normalize", "Resolve themes, text roles and object IDs."],
-              ["layout", "Lay out", "Measure the text and position each object."],
-              ["render", "Render", "Write editable PowerPoint objects and an HTML preview."],
+              ["text", "Aa", "The words", "Click a headline to rewrite it, change the font or fix a typo.", lilac],
+              ["data", "42", "The figures", "Open the chart’s data sheet and replace the sample numbers.", gold],
+              [
+                "art",
+                "●",
+                "The artwork",
+                "Select a circle on the cover. Move it, resize it or change its fill.",
+                coral,
+              ],
             ] as const
-          ).map(([id, label, description]) => (
-            <Row id={`architecture--${id}`} style={{ gap: 24, alignItems: "center" }}>
-              <Text id={`architecture--${id}--label`} style={{ width: 170, fontSize: 26, fontWeight: 700 }}>
+          ).map(([id, mark, title, copy, fill]) => (
+            <Column key={id} id={`contract--${id}`} style={{ width: 272, gap: 12 }}>
+              <Box
+                id={`contract--${id}-panel`}
+                style={{ height: 136, backgroundColor: fill, justifyContent: "center" }}
+              >
+                <Text
+                  id={`contract--${id}-mark`}
+                  role="display"
+                  style={{ fontSize: 84, color: ink, textAlign: "center", width: 272, lineHeight: 1.1 }}
+                >
+                  {mark}
+                </Text>
+              </Box>
+              <Text id={`contract--${id}-title`} role="heading" style={{ fontSize: 26 }}>
+                {title}
+              </Text>
+              <Text id={`contract--${id}-detail`} role="body" style={{ ...body, fontSize: 18, height: 96 }}>
+                {copy}
+              </Text>
+            </Column>
+          ))}
+        </Row>
+      </Slide>
+      <Slide id="architecture" background={ink} style={{ gap: 25 }}>
+        <Folio id="architecture" label="COMPILATION" page={3} color={lilac} />
+        <Text id="architecture--title" role="title" style={{ ...heading, color: paper }}>
+          From React to PowerPoint
+        </Text>
+        <Column id="architecture--steps" style={{ gap: 10 }}>
+          {steps.map(([id, label, detail], i) => (
+            <Row key={id} id={`architecture--${id}`} style={{ height: 70, alignItems: "center", gap: 18 }}>
+              <Shape
+                id={`architecture--${id}-dot`}
+                kind="ellipse"
+                fill={[lilac, coral, gold, paper][i]!}
+                style={{ width: 18, height: 18 }}
+              />
+              <Text id={`architecture--${id}--label`} role="heading" style={{ width: 222, fontSize: 30, color: paper }}>
                 {label}
               </Text>
-              <Text id={`architecture--${id}--description`} style={{ flexGrow: 1, fontSize: 22 }}>
-                {description}
+              <Text id={`architecture--${id}--description`} role="body" style={{ width: 580, ...body, color: paper }}>
+                {detail}
               </Text>
             </Row>
           ))}
-        </Box>
+        </Column>
       </Slide>
-
-      <ThemeSystemSlide id="theming" title="Global theming behaves like a semantic design system." page="04 / 08" />
-
-      <CompatibilitySlide
-        id="compatibility"
-        title="Compatibility is a build target, not an afterthought."
-        assetSrc="assets/compatibility-mark.svg"
-        page="05 / 08"
-      />
-
-      <EvidenceGapContributionSlide
-        id="case-study"
-        eyebrow="REAL-DECK REPAIR PATTERN"
-        title="What the literature evidences—and what the contribution resolves"
-        page="06 / 08"
-        evidence={[
-          { badge: "49 / 63", text: "The corpus is dominated by GDPR-focused studies.", tone: "accent" },
-          {
-            badge: "10 / 63",
-            text: "Few studies provide patterns that operationalize privacy requirements.",
-            tone: "warning",
-          },
-          {
-            badge: "GAP",
-            text: "There is no systematic bridge between LGPD requirements and software patterns.",
-            tone: "danger",
-          },
-        ]}
-        contributionTitle="A validated catalog of patterns for LGPD privacy requirements"
-        contribution="Map legal non-functional requirements to reusable software patterns, then make the catalog usable in an agile development workflow."
-        validation="Validated with requirements specialists and software professionals; refined through structured feedback."
-        footerLeft="LGPD / GDPR · Requirements Engineering"
-        footerRight="Native shapes only · no missing icons"
-      />
-
-      <NativeDataSlide id="native-data" page="07 / 08" />
-
-      <Slide
-        id="tailwind"
-        title="Tailwind is an optional authoring syntax—not a browser runtime."
-        className="p-10 gap-4 bg-background"
-      >
-        <Row className="h-[22pt] items-center justify-between">
-          <Text role="label" className="h-full text-xs font-bold tracking-widest text-primary-ink max-lines-1">
-            OPTIONAL TAILWIND AUTHORING
-          </Text>
-          <Text role="caption" className="h-full w-[64pt] text-right text-muted-foreground max-lines-1">
-            08 / 08
-          </Text>
+      <ThemeSystemSlide />
+      <Slide id="compatibility" background={lilac} style={{ gap: 22 }}>
+        <Folio id="compatibility" label="PORTABLE EXPORT" page={5} />
+        <Row id="compatibility--layout" style={{ height: 372, alignItems: "center", gap: 52 }}>
+          <Column id="compatibility--story" style={{ width: 480, gap: 22 }}>
+            <Text id="compatibility--title" role="title" style={{ ...heading, fontSize: 56 }}>
+              {"One image,\ntwo formats."}
+            </Text>
+            <Text id="compatibility--body" role="body" style={body}>
+              This mark starts as an SVG. The portable profile converts it to a PNG so viewers can display it without
+              SVG support.
+            </Text>
+            <Text id="compatibility--note" role="body" style={body}>
+              The export manifest records the conversion. The words on this slide stay editable.
+            </Text>
+          </Column>
+          <Image
+            id="compatibility--mark"
+            src="assets/compatibility-mark.svg"
+            alt="An iris disc with a golden sun and nested bands of coral and cream."
+            exportAs="safe-raster"
+            fit="contain"
+            style={{ width: 320, height: 320 }}
+          />
         </Row>
-
-        <Text
-          role="title"
-          className="h-[46pt] font-display text-4xl font-bold tracking-tight text-foreground max-lines-1 pptx-overflow-shrink"
-        >
-          Familiar utilities compile into native presentation styles.
-        </Text>
-        <Text
-          role="body"
-          className="h-[38pt] text-base leading-normal text-muted-foreground max-lines-2 pptx-overflow-shrink"
-        >
-          The syntax feels like Tailwind, but every supported class has a deterministic PPTX meaning in points, semantic
-          tokens and fixed-layout primitives.
-        </Text>
-
-        <Row className="flex-1 min-h-0 gap-5">
-          <Box className="w-[430pt] h-full flex-col bg-[#0D1B2A] border border-[#24364A] rounded-xl p-5 shadow-lg">
-            <Text
-              role="mono"
-              className="w-full h-full font-mono text-sm leading-relaxed text-[#DDE9F3] pptx-overflow-shrink"
-            >{`<Tailwind config={{ theme: {
-  extend: { colors: { brand: "#176B68" } }
-} }}>
-  <Slide className="p-10 gap-5 bg-background">
-    <Text className="text-4xl font-bold text-brand">
-      Native, editable output
-    </Text>
-    <Row className="flex-1 gap-4">…</Row>
-  </Slide>
-</Tailwind>`}</Text>
-          </Box>
-
-          <Box className="flex-1 min-w-0 h-full flex-col gap-3">
-            <Box className="flex-1 min-h-0 flex-col surface-card p-3 gap-1">
-              <Text role="label" className="h-[16pt] text-xs font-bold tracking-wide text-primary-ink max-lines-1">
-                SAFE BY CONSTRUCTION
-              </Text>
-              <Text
-                role="body"
-                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
-              >
-                Unsupported responsive, hover and browser-only utilities fail loudly instead of disappearing during
-                export.
-              </Text>
-            </Box>
-            <Box className="flex-1 min-h-0 flex-col surface-card p-3 gap-1">
-              <Text role="label" className="h-[16pt] text-xs font-bold tracking-wide text-utility-deep max-lines-1">
-                THEME-AWARE
-              </Text>
-              <Text
-                role="body"
-                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
-              >
-                Utilities reference the same semantic theme tokens used by source-owned components and scoped theme
-                overrides.
-              </Text>
-            </Box>
-            <Box className="flex-1 min-h-0 flex-col surface-card p-3 gap-1">
-              <Text role="label" className="h-[16pt] text-xs font-bold tracking-wide text-accent-ink max-lines-1">
-                ZERO RUNTIME CSS
-              </Text>
-              <Text
-                role="body"
-                className="flex-1 min-h-0 text-sm leading-normal text-muted-foreground max-lines-3 pptx-overflow-shrink"
-              >
-                Classes are compiled before layout. PowerPoint receives ordinary editable text boxes, shapes and
-                images—not HTML.
-              </Text>
-            </Box>
-          </Box>
-        </Row>
-
-        <Row className="h-[22pt] items-center justify-between">
-          <Text role="caption" className="h-full flex-1 min-w-0 text-muted-foreground max-lines-1 pptx-overflow-shrink">
-            PPTX UI · presentation-safe Tailwind subset
+      </Slide>
+      <Slide id="case-study" background={iris} style={{ gap: 20 }}>
+        <Folio id="case-study" label="WRITING WITH DATA" page={6} color={paper} />
+        <Column id="case-study--story" style={{ flexGrow: 1, justifyContent: "center", gap: 24 }}>
+          <Text id="case-study--before" role="label" style={{ fontSize: 16, color: paper, letterSpacing: 1.2 }}>
+            FIRST DRAFT / QUARTERLY ENGINEERING REPORT
           </Text>
           <Text
-            role="caption"
-            className="h-full w-[330pt] text-right text-muted-foreground max-lines-1 pptx-overflow-shrink"
+            id="case-study--title"
+            role="title"
+            style={{ ...heading, fontSize: 66, color: paper, letterSpacing: -2 }}
           >
-            Explicit style props remain the final escape hatch.
+            {"More releases,\nfewer incidents."}
           </Text>
+          <Text id="case-study--body" role="body" style={{ ...body, width: 680, color: paper }}>
+            The first draft names the topic. The revision tells the reader what changed. The next slide shows the
+            numbers behind it.
+          </Text>
+        </Column>
+      </Slide>
+      <NativeDataSlide />
+      <Slide id="tailwind" className="bg-foreground p-[48pt] gap-6">
+        <Folio id="tailwind" label="TRY IT" page={8} color={lilac} />
+        <Row id="tailwind--layout" style={{ height: 372, alignItems: "center", gap: 36 }}>
+          <Column id="tailwind--story" style={{ width: 384, gap: 24 }}>
+            <Text id="tailwind--title" role="title" style={{ ...heading, fontSize: 56, color: paper }}>
+              {"Make the next\nslide yours."}
+            </Text>
+            <Text id="tailwind--body" role="body" style={{ ...body, color: paper }}>
+              Save this as deck.tsx. The Tailwind wrapper converts the padding and type size to points before export.
+            </Text>
+            <Text id="tailwind--command" role="mono" style={{ fontSize: 16, color: gold }}>
+              npx pptx-ui build deck.tsx
+            </Text>
+          </Column>
+          <Box id="tailwind--example" style={{ width: 444, backgroundColor: lilac, padding: 24 }}>
+            <Text
+              id="tailwind--code"
+              role="mono"
+              style={{ fontSize: 15, lineHeight: 1.28, color: ink }}
+            >{`import { Deck, Slide, Tailwind, Text }
+  from "pptx-ui";
+
+export default (
+  <Tailwind>
+    <Deck id="demo">
+      <Slide id="intro" className="p-10">
+        <Text id="title" role="title"
+          className="text-4xl">
+          Hello, PowerPoint.
+        </Text>
+      </Slide>
+    </Deck>
+  </Tailwind>
+);`}</Text>
+          </Box>
         </Row>
       </Slide>
     </Deck>
   </Tailwind>
-) as RawElement;
-
+);
 export default deck;

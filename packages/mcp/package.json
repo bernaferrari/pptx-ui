@@ -45,13 +45,13 @@
     "@pptx-ui/core": "workspace:*",
     "pptx-ui": "workspace:*",
     "skia-canvas": "^4.0.1",
-    "typescript": "7.1.1-rc",
+    "typescript": "^7.1.1-rc",
     "yoga-layout": "^3.2.1"
   },
   "optionalDependencies": {
     "sharp": "0.35.6"
   },
   "engines": {
-    "node": ">=24.15"
+    "node": ">=22.15"
   }
 }

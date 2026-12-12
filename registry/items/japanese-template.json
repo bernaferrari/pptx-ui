@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "japanese-template",
+  "title": "The courtyard house",
+  "description": "Walk through a courtyard home with architectural drawings and a restrained palette.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/japanese-deck/deck.tsx",
+      "target": "templates/japanese.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Japanese minimal",
+    "group": "Design"
+  }
+}

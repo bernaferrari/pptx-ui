@@ -252,6 +252,30 @@ function namedColor(theme: ResolvedTailwindTheme, key: string): ColorValue | und
   return own(theme.colors, key) ?? parseColor(key);
 }
 
+function parseAlpha(theme: ResolvedTailwindTheme, key: string): number | undefined {
+  const configured = own(theme.opacity, key);
+  if (configured !== undefined) return configured;
+  const numeric = parseNumber(key);
+  if (numeric === undefined) return undefined;
+  const alpha = normalizeArbitrary(key) === undefined || numeric > 1 ? numeric / 100 : numeric;
+  return alpha >= 0 && alpha <= 1 ? alpha : undefined;
+}
+
+/** `primary/50` → the color plus its own alpha, kept separate from whole-node opacity. */
+function namedColorWithAlpha(
+  theme: ResolvedTailwindTheme,
+  key: string,
+): { color: ColorValue; alpha?: number } | undefined {
+  const slash = /^(.+)\/([^/]+)$/u.exec(key);
+  if (slash) {
+    const color = namedColor(theme, slash[1] ?? "");
+    const alpha = parseAlpha(theme, slash[2] ?? "");
+    return color === undefined || alpha === undefined ? undefined : { color, alpha };
+  }
+  const color = namedColor(theme, key);
+  return color === undefined ? undefined : { color };
+}
+
 function namedRadius(theme: ResolvedTailwindTheme, key: string): RadiusValue | undefined {
   return own(theme.borderRadius, key) ?? parseRadius(key);
 }
@@ -270,8 +294,24 @@ function fontSizeParts(value: TailwindFontSizeValue): {
 }
 
 function isTextTarget(context: UtilityCompileContext): boolean {
-  return context.nodeType === undefined || context.nodeType === "text";
+  return (
+    context.nodeType === undefined ||
+    context.nodeType === "text" ||
+    context.nodeType === "list" ||
+    context.nodeType === "span"
+  );
 }
+
+/** What an inline run may set; everything else belongs to the enclosing Text or List. */
+const SPAN_STYLE_KEYS: ReadonlySet<string> = new Set([
+  "color",
+  "colorOpacity",
+  "fontWeight",
+  "italic",
+  "underline",
+  "strike",
+  "fontFamily",
+]);
 
 function diagnostic(
   list: TailwindDiagnostic[],
@@ -497,6 +537,15 @@ function applyUtility(
     "text-justify": () => {
       style.textAlign = "justify";
     },
+    underline: () => {
+      (style as Record<string, unknown>).underline = true;
+    },
+    "no-underline": () => {
+      (style as Record<string, unknown>).underline = false;
+    },
+    "line-through": () => {
+      (style as Record<string, unknown>).strike = true;
+    },
     italic: () => {
       style.italic = true;
     },
@@ -674,10 +723,26 @@ function applyUtility(
 
   const backgroundMatch = /^bg-(.+)$/u.exec(className);
   if (backgroundMatch) {
-    const color = namedColor(config.theme, backgroundMatch[1] ?? "");
-    if (color === undefined) return false;
-    if (context.nodeType === "slide") props.background = color;
-    else style.backgroundColor = color;
+    const paint = namedColorWithAlpha(config.theme, backgroundMatch[1] ?? "");
+    if (paint === undefined) return false;
+    if (context.nodeType === "slide") {
+      if (paint.alpha !== undefined) {
+        diagnostic(
+          diagnostics,
+          config,
+          context,
+          rawClass,
+          "invalid-target",
+          "A slide background takes no alpha modifier. Put a translucent surface inside the slide instead.",
+        );
+        return true;
+      }
+      props.background = paint.color;
+    } else {
+      style.backgroundColor = paint.color;
+      if (paint.alpha === undefined) delete style.backgroundOpacity;
+      else style.backgroundOpacity = paint.alpha;
+    }
     return true;
   }
 
@@ -707,9 +772,13 @@ function applyUtility(
           return;
         }
       }
-      const color = namedColor(config.theme, key);
-      if (color !== undefined) style.color = color;
-      else diagnostic(diagnostics, config, context, rawClass, "unknown-utility", `Unknown text size or color: ${key}.`);
+      const paint = namedColorWithAlpha(config.theme, key);
+      if (paint !== undefined) {
+        style.color = paint.color;
+        if (paint.alpha === undefined) delete style.colorOpacity;
+        else style.colorOpacity = paint.alpha;
+      } else
+        diagnostic(diagnostics, config, context, rawClass, "unknown-utility", `Unknown text size or color: ${key}.`);
     });
   }
 
@@ -777,9 +846,11 @@ function applyUtility(
   const borderMatch = /^border-(.+)$/u.exec(className);
   if (borderMatch) {
     const key = borderMatch[1] ?? "";
-    const color = namedColor(config.theme, key);
-    if (color !== undefined) {
-      style.borderColor = color;
+    const paint = namedColorWithAlpha(config.theme, key);
+    if (paint !== undefined) {
+      style.borderColor = paint.color;
+      if (paint.alpha === undefined) delete style.borderOpacity;
+      else style.borderOpacity = paint.alpha;
       return true;
     }
     const width = key === "px" ? 0.75 : parseDimension(key);
@@ -841,11 +912,26 @@ function applyUtility(
 
   const fillMatch = /^fill-(.+)$/u.exec(className);
   if (fillMatch) {
-    const color = namedColor(config.theme, fillMatch[1] ?? "");
-    if (color === undefined) return false;
-    if (context.nodeType === "shape") props.fill = color;
-    else if (context.nodeType === "slide") props.background = color;
-    else style.backgroundColor = color;
+    const paint = namedColorWithAlpha(config.theme, fillMatch[1] ?? "");
+    if (paint === undefined) return false;
+    if (context.nodeType === "slide" && paint.alpha !== undefined) {
+      diagnostic(
+        diagnostics,
+        config,
+        context,
+        rawClass,
+        "invalid-target",
+        "A slide background takes no alpha modifier. Put a translucent surface inside the slide instead.",
+      );
+      return true;
+    }
+    if (context.nodeType === "shape") props.fill = paint.color;
+    else if (context.nodeType === "slide") props.background = paint.color;
+    else style.backgroundColor = paint.color;
+    if (context.nodeType !== "slide") {
+      if (paint.alpha === undefined) delete style.backgroundOpacity;
+      else style.backgroundOpacity = paint.alpha;
+    }
     return true;
   }
 
@@ -853,7 +939,19 @@ function applyUtility(
   if (strokeMatch) {
     if (negative) return false;
     const key = strokeMatch[1] ?? "";
-    const color = namedColor(config.theme, key);
+    const paint = namedColorWithAlpha(config.theme, key);
+    const color = paint?.color;
+    if (paint?.alpha !== undefined && context.nodeType !== "shape") {
+      diagnostic(
+        diagnostics,
+        config,
+        context,
+        rawClass,
+        "invalid-target",
+        `${rawClass}: a stroke alpha is only supported on <Shape>. Use opacity on a <Line>.`,
+      );
+      return true;
+    }
     const parsedWidth = parseNumber(key);
     const width = parsedWidth !== undefined && parsedWidth >= 0 ? parsedWidth : undefined;
     if (context.nodeType === "line") {
@@ -863,8 +961,11 @@ function applyUtility(
       return true;
     }
     if (context.nodeType === "shape") {
-      if (color !== undefined) props.stroke = color;
-      else if (width !== undefined) props.strokeWidth = width;
+      if (color !== undefined) {
+        props.stroke = color;
+        if (paint?.alpha === undefined) delete style.borderOpacity;
+        else style.borderOpacity = paint.alpha;
+      } else if (width !== undefined) props.strokeWidth = width;
       else return false;
       return true;
     }
@@ -914,7 +1015,32 @@ export function compileClassName(
 
   const expanded = splitClassNames(className).flatMap((entry) => expandAlias(entry, config, context, diagnostics));
   for (const utility of expanded) {
+    const before = new Set([...Object.keys(style), ...Object.keys(props)]);
     const handled = applyUtility(utility, style, props, config, context, diagnostics);
+    const record = style as Record<string, unknown>;
+    if (handled && (context.nodeType === "span" || record.underline !== undefined || record.strike !== undefined)) {
+      const added = [...Object.keys(style), ...Object.keys(props)].filter((key) => !before.has(key));
+      const misplaced =
+        context.nodeType === "span"
+          ? added.filter((key) => !SPAN_STYLE_KEYS.has(key))
+          : added.filter((key) => key === "underline" || key === "strike");
+      if (misplaced.length > 0) {
+        for (const key of misplaced) {
+          delete record[key];
+          delete props[key];
+        }
+        diagnostic(
+          diagnostics,
+          config,
+          context,
+          utility,
+          "invalid-target",
+          context.nodeType === "span"
+            ? `${utility} cannot style an inline run. A <Span> takes color, weight, italic, underline, line-through and font family; put size and spacing on the enclosing <Text> or <List>.`
+            : `${utility} styles an inline run. Wrap the words in <Span className="${utility}">.`,
+        );
+      }
+    }
     if (!handled) {
       diagnostic(
         diagnostics,

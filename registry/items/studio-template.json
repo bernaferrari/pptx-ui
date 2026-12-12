@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "studio-template",
+  "title": "Offbeat",
+  "description": "Present a festival identity with bold typography and geometric artwork.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/studio-deck/deck.tsx",
+      "target": "templates/studio.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Studio",
+    "group": "Design"
+  }
+}

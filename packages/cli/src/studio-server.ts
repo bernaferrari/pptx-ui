@@ -13,7 +13,7 @@ import {
   metricGridPattern,
   metricGridSourceEditAdapter,
   patternRole,
-} from "pptx-ui/components";
+} from "pptx-ui/studio-protocol";
 import { generatePrimitiveTsx, isDeckSpec, type DeckSpec, type Diagnostic } from "@pptx-ui/core";
 import {
   isStudioTemplateExportRequest,
@@ -25,7 +25,7 @@ import {
   type StudioTemplateExportResponse,
   type StudioTemplateInspectResponse,
   type TemplateSpec,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import {
   readOwnedPptx,
   exportTemplateCopy,

@@ -212,6 +212,29 @@ async function replaceSvgFallbacks(
   }
 }
 
+/**
+ * PptxGenJS writes an `<a:pPr>` before every run of a multi-run paragraph, but
+ * DrawingML allows one, first. Keep the first and drop the rest so rich text is
+ * schema-valid and viewers do not have to repair it.
+ */
+export function singleParagraphProperties(xml: string): string {
+  if (!xml.includes("<a:r>")) return xml;
+  return xml.replace(/<a:p>([\s\S]*?)<\/a:p>/gu, (paragraph, body: string) => {
+    let seenContent = false;
+    const cleaned = body.replace(
+      /<a:pPr\b[^>]*\/>|<a:pPr\b[^>]*>[\s\S]*?<\/a:pPr>|<a:r>|<a:br\/>|<a:fld\b/gu,
+      (token) => {
+        if (!token.startsWith("<a:pPr")) {
+          seenContent = true;
+          return token;
+        }
+        return seenContent ? "" : token;
+      },
+    );
+    return cleaned === body ? paragraph : `<a:p>${cleaned}</a:p>`;
+  });
+}
+
 /** Only for freshly generated Office files. A user's template retains its metadata. */
 export async function serializeGeneratedPackage(
   bytes: Uint8Array,
@@ -222,12 +245,18 @@ export async function serializeGeneratedPackage(
   rasterizeSvg?: (svg: Uint8Array) => Promise<Uint8Array>,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const zip = await JSZip.loadAsync(bytes);
-  if (roundLines.size > 0 || marker) {
+  if (roundLines.size === 0 && !marker) {
+    for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
+      const xml = await part.async("string");
+      const fixed = singleParagraphProperties(xml);
+      if (fixed !== xml) zip.file(part.name, fixed);
+    }
+  } else {
     for (const part of zip.file(/^ppt\/slides\/slide\d+\.xml$/u)) {
       const xml = await part.async("string");
       const slide = slides?.[Number(/slide(\d+)\.xml$/u.exec(part.name)?.[1]) - 1];
       const nodes = nodeIndex(slide);
-      const lined = roundLines.size ? roundLineEnds(xml, roundLines, nodes) : xml;
+      const lined = singleParagraphProperties(roundLines.size ? roundLineEnds(xml, roundLines, nodes) : xml);
       const titled = slide ? markTitlePlaceholder(lined, slide) : lined;
       const rounded = markDecorativePictures(roundPictures(titled, nodes), nodes);
       const grouped = uniqueDrawingIds(marker ? groupOpacity(rounded, marker) : rounded);

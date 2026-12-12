@@ -1,6 +1,6 @@
 # Optional Tailwind authoring
 
-PPTX UI supports an optional Tailwind-like authoring layer (`<Tailwind>` from `pptx-ui`, `@pptx-ui/react`, or `@pptx-ui/core/tailwind`).
+PPTX UI supports an optional Tailwind-like authoring layer (`<Tailwind>` from `pptx-ui`).
 It is intentionally a **presentation-safe utility compiler**, not a browser CSS runtime.
 
 The goal is to preserve the useful ergonomics of Tailwind—compact utility strings,
@@ -10,9 +10,7 @@ directly into PPTX UI's semantic style model.
 ## Basic usage
 
 ```tsx
-/** @jsxImportSource @pptx-ui/core */
-import { Deck, Row, Slide, Text } from "@pptx-ui/core/jsx";
-import { Tailwind } from "@pptx-ui/core/tailwind";
+import { Deck, Row, Slide, Tailwind, Text } from "pptx-ui";
 
 export const deck = (
   <Tailwind
@@ -20,7 +18,7 @@ export const deck = (
       theme: {
         extend: {
           colors: {
-            brand: "176B68",
+            brand: "#176B68",
           },
         },
       },
@@ -102,8 +100,8 @@ const config = {
   theme: {
     extend: {
       colors: {
-        brand: "176B68",
-        "brand-soft": "DDF3EF",
+        brand: "#176B68",
+        "brand-soft": "#DDF3EF",
       },
       spacing: {
         "18": 72,
@@ -198,6 +196,7 @@ test fails when it falls out of date.
 | Presentation policy | `allow-overlap`, `allow-outside`, `z-20`, `rotate-3`                                                   |
 | Images              | `object-contain`, `object-cover`, `object-fill`                                                        |
 | Native paint        | `fill-primary`, `stroke-border`, `stroke-2`                                                            |
+| Color alpha         | `bg-card/80`, `text-foreground/60`, `border-border/50`, `fill-primary/[0.35]`                          |
 
 Arbitrary color and font values are supported where the semantic PPTX model has a
 direct representation:
@@ -206,6 +205,11 @@ direct representation:
 <Text className="text-[#142638] font-[Arial] text-[27pt]" />
 <Shape className="fill-[token(colors.primary)] stroke-[#FFFFFF]" />
 ```
+
+A `/alpha` modifier on a color sets that paint's own transparency
+(`backgroundOpacity`, `colorOpacity`, `borderOpacity`), which PowerPoint stores on
+the fill, line or text itself. `opacity-*` still fades the whole node and its
+children. Slide backgrounds and `Line` strokes take no alpha modifier.
 
 ## Deliberately unsupported
 
@@ -259,10 +263,12 @@ properties. This gives:
 - useful error locations;
 - no CSS parser in the build path.
 
-A future optional bridge may consume Tailwind v4 theme variables and project token scales
-through Tailwind's public compiler APIs. Even then, emitted declarations must pass through
-the same presentation-safe property allowlist; arbitrary CSS will not become the source of
-truth.
+To reuse an app's Tailwind v4 design tokens, `importTailwindTheme(css)` from
+`pptx-ui/shadcn` reads its `@theme` variables into a `TailwindPreset`
+([guide](../packages/pptx-ui/docs/theming.md#import-a-tailwind-v4-theme)). The importer
+emits preset scales, not CSS, so every imported utility still passes through the same
+presentation-safe property allowlist; arbitrary CSS does not become the source of truth.
+See [ADR 0028](decisions/0028-target-text-margins-and-tailwind-theme-import.md).
 
 ## Precedence
 

@@ -6,9 +6,13 @@ import {
   resolveStringToken,
   resolveToken,
   type BaseStyle,
+  type ComputedParagraph,
   type ComputedStyle,
   type LayoutNode,
+  type ListStyle,
   type NormalizedNode,
+  type TextMeasureRequest,
+  type TextMeasurer,
   type TextStyle,
   type Theme,
 } from "@pptx-ui/core";
@@ -41,6 +45,8 @@ export function resolveComputedStyle(style: BaseStyle | TextStyle, theme: Theme)
     "margin",
     "borderWidth",
     "opacity",
+    "backgroundOpacity",
+    "borderOpacity",
     "rotate",
     "zIndex",
     "allowOverlap",
@@ -83,6 +89,7 @@ export function resolveTextVisuals(node: NormalizedNode): {
   textAlign: "left" | "center" | "right" | "justify";
   verticalAlign: "top" | "middle" | "bottom";
   maxLines?: number;
+  colorOpacity?: number;
   overflow: "error" | "shrink" | "truncate" | "clip";
   textTransform: "none" | "uppercase" | "lowercase";
 } {
@@ -104,7 +111,11 @@ export function resolveTextVisuals(node: NormalizedNode): {
     overflow: style.overflow ?? theme.textMetrics.defaultOverflow,
     textTransform: style.textTransform ?? "none",
   } as const;
-  return style.maxLines === undefined ? result : { ...result, maxLines: style.maxLines };
+  return {
+    ...result,
+    ...(style.maxLines === undefined ? {} : { maxLines: style.maxLines }),
+    ...(style.colorOpacity === undefined || style.colorOpacity >= 1 ? {} : { colorOpacity: style.colorOpacity }),
+  };
 }
 
 export function resolveTable(node: NormalizedNode): NonNullable<LayoutNode["table"]> {
@@ -199,5 +210,137 @@ export function contentBox(
     y: frame.y + padding.top + border,
     width: Math.max(0, frame.width - padding.left - padding.right - 2 * border),
     height: Math.max(0, frame.height - padding.top - padding.bottom - 2 * border),
+  };
+}
+
+type TextVisuals = ReturnType<typeof resolveTextVisuals>;
+
+/** Bullet characters by nesting level, as PowerPoint's own defaults alternate them. */
+const BULLETS = ["•", "–", "•", "–", "•"] as const;
+
+export interface ResolvedRichText {
+  paragraphs: ComputedParagraph[];
+  paragraphGap: number;
+}
+
+const richCache = new WeakMap<NormalizedNode, ResolvedRichText>();
+
+/**
+ * Resolve a rich text node's runs (colors, fonts, case), list markers and
+ * indents. Indents are fixed in points at the authored size so a `shrink`
+ * fit never moves the text away from its markers.
+ */
+export function resolveRichText(
+  node: NormalizedNode,
+  visuals: TextVisuals,
+  textMeasurer: TextMeasurer,
+): ResolvedRichText | undefined {
+  if (node.paragraphs === undefined) return undefined;
+  const cached = richCache.get(node);
+  if (cached) return cached;
+  const style = node.style as ListStyle;
+  const theme = node.theme;
+  const isList = node.paragraphs.some((paragraph) => paragraph.list !== undefined);
+  const markerFor = (paragraph: NonNullable<NormalizedNode["paragraphs"]>[number]): string | undefined => {
+    if (!paragraph.list) return undefined;
+    return paragraph.list.ordered ? `${paragraph.list.number}.` : (BULLETS[paragraph.list.level] ?? "•");
+  };
+  let indent = style.listIndent ?? Math.round(visuals.fontSize * 1.25 * 100) / 100;
+  if (style.listIndent === undefined && isList) {
+    // Widen the hanging indent so the widest number fits with a little air after it.
+    for (const paragraph of node.paragraphs) {
+      const marker = markerFor(paragraph);
+      if (marker === undefined) continue;
+      const markerWidth = textMeasurer.measure({
+        text: marker,
+        style: {
+          fontFamily: visuals.fontFamily,
+          fontSize: visuals.fontSize,
+          minFontSize: visuals.fontSize,
+          fontWeight: visuals.fontWeight,
+          italic: visuals.italic,
+          lineHeight: visuals.lineHeight,
+          letterSpacing: visuals.letterSpacing,
+          overflow: "clip",
+          horizontalSafety: theme.textMetrics.horizontalSafety,
+          verticalSafety: theme.textMetrics.verticalSafety,
+        },
+      }).width;
+      indent = Math.max(indent, Math.ceil((markerWidth + visuals.fontSize * 0.4) * 100) / 100);
+    }
+  }
+  const paragraphs: ComputedParagraph[] = node.paragraphs.map((paragraph) => {
+    const marker = markerFor(paragraph);
+    return {
+      runs: paragraph.runs.map((run) => {
+        const colorOpacity = run.style?.colorOpacity ?? visuals.colorOpacity;
+        return {
+          text: transformText(run.text, visuals.textTransform),
+          fontFamily:
+            run.style?.fontFamily === undefined
+              ? visuals.fontFamily
+              : resolveStringToken(theme, run.style.fontFamily, visuals.fontFamily),
+          fontWeight: run.style?.fontWeight ?? visuals.fontWeight,
+          italic: run.style?.italic ?? visuals.italic,
+          underline: run.style?.underline ?? false,
+          strike: run.style?.strike ?? false,
+          color: resolveColorToken(theme, run.style?.color, visuals.color),
+          ...(colorOpacity === undefined || colorOpacity >= 1 ? {} : { colorOpacity }),
+          ...(run.href === undefined ? {} : { href: run.href }),
+        };
+      }),
+      marginLeft: paragraph.list ? indent * (paragraph.list.level + 1) : 0,
+      indent: paragraph.list ? indent : 0,
+      ...(paragraph.list && marker !== undefined ? { list: { ...paragraph.list, marker } } : {}),
+    };
+  });
+  const resolved = {
+    paragraphs,
+    paragraphGap: style.paragraphGap ?? (isList ? Math.round(visuals.fontSize * 0.4 * 100) / 100 : 0),
+  };
+  richCache.set(node, resolved);
+  return resolved;
+}
+
+/** The one place a text node becomes a measure request, shared by every layout engine. */
+export function textMeasureRequest(
+  node: NormalizedNode,
+  visuals: TextVisuals,
+  textMeasurer: TextMeasurer,
+  box: { width?: number; height?: number },
+): TextMeasureRequest {
+  const rich = resolveRichText(node, visuals, textMeasurer);
+  return {
+    textWrap: visuals.textWrap,
+    text: transformText(node.text ?? "", visuals.textTransform),
+    ...(box.width === undefined ? {} : { width: box.width }),
+    ...(box.height === undefined ? {} : { height: box.height }),
+    ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
+    ...(rich === undefined
+      ? {}
+      : {
+          paragraphs: rich.paragraphs.map((paragraph) => ({
+            runs: paragraph.runs.map((run) => ({
+              text: run.text,
+              fontFamily: run.fontFamily,
+              fontWeight: run.fontWeight,
+              italic: run.italic,
+            })),
+            indent: paragraph.marginLeft,
+          })),
+          paragraphGap: rich.paragraphGap,
+        }),
+    style: {
+      fontFamily: visuals.fontFamily,
+      fontSize: visuals.fontSize,
+      minFontSize: visuals.minFontSize,
+      fontWeight: visuals.fontWeight,
+      italic: visuals.italic,
+      lineHeight: visuals.lineHeight,
+      letterSpacing: visuals.letterSpacing,
+      overflow: visuals.overflow,
+      horizontalSafety: node.theme.textMetrics.horizontalSafety,
+      verticalSafety: node.theme.textMetrics.verticalSafety,
+    },
   };
 }

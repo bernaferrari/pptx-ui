@@ -46,7 +46,33 @@ authored media metadata plus a `[redacted]` marker so encoded asset bytes are
 not copied into JSON sidecars. This keeps artifacts portable and avoids
 leaking local filesystem structure or embedded image contents.
 
-The alpha does not silently fetch arbitrary remote assets during compilation. Remote asset policy and caching need a separate security design.
+### Remote images
+
+Builds never download on the deck's say-so. An `https:` image is fetched only
+when the code running the build allows its host:
+
+```ts
+await toPptx(deck, { remoteImages: { allow: ["images.example.com", "*.cdn.example.com"] } });
+```
+
+```sh
+pptx-ui build deck.tsx --out dist --allow-image-host images.example.com
+```
+
+Hosts that resolve to private or local addresses, redirects, non-image bytes
+and bodies over 25 MB are refused. `http:` sources are a lint error. Pin a
+remote image with `integrity="sha256-…"` so a changed file fails the build;
+without a pin, lint notes that rebuilds may differ. Downloading the image into
+the project, or importing it (`import logo from "./logo.png"`), avoids the
+network entirely.
+
+### Paint transparency
+
+`backgroundOpacity`, `borderOpacity` and `colorOpacity` (Tailwind:
+`bg-primary/50`, `border-border/40`, `text-foreground/60`, `fill-*/…`,
+`stroke-*/…`) export as native per-paint alpha, so children stay opaque and
+every viewer that reads solid fills renders them. See
+[ADR 0026](decisions/0026-per-paint-alpha.md).
 
 Fully transparent containers export as hidden native groups. Fractional group opacity uses a DrawingML group effect. Its appearance depends on the viewer and is flagged as approximate in the preview and manifest.
 
@@ -70,18 +96,20 @@ Mitigations already present:
 - paint-order-aware contrast checks for native fills and transparent surfaces;
 - broad-availability fonts in the showcase;
 - a deck font registry, viewer availability lint and viewer font names in PPTX (below);
-- line-break drift measured from any viewer's PDF export (see [viewer validation](VIEWER_VALIDATION.md#line-break-drift)).
+- line-break drift measured from any viewer's PDF export (see [viewer validation](VIEWER_VALIDATION.md#line-break-drift));
+- per-target text margins: `textMetrics.targets` sets the safety factors for one compatibility profile (see [Theming](THEMING.md#text-metrics-are-theme-policy)).
 
-Contrast checks do not inspect image pixels. When an image is the effective
-background, the alpha marks the result as unverifiable rather than inferring a
-color from a parent surface. A future render-matrix service should perform
-pixel-aware contrast and legibility checks on target screenshots.
+Text over an image is checked against the image's own pixels: the compiler
+decodes a thumbnail (with `sharp` in Node, `OffscreenCanvas` in a browser),
+samples a grid under the text through the image's `fit`, and composites any
+translucent surface in between. If the image cannot be read, lint reports
+`a11y/contrast-unchecked` instead of passing it. See
+[ADR 0027](decisions/0027-remote-images-and-image-contrast.md).
 
 Planned mitigations:
 
 - fallback metric simulation;
-- calibration by font, role and viewer, from recorded drift reports;
-- per-target text-margin policies.
+- calibration by font, role and viewer, from recorded drift reports.
 
 ### Fonts
 
@@ -243,7 +271,7 @@ the original upload remains unchanged and downloadable until the local session
 expires.
 
 `@office-kit/pptx` 0.30.0 is exact-pinned behind a Node >=22.18 runtime check.
-The repository supports Node 24.15+ on the 24.x line and Node 26+. LibreOfficeDev 26.8 produced a copy
+The published packages declare Node 22.15+; CI installs the packed packages on Node 22 and builds a deck. Developing the repository needs Node 24.15+ on the 24.x line or Node 26+. LibreOfficeDev 26.8 produced a copy
 that remained inspectable in the automated probe. Keynote 14.5 was detected
 on the test host. The proprietary viewer checks remain unverified. Dependency,
 license, performance, preservation, and viewer evidence is recorded in

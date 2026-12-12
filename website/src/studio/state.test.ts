@@ -1,4 +1,4 @@
-import type { StudioCompileSuccess } from "@pptx-ui/core/studio";
+import type { StudioCompileSuccess } from "pptx-ui/studio-protocol";
 import { describe, expect, it } from "vitest";
 import { createInsertChildPatch, createRemoveNodePatch, createReorderPatch, createSetTextPatch } from "./patches";
 import { serializeDeckSpecSubtree } from "./nodes";

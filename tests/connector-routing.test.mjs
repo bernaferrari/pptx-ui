@@ -13,7 +13,7 @@ import {
   toDeckSpec,
   trimConnectorPath,
 } from "@pptx-ui/core";
-import { isStudioCompileRequest } from "@pptx-ui/core/studio";
+import { isStudioCompileRequest } from "pptx-ui/studio-protocol";
 import { compilePresentation } from "pptx-ui";
 import { Flowchart } from "pptx-ui/components";
 import { Box, Connector, Deck, Slide } from "@pptx-ui/core/jsx";

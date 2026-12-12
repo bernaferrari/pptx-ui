@@ -138,7 +138,7 @@ test("DeckSpec rejects semantic children inside Text and Notes instead of discar
     () => toDeckSpec(invalidText),
     (error) =>
       error?.name === "AuthoringError" &&
-      /Text elements may only contain strings or numbers\./u.test(error.message) &&
+      /Text elements may only contain strings, numbers and <Span> runs\./u.test(error.message) &&
       /decks\/invalid\.tsx:12/u.test(error.message) &&
       /<Text id="invalid-text">/u.test(error.message),
   );

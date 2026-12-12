@@ -20,3 +20,32 @@ body {
   display: block;
   overflow-x: auto;
 }
+
+.docs-slide-preview {
+  margin: 1rem 0 1.25rem;
+}
+.docs-slide-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 10px;
+  background: #fff;
+  container-type: inline-size;
+}
+.docs-slide-stage iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 960px;
+  height: 540px;
+  border: 0;
+  transform-origin: top left;
+  transform: scale(calc(100cqw / 960px));
+}
+.docs-slide-preview figcaption {
+  margin-top: 0.5rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8125rem;
+}

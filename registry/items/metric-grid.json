@@ -14,8 +14,8 @@
       "type": "registry:component"
     },
     {
-      "path": "../../packages/pptx-ui/src/components/target-composition.ts",
-      "target": "components/presentation/target-composition.ts",
+      "path": "../../packages/pptx-ui/src/components/pattern-metadata.ts",
+      "target": "components/presentation/pattern-metadata.ts",
       "type": "registry:lib"
     }
   ],

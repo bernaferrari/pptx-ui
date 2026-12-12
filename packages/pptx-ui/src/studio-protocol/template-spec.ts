@@ -1,4 +1,4 @@
-import type { DeckSpec } from "./deckspec.js";
+import type { DeckSpec } from "@pptx-ui/core";
 
 export const TEMPLATE_SPEC_SCHEMA_VERSION = 1 as const;
 export const TEMPLATE_SPEC_FORMAT = "pptx-ui-template/v1" as const;

@@ -5,7 +5,7 @@ import {
   createStudioMetricsRecorder,
   disabledStudioMetricsSink,
   isStudioMetricEvent,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 
 const cleanCompile = Object.freeze({
   schemaVersion: 1,

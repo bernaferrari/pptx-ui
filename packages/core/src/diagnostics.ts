@@ -2,6 +2,7 @@ import type { Diagnostic, DiagnosticSeverity, Frame, SourceLocation } from "./ty
 
 export function pascalType(type: string): string {
   if (!type) return "Element";
+  if (type === "item") return "ListItem";
   return type.charAt(0).toUpperCase() + type.slice(1);
 }
 

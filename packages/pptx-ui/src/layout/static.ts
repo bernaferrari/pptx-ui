@@ -15,7 +15,7 @@ import {
 } from "@pptx-ui/core";
 import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
-import { contentBox, layoutBorder, resolveTextVisuals, transformText } from "./style.js";
+import { contentBox, layoutBorder, resolveTextVisuals, textMeasureRequest } from "./style.js";
 
 interface IntrinsicSize {
   width: number;
@@ -96,26 +96,12 @@ function intrinsicSize(
     const horizontal = padding.left + padding.right + 2 * layoutBorder(style);
     const vertical = padding.top + padding.bottom + 2 * layoutBorder(style);
     const visuals = resolveTextVisuals(node);
-    const text = transformText(node.text ?? "", visuals.textTransform);
-    const measured = textMeasurer.measure({
-      textWrap: visuals.textWrap,
-      text,
-      width: Math.max(0, (width ?? availableWidth) - horizontal),
-      ...(height === undefined ? {} : { height: Math.max(0, height - vertical) }),
-      ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
-      style: {
-        fontFamily: visuals.fontFamily,
-        fontSize: visuals.fontSize,
-        minFontSize: visuals.minFontSize,
-        fontWeight: visuals.fontWeight,
-        italic: visuals.italic,
-        lineHeight: visuals.lineHeight,
-        letterSpacing: visuals.letterSpacing,
-        overflow: visuals.overflow,
-        horizontalSafety: node.theme.textMetrics.horizontalSafety,
-        verticalSafety: node.theme.textMetrics.verticalSafety,
-      },
-    });
+    const measured = textMeasurer.measure(
+      textMeasureRequest(node, visuals, textMeasurer, {
+        width: Math.max(0, (width ?? availableWidth) - horizontal),
+        ...(height === undefined ? {} : { height: Math.max(0, height - vertical) }),
+      }),
+    );
     return {
       width: clamp(width ?? Math.min(availableWidth, measured.width + horizontal), minWidth, maxWidth),
       height: clamp(height ?? measured.height + vertical, minHeight, maxHeight),

@@ -4,13 +4,13 @@ import { applyDeckPatch, compile, DECK_PATCH_SCHEMA_VERSION, toDeckSpec } from "
 import { Box, Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { YogaLayoutEngine } from "pptx-ui/layout";
 import { HeuristicTextMeasurer } from "pptx-ui/text";
+import { MetricGridSlide } from "pptx-ui/components";
 import {
-  MetricGridSlide,
   composeDocumentForTarget,
   isTargetLayoutId,
   presentationTargets,
   studioStarterDeckSpec,
-} from "pptx-ui/components";
+} from "pptx-ui/studio-protocol";
 import { assertNoTextOverflow, createLayoutSnapshot } from "@pptx-ui/core/testing";
 
 const targets = ["wide", "standard", "portrait"];

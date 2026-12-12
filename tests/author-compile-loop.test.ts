@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "@pptx-ui/core";
-import { studioStarterDeckSpec } from "pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { StaticLayoutEngine } from "pptx-ui/layout";
 import { renderPresentation } from "pptx-ui/node";

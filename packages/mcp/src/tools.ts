@@ -82,7 +82,7 @@ type DeckSource =
 
 async function tsxWriteback(projectRoot: string) {
   const { TsxWritebackService } = await import("./tsx-writeback.js");
-  const { metricGridSourceEditAdapter } = await import("pptx-ui/components");
+  const { metricGridSourceEditAdapter } = await import("pptx-ui/studio-protocol");
   return {
     service: new TsxWritebackService({ projectRoot }),
     patternAdapters: [metricGridSourceEditAdapter],
@@ -207,7 +207,10 @@ export class McpToolHost {
         { cause: error },
       );
     }
-    const compiled = compile(deck.document, { layoutEngine, textMeasurer });
+    const { checkImageContrast } = await import("pptx-ui/node");
+    const compiled = await checkImageContrast(compile(deck.document, { layoutEngine, textMeasurer }), {
+      cwd: this.workspace.root,
+    });
     if (deck.compiled.size > 8) deck.compiled.clear();
     deck.compiled.set(key, compiled);
     return compiled;
@@ -250,10 +253,12 @@ export class McpToolHost {
   }
 
   async #readGuide(args: Record<string, unknown>): Promise<McpToolResult> {
-    rejectUnknownArguments(args, ["topic"]);
+    rejectUnknownArguments(args, ["topic", "component"]);
     const topic = args.topic ?? "index";
     if (!isGuideTopic(topic)) input(`topic must be one of: ${guideTopics.join(", ")}.`);
-    const text = await readGuide(topic);
+    if (args.component !== undefined && (topic !== "components" || typeof args.component !== "string"))
+      input("Use a component name with topic components.");
+    const text = await readGuide(topic, args.component);
     return {
       content: [{ type: "text", text }],
       structuredContent: topic === "capabilities" ? { topic, catalog: JSON.parse(text) as unknown } : { topic, text },

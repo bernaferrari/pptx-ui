@@ -27,7 +27,7 @@ export const deck = (
           kind="bar"
           categories={mixes}
           series={[
-            { name: "Open bench", values: open, color: "D4D4D8" },
+            { name: "Open bench", values: open, color: "#D4D4D8" },
             { name: "Covered", values: covered, color: token("colors.chart2") },
           ]}
           showLegend

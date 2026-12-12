@@ -3,7 +3,18 @@ import { DiagnosticCollector, pascalType } from "./diagnostics.js";
 import { tableColumnWidths } from "./table-geometry.js";
 import { exportFontFamily, fontAvailableIn, profileViewers } from "./fonts.js";
 import { readingOrderConflicts, slideAccessibility } from "./accessibility.js";
-import type { Diagnostic, Frame, LayoutDeck, LayoutNode, ShapeKind } from "./types.js";
+import type { Diagnostic, Frame, ImageFit, LayoutDeck, LayoutNode, ShapeKind } from "./types.js";
+
+/**
+ * Decoded pixels for an `Image` node, keyed by node ID, used to check text
+ * contrast over photographs. RGBA, row-major, 8 bits per channel. A small
+ * thumbnail is enough: lint samples it, it never renders it.
+ */
+export interface ImagePixels {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array | Uint8ClampedArray;
+}
 
 function outside(inner: Frame, outer: Frame, tolerance = 0.5): boolean {
   return (
@@ -57,7 +68,38 @@ interface PaintLayer {
   readonly opacity: number;
   readonly color?: string;
   readonly unknown?: boolean;
+  readonly image?: { readonly nodeId: string; readonly fit: ImageFit };
   readonly shape?: ShapeKind | "rect";
+}
+
+/** The image's pixel under a slide point, honoring `fit`, or undefined where the image does not paint. */
+function imagePixelAt(
+  pixels: ImagePixels,
+  frame: Frame,
+  fit: ImageFit,
+  point: Point,
+): { readonly color: string; readonly alpha: number } | undefined {
+  if (pixels.width <= 0 || pixels.height <= 0 || frame.width <= 0 || frame.height <= 0) return undefined;
+  let drawn = frame;
+  if (fit !== "fill") {
+    const scale =
+      fit === "contain"
+        ? Math.min(frame.width / pixels.width, frame.height / pixels.height)
+        : Math.max(frame.width / pixels.width, frame.height / pixels.height);
+    const width = pixels.width * scale;
+    const height = pixels.height * scale;
+    drawn = { x: frame.x + (frame.width - width) / 2, y: frame.y + (frame.height - height) / 2, width, height };
+  }
+  if (point.x < drawn.x || point.y < drawn.y || point.x > drawn.x + drawn.width || point.y > drawn.y + drawn.height)
+    return undefined;
+  const column = Math.min(pixels.width - 1, Math.floor(((point.x - drawn.x) / drawn.width) * pixels.width));
+  const row = Math.min(pixels.height - 1, Math.floor(((point.y - drawn.y) / drawn.height) * pixels.height));
+  const offset = (row * pixels.width + column) * 4;
+  const hex = (value: number | undefined) => (value ?? 0).toString(16).padStart(2, "0");
+  return {
+    color: `${hex(pixels.data[offset])}${hex(pixels.data[offset + 1])}${hex(pixels.data[offset + 2])}`.toUpperCase(),
+    alpha: (pixels.data[offset + 3] ?? 255) / 255,
+  };
 }
 
 function containsPoint(layer: PaintLayer, point: Point): boolean {
@@ -96,11 +138,28 @@ function backgroundAtPoint(
   slideBackground: string,
   layers: readonly PaintLayer[],
   point: Point,
-): { readonly color: string; readonly reliable: boolean } {
+  imagePixels?: ReadonlyMap<string, ImagePixels>,
+): { readonly color: string; readonly reliable: boolean; readonly overImage: boolean } {
   let color = slideBackground;
   let reliable = true;
+  let overImage = false;
   for (const layer of layers) {
     if (!containsPoint(layer, point) || layer.opacity <= 0) continue;
+    if (layer.image) {
+      const pixels = imagePixels?.get(layer.image.nodeId);
+      if (!pixels) {
+        overImage = true;
+        reliable = false;
+        continue;
+      }
+      const pixel = imagePixelAt(pixels, layer.frame, layer.image.fit, point);
+      if (!pixel) continue;
+      overImage = true;
+      const alpha = layer.opacity * pixel.alpha;
+      color = compositeHexColor(pixel.color, color, alpha);
+      if (alpha >= 0.999) reliable = true;
+      continue;
+    }
     if (layer.unknown || !layer.color) {
       reliable = false;
       continue;
@@ -108,7 +167,7 @@ function backgroundAtPoint(
     color = compositeHexColor(layer.color, color, layer.opacity);
     if (layer.opacity >= 0.999) reliable = true;
   }
-  return { color, reliable };
+  return { color, reliable, overImage };
 }
 
 function appendPaintLayers(layers: PaintLayer[], node: LayoutNode): void {
@@ -117,15 +176,20 @@ function appendPaintLayers(layers: PaintLayer[], node: LayoutNode): void {
     layers.push({
       frame: node.frame,
       color: node.style.backgroundColor,
-      opacity,
+      opacity: opacity * (node.style.backgroundOpacity ?? 1),
       shape: node.style.borderRadius && node.style.borderRadius > 0 ? "roundRect" : "rect",
     });
   }
   if (node.shape?.fill) {
-    layers.push({ frame: node.frame, color: node.shape.fill, opacity, shape: node.shape.kind });
+    layers.push({
+      frame: node.frame,
+      color: node.shape.fill,
+      opacity: opacity * (node.style.backgroundOpacity ?? 1),
+      shape: node.shape.kind,
+    });
   }
   if (node.image) {
-    layers.push({ frame: node.frame, opacity, unknown: true, shape: "rect" });
+    layers.push({ frame: node.frame, opacity, image: { nodeId: node.id, fit: node.image.fit }, shape: "rect" });
   }
 }
 
@@ -148,6 +212,102 @@ function locate(slide: LayoutDeck["slides"][number], node: LayoutNode) {
     element: pascalType(node.type),
     ...(node.source === undefined ? {} : { source: node.source }),
   };
+}
+
+const IMAGE_SAMPLE_COLUMNS = 9;
+const IMAGE_SAMPLE_ROWS = 5;
+
+function imageSamplePoints(frame: Frame): readonly Point[] {
+  const points: Point[] = [];
+  for (let row = 0; row < IMAGE_SAMPLE_ROWS; row += 1) {
+    for (let column = 0; column < IMAGE_SAMPLE_COLUMNS; column += 1) {
+      points.push({
+        x: frame.x + ((column + 0.5) / IMAGE_SAMPLE_COLUMNS) * frame.width,
+        y: frame.y + ((row + 0.5) / IMAGE_SAMPLE_ROWS) * frame.height,
+      });
+    }
+  }
+  return points;
+}
+
+/**
+ * Report low text contrast. Without `imagePixels`, text over an image is
+ * skipped. With them, only text over an image is checked (`overImagesOnly`),
+ * against a grid of the image's own pixels.
+ */
+function checkTextContrast(
+  slide: LayoutDeck["slides"][number],
+  diagnostics: DiagnosticCollector,
+  options: { readonly imagePixels?: ReadonlyMap<string, ImagePixels>; readonly overImagesOnly?: boolean },
+): void {
+  const layers: PaintLayer[] = [];
+  visitInPaintOrder(slide.nodes, layers, (node, currentLayers) => {
+    if (!node.text) return;
+    const underImage = currentLayers.some((layer) => layer.image && intersects(layer.frame, node.frame));
+    if (options.overImagesOnly && !underImage) return;
+    const points = underImage && options.imagePixels ? imageSamplePoints(node.frame) : textSamplePoints(node.frame);
+    const backgrounds = points.map((point) =>
+      backgroundAtPoint(slide.background, currentLayers, point, options.imagePixels),
+    );
+    if (backgrounds.some((background) => !background.reliable)) {
+      if (options.overImagesOnly && backgrounds.some((background) => background.overImage)) {
+        diagnostics.info(
+          "a11y/contrast-unchecked",
+          "Text sits over an image whose pixels could not be read, so its contrast was not checked.",
+          { ...locate(slide, node), frame: node.frame },
+        );
+      }
+      return;
+    }
+
+    // Rich text is as readable as its least readable run.
+    const paints = node.text.paragraphs
+      ? node.text.paragraphs.flatMap((paragraph) =>
+          paragraph.runs
+            .filter((run) => run.text.trim().length > 0)
+            .map((run) => ({ color: run.color, alpha: run.colorOpacity ?? 1 })),
+        )
+      : [{ color: node.text.color, alpha: node.text.colorOpacity ?? 1 }];
+    if (paints.length === 0) paints.push({ color: node.text.color, alpha: node.text.colorOpacity ?? 1 });
+    const ratios = backgrounds.flatMap((background) =>
+      paints.map((paint) => {
+        const opacity = (node.style.opacity ?? 1) * paint.alpha;
+        const foreground = opacity >= 0.999 ? paint.color : compositeHexColor(paint.color, background.color, opacity);
+        return colorContrastRatio(foreground, background.color);
+      }),
+    );
+    const ratio = Math.min(...ratios);
+    // WCAG's large-text boundary is 18pt regular or 14pt bold. PPTX UI
+    // geometry and font sizes are point-based, so no px conversion is needed.
+    const large = node.text.fontSize >= 18 || (node.text.fontSize >= 14 && node.text.fontWeight >= 700);
+    const minimum = large ? 3 : 4.5;
+    if (ratio + 0.01 < minimum) {
+      diagnostics.warning(
+        "a11y/low-contrast",
+        underImage
+          ? `Text contrast over the image drops to ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`
+          : `Text contrast is ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`,
+        {
+          ...locate(slide, node),
+          frame: node.frame,
+          suggestion: underImage
+            ? "Put the text on a solid or translucent surface (for example bg-background/80), or move it to a calmer part of the image."
+            : "Use a paired semantic foreground token or a readable *Ink token for text on neutral surfaces.",
+        },
+      );
+    }
+  });
+}
+
+/**
+ * Contrast diagnostics for text that sits over `Image` nodes, sampled from
+ * decoded pixels. `lintDeck` skips this text because the core has no image
+ * decoder; renderers that can decode images call this afterwards.
+ */
+export function lintImageContrast(deck: LayoutDeck, imagePixels: ReadonlyMap<string, ImagePixels>): Diagnostic[] {
+  const diagnostics = new DiagnosticCollector();
+  for (const slide of deck.slides) checkTextContrast(slide, diagnostics, { imagePixels, overImagesOnly: true });
+  return diagnostics.items;
 }
 
 export function lintDeck(deck: LayoutDeck): Diagnostic[] {
@@ -296,6 +456,22 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
           suggestion: "Describe what the image shows in alt, or mark it decorative.",
         });
       }
+      if (node.image && /^http:\/\//iu.test(node.image.src)) {
+        diagnostics.error("asset/insecure-image-url", "Remote images are only fetched over https.", {
+          ...locate(slide, node),
+          suggestion: "Use the https: URL, or download the image into the project.",
+        });
+      } else if (node.image && /^https:\/\//iu.test(node.image.src) && node.image.integrity === undefined) {
+        diagnostics.info(
+          "asset/remote-image-unpinned",
+          "This remote image can change after the deck is committed, so rebuilds may differ.",
+          {
+            ...locate(slide, node),
+            suggestion:
+              'Add integrity="sha256-…" (the build error prints the digest), or download the image into the project.',
+          },
+        );
+      }
       if (node.type === "chart" && node.chart && !node.chart.alt?.trim() && !node.chart.title?.trim()) {
         diagnostics.info("a11y/chart-summary", "Chart has no alt or title; its alt text is generated from the data.", {
           ...locate(slide, node),
@@ -331,39 +507,7 @@ export function lintDeck(deck: LayoutDeck): Diagnostic[] {
       }
     });
 
-    const layers: PaintLayer[] = [];
-    visitInPaintOrder(slide.nodes, layers, (node, currentLayers) => {
-      if (!node.text) return;
-      const backgrounds = textSamplePoints(node.frame).map((point) =>
-        backgroundAtPoint(slide.background, currentLayers, point),
-      );
-      if (backgrounds.some((background) => !background.reliable)) return;
-
-      const opacity = node.style.opacity ?? 1;
-      const ratios = backgrounds.map((background) => {
-        const foreground =
-          opacity >= 0.999
-            ? (node.text?.color ?? "000000")
-            : compositeHexColor(node.text?.color ?? "000000", background.color, opacity);
-        return colorContrastRatio(foreground, background.color);
-      });
-      const ratio = Math.min(...ratios);
-      // WCAG's large-text boundary is 18pt regular or 14pt bold. PPTX UI
-      // geometry and font sizes are point-based, so no px conversion is needed.
-      const large = node.text.fontSize >= 18 || (node.text.fontSize >= 14 && node.text.fontWeight >= 700);
-      const minimum = large ? 3 : 4.5;
-      if (ratio + 0.01 < minimum) {
-        diagnostics.warning(
-          "a11y/low-contrast",
-          `Text contrast is ${ratio.toFixed(2)}:1; expected at least ${minimum.toFixed(1)}:1.`,
-          {
-            ...locate(slide, node),
-            frame: node.frame,
-            suggestion: "Use a paired semantic foreground token or a readable *Ink token for text on neutral surfaces.",
-          },
-        );
-      }
-    });
+    checkTextContrast(slide, diagnostics, {});
 
     function checkSiblings(nodes: readonly LayoutNode[], parent?: LayoutNode) {
       if (!parent?.style.allowOverlap) {

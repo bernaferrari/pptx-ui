@@ -2,12 +2,14 @@
 
 > Build editable PowerPoint slides from semantic React or JSX. This guide ships with the installed package.
 
+- Run `pptx-ui guide components` to find a component by purpose. Run `pptx-ui guide components Kpi` for a complete TSX deck. With MCP, call `read_guide` with `{"topic":"components","component":"Kpi"}`. Omit `component` to browse.
+- Run `pptx-ui add --list` for templates and themes you can copy into a project.
 - [Style slide text](./typography.md) shows the seven built-in roles, custom brand styles, font measurement and overflow. Run `pptx-ui guide typography`.
 - [Use a shadcn theme](./theming.md) imports your app’s CSS colors and radii for native slides and Tailwind utilities. Run `pptx-ui guide theming`.
 - [Renderer capabilities](./renderer-conformance.v1.json) lists supported variants and which HTML and PowerPoint properties are exact or approximate. Read its JSON with `pptx-ui guide capabilities`. Actual viewer compatibility needs a separate viewer test.
 - [Illustrated lesson](./illustration.tsx) is the starting point for lessons, demos and visual stories. It draws four playable drum beats from native shapes. Read it with `pptx-ui guide illustration`.
 - [Worked briefing](./briefing.tsx) is a complete, runnable three-slide design with a decision, exact comparison and handoff. Read the source with `pptx-ui guide example`.
-- [Author a deck](./authoring.md) covers imports, a complete deck, stable component IDs, layout and checking the exported artifacts. Read it with `pptx-ui guide authoring`.
+- [Author a deck](./authoring.md) covers imports, a complete deck, stable component IDs, emphasis and lists (`Strong`, `Em`, `Link`, `Span`, `List`, `ListItem`), async components that load their own data, layout and checking the exported artifacts. Read it with `pptx-ui guide authoring`.
 - [Edit a deck](./editing.md) covers finding a text target, applying a revision-checked patch, reviewing one slide and undoing the change. Read it with `pptx-ui guide editing`.
 
 In a scaffolded project, start with `deck.tsx`. Run the installed CLI with `npm exec -- pptx-ui` or `pnpm exec pptx-ui`. Run `pptx-ui --help` for command options. An agent with an MCP client can start the same installation with `pptx-ui mcp` and use `tools/list` to discover its tools.

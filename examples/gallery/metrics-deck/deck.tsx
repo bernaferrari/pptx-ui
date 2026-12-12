@@ -1,7 +1,4 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { Deck } from "@pptx-ui/core/jsx";
-import { MetricGridSlide } from "pptx-ui/components";
+import { Deck, MetricGridSlide } from "pptx-ui";
 import { zincTheme } from "../../themes/zinc.ts";
 
 export const deck = (
@@ -92,4 +89,4 @@ export const deck = (
       ]}
     />
   </Deck>
-) as RawElement;
+);

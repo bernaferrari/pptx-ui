@@ -4,11 +4,14 @@ import { resolve } from "node:path";
 import { compile } from "@pptx-ui/core";
 import { StaticLayoutEngine, YogaLayoutEngine } from "pptx-ui/layout";
 import { HeuristicTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
-import { deck as researchDeck } from "../examples/research-deck/dist/deck.js";
+import { renderReactTree } from "@pptx-ui/react";
+import { deck as researchReactDeck } from "../examples/research-deck/dist/deck.js";
 import { denseDeck, multilingualDeck } from "./benchmark-decks.ts";
 
+// The research deck is React source; evaluate it once so the benchmark times
+// compilation only.
 const decks = {
-  research: researchDeck,
+  research: renderReactTree(researchReactDeck),
   dense: denseDeck(),
   multilingual: multilingualDeck(),
 } as const;

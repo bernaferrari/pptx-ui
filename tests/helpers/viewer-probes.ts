@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { access, copyFile, mkdir, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import type { LayoutSnapshot } from "@pptx-ui/core";
 import { Chart, Deck, Slide, Table, Text } from "@pptx-ui/core/jsx";
 import { renderPresentation } from "pptx-ui/node";
 
@@ -75,15 +76,27 @@ export async function renderViewerFixture(outputPath: string) {
   });
 }
 
+/**
+ * macOS refuses Apple events until the user grants Automation permission
+ * (error -1743), and an unanswered permission prompt or a busy app shows up as
+ * a timeout. Neither says anything about the exported file, so both mean the
+ * viewer is unavailable on this host rather than that the export failed.
+ */
+const AUTOMATION_DENIED = /-1743|not authori[sz]ed to send apple events/iu;
+
 function runAppleScript(args: string[], timeoutMs: number) {
   const result = spawnSync("osascript", args, {
     encoding: "utf8",
     timeout: timeoutMs,
   });
   if (result.error) {
+    const timedOut = (result.error as NodeJS.ErrnoException).code === "ETIMEDOUT";
     return {
       ok: false,
-      detail: `osascript failed to start: ${result.error.message}`,
+      unavailable: timedOut,
+      detail: timedOut
+        ? `osascript did not answer within ${timeoutMs / 1000}s (an Automation permission prompt may be waiting, or the app is busy)`
+        : `osascript failed to start: ${result.error.message}`,
       stdout: "",
       stderr: "",
     };
@@ -91,14 +104,18 @@ function runAppleScript(args: string[], timeoutMs: number) {
   if (result.signal !== null) {
     return {
       ok: false,
+      unavailable: true,
       detail: `osascript terminated by signal ${result.signal}`,
       stdout: result.stdout ?? "",
       stderr: result.stderr ?? "",
     };
   }
+  const detail =
+    result.status === 0 ? "" : (result.stderr || result.stdout || `osascript exited ${result.status}`).trim();
   return {
     ok: result.status === 0 && Boolean(result.stdout?.trim()),
-    detail: result.status === 0 ? "" : (result.stderr || result.stdout || `osascript exited ${result.status}`).trim(),
+    unavailable: AUTOMATION_DENIED.test(detail),
+    detail,
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
   };
@@ -126,7 +143,7 @@ async function sha256File(path: string) {
     .digest("hex");
 }
 
-export async function keynoteProbe(pptxPath: string, pdfPath: string): Promise<ViewerResult> {
+export async function keynoteProbe(pptxPath: string, pdfPath: string, galleryPages?: number): Promise<ViewerResult> {
   const identity = keynoteAvailability();
   if (!identity.installed) {
     return {
@@ -154,7 +171,7 @@ export async function keynoteProbe(pptxPath: string, pdfPath: string): Promise<V
   if (!outcome.ok) {
     return {
       target: "keynote-macos",
-      status: "error",
+      status: outcome.unavailable ? "unavailable" : "error",
       detail: outcome.detail || "Keynote automation failed.",
       versions: { keynotemacos: keynoteVersion },
       timestamp: new Date().toISOString(),
@@ -172,49 +189,49 @@ export async function keynoteProbe(pptxPath: string, pdfPath: string): Promise<V
     };
   }
 
-  try {
-    await access(pdfPath);
-  } catch {
-    return {
-      target: "keynote-macos",
-      status: "error",
-      detail: "Keynote reported success but the exported PDF was not found.",
-      versions: { keynotemacos: keynoteVersion },
-      timestamp: new Date().toISOString(),
-    };
-  }
-
-  return {
-    target: "keynote-macos",
-    status: "verified",
-    versions: { keynotemacos: keynoteVersion },
-    hashes: {
-      sourcePptx: await sha256File(pptxPath),
-      exportedPdf: await sha256File(pdfPath),
-    },
-    slideCount: Number.parseInt(payload.slice(3), 10),
-    timestamp: new Date().toISOString(),
-  };
+  return renderedPdf(
+    "keynote-macos",
+    pptxPath,
+    pdfPath,
+    { keynotemacos: keynoteVersion },
+    Number(payload.slice(3)),
+    galleryPages,
+  );
 }
 
-async function renderedPdf(
+/** Mirror the layout-to-PDF mapping in measureLineBreakDrift, including portable reveal frames. */
+export function expectedGalleryPages(snapshot: Pick<LayoutSnapshot, "slides" | "compatibility">): number {
+  return snapshot.slides.reduce(
+    (total, slide) =>
+      slide.hidden ? total : total + 1 + (snapshot.compatibility === "native" ? 0 : (slide.revealSteps ?? 0)),
+    0,
+  );
+}
+
+export async function renderedPdf(
   target: string,
   pptxPath: string,
   pdfPath: string,
   versions: Record<string, string>,
-  slideCount: number,
+  sourceSlides: number | undefined,
+  galleryPages?: number,
 ): Promise<ViewerResult> {
-  const pdf = await readFile(pdfPath).catch(() => undefined);
   const timestamp = new Date().toISOString();
-  if (!pdf || pdf.subarray(0, 5).toString() !== "%PDF-" || slideCount !== 1) {
-    return {
-      target,
-      status: "error",
-      detail: "Expected a rendered PDF of the one-slide fixture.",
-      versions,
-      timestamp,
-    };
+  const failure = (detail: string): ViewerResult => ({ target, status: "error", detail, versions, timestamp });
+  const pdf = await readFile(pdfPath).catch(() => undefined);
+  if (!pdf || pdf.subarray(0, 5).toString() !== "%PDF-") return failure("The viewer did not produce a PDF.");
+  // Desktop apps report the source slide count. Hidden slides can make that
+  // different from the number of exported pages. Always count the gallery PDF.
+  let slideCount = sourceSlides;
+  if (galleryPages !== undefined || slideCount === undefined) {
+    const info = spawnSync("pdfinfo", [pdfPath], { encoding: "utf8", timeout: PROBE_TIMEOUT_MS });
+    if (info.status !== 0)
+      return failure("Could not inspect the PDF with pdfinfo: " + (info.error?.message ?? info.stderr?.trim()));
+    slideCount = Number(/^Pages:\s+(\d+)/mu.exec(info.stdout)?.[1]);
   }
+  const expected = galleryPages ?? 1;
+  if (!Number.isInteger(slideCount) || slideCount < 1 || slideCount !== expected)
+    return failure(`Expected ${expected} page(s), observed ${slideCount}.`);
   return {
     target,
     status: "verified",
@@ -225,7 +242,11 @@ async function renderedPdf(
   };
 }
 
-export async function powerpointProbeRecord(pptxPath: string, pdfPath: string): Promise<ViewerResult> {
+export async function powerpointProbeRecord(
+  pptxPath: string,
+  pdfPath: string,
+  galleryPages?: number,
+): Promise<ViewerResult> {
   const windows = process.platform === "win32";
   const target = windows ? "powerpoint-windows" : "powerpoint-macos";
   const timestamp = new Date().toISOString();
@@ -239,10 +260,22 @@ export async function powerpointProbeRecord(pptxPath: string, pdfPath: string): 
   await copyFile(pptxPath, fixture);
   try {
     const result = windows
-      ? spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", script, fixture, pdfPath], {
-          encoding: "utf8",
-          timeout: 90000,
-        })
+      ? spawnSync(
+          "powershell.exe",
+          [
+            "-NoProfile",
+            "-NonInteractive",
+            "-File",
+            script,
+            fixture,
+            pdfPath,
+            ...(galleryPages === undefined ? [] : ["-Gallery"]),
+          ],
+          {
+            encoding: "utf8",
+            timeout: 90000,
+          },
+        )
       : spawnSync("osascript", [script, fixture, pdfPath, basename(fixture)], { encoding: "utf8", timeout: 90000 });
     const output = result.stdout?.trim();
     if (output === "UNAVAILABLE")
@@ -255,13 +288,24 @@ export async function powerpointProbeRecord(pptxPath: string, pdfPath: string): 
         status: "error",
         detail: result.error?.message || result.stderr?.trim() || "PowerPoint export failed.",
       };
-    return renderedPdf(target, pptxPath, pdfPath, { powerpoint: match[2] ?? "unknown" }, Number(match[1]));
+    return renderedPdf(
+      target,
+      pptxPath,
+      pdfPath,
+      { powerpoint: match[2] ?? "unknown" },
+      Number(match[1]),
+      galleryPages,
+    );
   } finally {
     await rm(fixture, { force: true });
   }
 }
 
-export async function libreofficeProbeRecord(pptxPath: string, outputDirectory: string): Promise<ViewerResult> {
+export async function libreofficeProbeRecord(
+  pptxPath: string,
+  outputDirectory: string,
+  galleryPages?: number,
+): Promise<ViewerResult> {
   const candidates = [
     "soffice",
     "libreoffice",
@@ -298,13 +342,13 @@ export async function libreofficeProbeRecord(pptxPath: string, outputDirectory: 
           timestamp: new Date().toISOString(),
         };
       const pdfPath = join(outputDirectory, basename(pptxPath, ".pptx") + ".pdf");
-      const info = spawnSync("pdfinfo", [pdfPath], { encoding: "utf8", timeout: 15000 });
       return renderedPdf(
         "libreoffice",
         pptxPath,
         pdfPath,
         { libreoffice: probe.stdout.trim() },
-        Number(/^Pages:\s+(\d+)/mu.exec(info.stdout ?? "")?.[1]),
+        undefined,
+        galleryPages,
       );
     }
   }

@@ -54,7 +54,10 @@
             "table",
             "chart",
             "group",
-            "connector"
+            "connector",
+            "span",
+            "list",
+            "item"
           ]
         },
         "key": {

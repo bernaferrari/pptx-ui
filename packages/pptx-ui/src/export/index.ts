@@ -8,6 +8,8 @@ import {
 } from "@pptx-ui/core";
 import { StaticLayoutEngine, YogaLayoutEngine } from "../layout/index.js";
 import { HeuristicTextMeasurer, SkiaTextMeasurer } from "../text/index.js";
+import { finishLint } from "../image-contrast.js";
+import type { RemoteImagePolicy } from "@pptx-ui/core/image-files";
 import { renderPptxBytes, type PptxBytesOptions, type PptxBytesResult } from "../render-pptx/index.js";
 
 export { createDeckSpec, defineTheme, token } from "@pptx-ui/core";
@@ -52,10 +54,18 @@ export type LayoutSelection = "static" | "yoga" | LayoutEngine;
 export type TextSelection = "skia" | "heuristic" | TextMeasurer;
 
 export interface PresentationCompileOptions {
+  /** Defaults to Yoga. Pass "static" or a custom engine to override it. */
   readonly layout?: LayoutSelection;
+  /** Real font metrics by default (Skia in Node, canvas in browsers). */
   readonly text?: TextSelection;
+  /** Reject on errors. Warnings remain diagnostics. Defaults to true for PowerPoint export and false for compilation and HTML. */
   readonly strict?: boolean;
+  /** Check contrast, overlap and minimum sizes by default. */
   readonly lint?: boolean;
+  /** Node only. The folder relative image paths resolve against, for lint and export. Defaults to the working directory. */
+  readonly cwd?: string;
+  /** Node only. Hosts `https:` images may be downloaded from. Without it, remote images fail the export. */
+  readonly remoteImages?: RemoteImagePolicy;
 }
 
 export type PptxExportOptions = PresentationCompileOptions & PptxBytesOptions;
@@ -78,7 +88,11 @@ function resolveText(selection: TextSelection | undefined): TextMeasurer {
 
 /** A React element whose type is a `@pptx-ui/react` component. */
 export interface ReactElementInput {
-  readonly $$typeof: symbol;
+  /**
+   * Checked at runtime. Optional here because React's own `ReactElement` type
+   * does not declare it, and `toPptx(<Deck>…</Deck>)` must type-check.
+   */
+  readonly $$typeof?: symbol;
   readonly type: unknown;
   readonly props: unknown;
 }
@@ -103,7 +117,7 @@ function isReactElement(value: unknown): value is ReactElementInput {
 async function semanticInput(input: PresentationInput): Promise<CompileInput> {
   if (!isReactElement(input)) return input;
   const specifier = "@pptx-ui/react";
-  let react: { renderReactDeck(element: unknown): CompileInput };
+  let react: { renderReactDeckAsync(element: unknown): Promise<CompileInput> };
   try {
     react = (await import(specifier)) as typeof react;
   } catch (error) {
@@ -112,18 +126,25 @@ async function semanticInput(input: PresentationInput): Promise<CompileInput> {
       { cause: error },
     );
   }
-  return react.renderReactDeck(input);
+  return react.renderReactDeckAsync(input);
 }
 
 export async function compilePresentation(
   input: PresentationInput,
   options: PresentationCompileOptions = {},
 ): Promise<CompileResult> {
-  return compile(await semanticInput(input), {
+  const lint = options.lint ?? true;
+  const strict = options.strict ?? false;
+  // Strictness is applied after the image pass so its findings count too.
+  const result = compile(await semanticInput(input), {
     layoutEngine: await resolveLayout(options.layout),
     textMeasurer: resolveText(options.text),
-    strict: options.strict ?? false,
-    lint: options.lint ?? true,
+    strict: false,
+    lint,
+  });
+  return finishLint(result, { lint, strict }, async (src) => {
+    const { imageSourceOptionsFor, readImagePixels } = await import("../render-pptx/assets.js");
+    return readImagePixels(src, options.cwd, imageSourceOptionsFor(result.deck, options.remoteImages)(src));
   });
 }
 

@@ -2,24 +2,54 @@
 
 Slide parts, patterns and themes that export as native, editable PowerPoint objects. The model is shadcn/ui: small parts that read semantic theme tokens, take a `variant` instead of literal colors, and compose freely. Copy any of them into your project from the registry when you want to own the source.
 
-## Choose an entry point
+## Find a starting point
 
-| How you write the deck     | Where to import components                                                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------- |
-| React 19.3 in a Node build | `pptx-ui` exports deck primitives, components, their prop types and `renderPresentation`.   |
-| React 19.3                 | Import primitives, components and their prop types from `pptx-ui`.                          |
-| Semantic JSX               | `@pptx-ui/core/jsx` for deck primitives and `pptx-ui/components` for components and themes. |
+Run `pptx-ui guide components` for the full catalog. Choose a component and save its example to a new file.
 
-Both entry points produce the same deck tree and the same IDs.
+```sh
+pptx-ui guide components Timeline > milestones.tsx
+pptx-ui build milestones.tsx --out dist
+```
+
+| Goal                                     | Components                                                     |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| Divide the slide or control spacing      | `Split`, `Center`, `Inset`, `Cluster`, `Spacer`, `AspectRatio` |
+| Establish a reading order                | `Eyebrow`, `Heading`, `Paragraph`, `Footnote`                  |
+| Highlight a result                       | `Kpi`, `ProgressBar`, `Icon`, `Callout`                        |
+| Show milestones, phases or durations     | `Timeline`, `Roadmap`, `Gantt`                                 |
+| Compare options or show reporting lines  | `ComparisonTable`, `OrgChart`                                  |
+| Explain conversion or changes to a total | `Funnel`, `WaterfallChart`                                     |
+
+Use `pptx-ui add --list` to find source templates and themes. Built-in components need only an import.
+
+## Import
+
+Import primitives, components, themes and their prop types from `pptx-ui`:
+
+```tsx
+import { Card, CardTitle, Deck, Slide, createBrandTheme } from "pptx-ui";
+```
+
+`pptx-ui/components` exports the same components for code that must not load React. The framework-free runtime (`@pptx-ui/core/jsx`) is an advanced path for adapters and is described in [Architecture](ARCHITECTURE.md#zero-dependency-jsx-runtime). Both produce the same deck tree and the same IDs.
 
 ## Build a slide from cards
 
 `Card` is a bordered surface that stacks a header, content and footer. `CardContent` takes the free height, so footers line up across a row of cards.
 
 ```tsx
-/** @jsxImportSource @pptx-ui/core */
-import { Chart, Deck, Row, Slide } from "@pptx-ui/core/jsx";
-import { Badge, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "pptx-ui/components";
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Chart,
+  Deck,
+  Row,
+  Slide,
+} from "pptx-ui";
 
 export const deck = (
   <Deck id="store-review" layout="wide">
@@ -70,9 +100,7 @@ Every part takes an optional `id`. Give one to anything an edit must find by nam
 `Flowchart` lays nodes out with dagre and draws them as native shapes joined by native connectors. Edges use rounded elbows by default. When a node branches, the main path keeps the forward face and the other branches leave from the node's top and bottom.
 
 ```tsx
-/** @jsxImportSource @pptx-ui/core */
-import { Deck, Slide } from "@pptx-ui/core/jsx";
-import { Flowchart } from "pptx-ui/components";
+import { Deck, Flowchart, Slide } from "pptx-ui";
 
 export const deck = (
   <Deck id="review-process" layout="wide">
@@ -113,17 +141,44 @@ A node named `check` in a chart named `flow` is `flow--check`, with its text at 
 
 Patterns are whole slides with content budgets.
 
-| Pattern                        | Slide                                                            |
-| ------------------------------ | ---------------------------------------------------------------- |
-| `HeroSlide`                    | Cover or section opener: eyebrow, title, description             |
-| `MetricGridSlide`              | Two to four headline numbers under a title                       |
-| `PipelineSlide`                | Three or four numbered steps joined by arrows                    |
-| `EvidenceGapContributionSlide` | Evidence, gap and contribution side by side, for a research talk |
+| Pattern                        | Slide                                                             |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `TitleSlide`                   | Cover in the theme's colors: eyebrow, title, subtitle, byline     |
+| `SectionSlide`                 | Divider on the primary color, with an optional large number       |
+| `AgendaSlide`                  | Two to eight numbered entries; `current` highlights where you are |
+| `BulletsSlide`                 | Header and one native list of up to seven items, rich or nested   |
+| `TwoColumnSlide`               | Header over two columns of anything: text, lists, tables, charts  |
+| `ImageTextSlide`               | A full-height image beside a title and a paragraph or bullets     |
+| `ComparisonSlide`              | Two options side by side with an optional verdict                 |
+| `QuoteSlide`                   | One large quotation with its attribution                          |
+| `HeroSlide`                    | A dark brand opener with tags and an optional code panel          |
+| `MetricGridSlide`              | Two to four headline numbers under a title                        |
+| `PipelineSlide`                | Three or four numbered steps joined by arrows                     |
+| `EvidenceGapContributionSlide` | Evidence, gap and contribution side by side, for a research talk  |
+
+Every pattern reads theme tokens only, so it follows your theme, and names its editable text `<id>--title`, `<id>--items-1` and so on. The [patterns gallery deck](../examples/gallery/patterns-deck/deck.tsx) uses all of them in one story. List entries in `BulletsSlide`, `ImageTextSlide` and `ComparisonSlide` are strings, or `{ id, level, content }` when an entry needs emphasis, a link or nesting:
 
 ```tsx
-/** @jsxImportSource @pptx-ui/core */
-import { Deck } from "@pptx-ui/core/jsx";
-import { HeroSlide, MetricGridSlide } from "pptx-ui/components";
+<BulletsSlide
+  id="findings"
+  title="Covered benches grew every mix faster"
+  items={[
+    {
+      id: "meadow",
+      content: (
+        <>
+          Meadow mix: <Strong>+30%</Strong> under cover
+        </>
+      ),
+    },
+    { id: "frost", level: 1, content: "Two frost nights took 9% of open benches" },
+    "Coastal mix grew the most",
+  ]}
+/>
+```
+
+```tsx
+import { Deck, HeroSlide, MetricGridSlide } from "pptx-ui";
 
 export const deck = (
   <Deck id="quarterly" layout="wide">

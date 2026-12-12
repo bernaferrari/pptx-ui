@@ -4,9 +4,9 @@ import { Column, Deck, Row, Slide, Table, Text } from "pptx-ui";
 // Meadow yielded 57 seedlings in the open and 74 under cover; Upland yielded
 // 52 and 68. On Monday morning the nursery team will sow 12 trays of both mixes.
 // The measurements belong in the evidence table. The quantity belongs in the handoff.
-const ink = "183F36";
-const paper = "FAF7EC";
-const highlight = "D8ED9D";
+const ink = "#183F36";
+const paper = "#FAF7EC";
+const highlight = "#D8ED9D";
 const sans = "Liberation Sans";
 const serif = "Liberation Serif";
 const heading = { fontFamily: serif, fontSize: 40, minFontSize: 40, height: 62, color: ink };
@@ -46,7 +46,7 @@ export const deck = (
           fontSize={20}
           headerFill={ink}
           headerColor={paper}
-          borderColor="D0D7C5"
+          borderColor="#D0D7C5"
           columns={[
             { header: "Seed mix" },
             { header: "Open bench", align: "right" },

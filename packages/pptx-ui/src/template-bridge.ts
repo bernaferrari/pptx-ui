@@ -21,7 +21,7 @@ import {
   type TemplatePlaceholderSpec,
   type TemplatePreservationReport,
   type TemplateSpec,
-} from "@pptx-ui/core/studio";
+} from "./studio-protocol/index.js";
 import { inspectPptxZip, type OwnedPptxSafetyLimits } from "pptx-ui/render-pptx";
 
 const OFFICE_KIT_VERSION = "0.30.0" as const;

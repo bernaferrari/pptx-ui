@@ -135,18 +135,18 @@ defaultTheme
   <Slide
     theme={{
       colors: {
-        background: "081423",
-        foreground: "F5F8FB",
-        muted: "102237",
-        mutedForeground: "B8C8D8",
+        background: "#081423",
+        foreground: "#F5F8FB",
+        muted: "#102237",
+        mutedForeground: "#B8C8D8",
       },
     }}
   >
     <ThemeProvider
       value={{
         colors: {
-          foreground: "F5F8FB",
-          mutedForeground: "AFC1D2",
+          foreground: "#F5F8FB",
+          mutedForeground: "#AFC1D2",
         },
       }}
     >
@@ -169,10 +169,10 @@ previously safe text unreadable.
 ```ts
 const acme = createBrandTheme({
   name: "Acme",
-  primary: "176B68",
-  accent: "6657D9",
-  background: "F7F8FA",
-  foreground: "142231",
+  primary: "#176B68",
+  accent: "#6657D9",
+  background: "#F7F8FA",
+  foreground: "#142231",
   mode: "auto",
   fontFamily: "Arial",
   displayFontFamily: "Arial",
@@ -180,7 +180,7 @@ const acme = createBrandTheme({
   slidePadding: 42,
   colors: {
     // Optional audited overrides are applied last.
-    chart5: "D94B5B",
+    chart5: "#D94B5B",
   },
 });
 ```
@@ -246,6 +246,26 @@ textMetrics: {
 
 These values are not decorative tokens. They are compatibility policy and should be calibrated from real render-matrix data.
 
+Viewers differ, so the margin can differ by target. `targets` replaces the
+safety factors when a deck's `compatibility` profile matches:
+
+```ts
+textMetrics: {
+  horizontalSafety: 1.035,
+  targets: {
+    "google-slides-safe": { horizontalSafety: 1.06 },
+  },
+}
+```
+
+A deck with `compatibility="google-slides-safe"` then measures text 6% wider;
+every other profile keeps 1.035. Targets apply in deck and slide themes. A
+slide theme that sets `horizontalSafety` itself wins over the deck's target.
+The layout snapshot records the factors that were used, not the target table.
+Factors must be finite and positive; raise one from a
+[drift report](VIEWER_VALIDATION.md#line-break-drift) rather than lowering the
+global margin.
+
 ## Recipes
 
 `defineRecipe` provides typed component variants without introducing a runtime styling language:
@@ -298,7 +318,7 @@ Project extensions belong in the Tailwind wrapper configuration:
   config={{
     theme: {
       extend: {
-        colors: { brand: "176B68" },
+        colors: { brand: "#176B68" },
         fontSize: { hero: [48, { lineHeight: 1.02 }] },
       },
     },

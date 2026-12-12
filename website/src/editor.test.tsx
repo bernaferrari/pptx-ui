@@ -1,11 +1,11 @@
-import { composeDocumentForTarget } from "pptx-ui/components";
-import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
+import { composeDocumentForTarget } from "pptx-ui/studio-protocol";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import { applyDeckPatch, type DeckSpec, type SourceMapSpec } from "@pptx-ui/core";
 import {
   createMemoryStudioMetricsSink,
   type StudioCompileSuccess,
   type StudioTemplateInspectSuccess,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import { IDBFactory } from "fake-indexeddb";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

@@ -5,6 +5,10 @@
   "type": "module",
   "dependencies": {
     "@pptx-ui/core": "workspace:*",
-    "pptx-ui": "workspace:*"
+    "pptx-ui": "workspace:*",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3"
   }
 }

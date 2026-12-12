@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "slide-patterns",
+  "title": "Everyday slide patterns",
+  "description": "Eight source-owned slide patterns for covers, agendas, sections, lists, columns, image stories, comparisons and quotes.",
+  "type": "registry:component",
+  "dependencies": ["@pptx-ui/core"],
+  "registryDependencies": ["base-primitives"],
+  "files": [
+    {
+      "path": "../../packages/pptx-ui/src/components/patterns.tsx",
+      "target": "components/presentation/patterns.tsx",
+      "type": "registry:component"
+    }
+  ]
+}

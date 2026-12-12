@@ -5,6 +5,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { templates } from "./templates.ts";
 import { revealFrames } from "@pptx-ui/core";
 import { loadDeckModule } from "@pptx-ui/cli";
 import { renderPptx } from "pptx-ui/render-pptx";
@@ -12,6 +13,7 @@ import { renderPresentation } from "pptx-ui/node";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const decks = [
+  "showcase",
   "quarterly-review",
   "hero-deck",
   "title-deck",
@@ -19,6 +21,8 @@ const decks = [
   "timeline-deck",
   "quote-deck",
   "data-deck",
+  "patterns-deck",
+  ...templates.map((t) => t.deck),
 ];
 
 /**
@@ -56,18 +60,21 @@ function extractSlideHtml(html: string) {
 }
 
 let failed = false;
+const catalog = [];
 
 for (const deck of decks) {
   const outDir = resolve(here, "dist", deck);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
 
-  const element = await loadDeckModule(join(here, deck, "deck.tsx"));
+  const showcase = deck === "showcase";
+  const directory = showcase ? resolve(here, "../research-deck") : join(here, deck);
+  const element = await loadDeckModule(join(directory, showcase ? "src/deck.tsx" : "deck.tsx"));
   const result = await renderPresentation(element, {
     outputPath: join(outDir, `${deck}.pptx`),
     previewPath: join(outDir, `${deck}.html`),
     diagnosticsPath: false,
-    cwd: resolve(here, ".."),
+    cwd: showcase ? directory : resolve(here, ".."),
     text: "skia",
     strict: false,
     writeManifest: true,
@@ -98,6 +105,13 @@ for (const deck of decks) {
     "utf8",
   );
 
+  const template = templates.find((entry) => entry.deck === deck);
+  if (template) {
+    const components = [
+      ...(await readFile(join(directory, "deck.tsx"), "utf8")).matchAll(/^export function ([A-Z]\w*)\(/gmu),
+    ].map((match) => match[1]!);
+    catalog.push({ ...template, components, count: slides.length, cover: slides[0] });
+  }
   const stats = result.compile.stats;
   const ok =
     errors.length === 0 &&
@@ -115,3 +129,4 @@ for (const deck of decks) {
 }
 
 if (failed) process.exitCode = 1;
+else await writeFile(join(here, "dist/templates.catalog.json"), JSON.stringify(catalog) + "\n");

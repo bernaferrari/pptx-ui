@@ -30,39 +30,53 @@ function deckSource(name: string): string {
   // TSX string escapes are not processed there, so backslashes and quotes
   // in the name can neither terminate the attribute nor inject markup.
   const safeName = JSON.stringify(name);
-  return `import { Column, Deck, MetricCard, Row, Slide, Text } from "pptx-ui";
+  return `import {
+  Column, Deck, Eyebrow, Footnote, Inset, Kpi, Paragraph, Shape, Slide, Split, Text,
+} from "pptx-ui";
+
+// Replace the sample visits with your own weekly counts.
+const visits = [64, 72, 69, 85, 93, 108];
+const ink = "#172348";
+const cream = "#FFF5D9";
+const gold = "#FFD066";
 
 export const deck = (
   <Deck id="${deckId}" title={${safeName}} layout="wide">
-    <Slide id="title-slide" title="Title">
-      <Column id="title-column" style={{ height: "100%", justifyContent: "center", padding: 64 }}>
-        <Text id="title-headline" role="title">
-          {${safeName}}
-        </Text>
-        <Text id="title-subline" role="body">
-          Built with PPTX UI — edit this deck and rebuild.
-        </Text>
-      </Column>
+    <Slide id="title-slide" background={ink} style={{ padding: 64, justifyContent: "center" }}>
+      <Split id="cover" ratio="60:40" gap={40} style={{ alignItems: "center" }}>
+        <Column id="title-column" style={{ gap: 16 }}>
+          <Eyebrow id="title-label" style={{ color: gold, fontSize: 14 }}>RIVER LIBRARY</Eyebrow>
+          <Text id="title-headline" role="title" style={{ color: cream, fontSize: 68 }}>
+            After hours
+          </Text>
+          <Paragraph id="title-subline" style={{ color: cream, fontSize: 22 }}>
+            Six weeks of late nights in the reading room.
+          </Paragraph>
+        </Column>
+        <Column id="books" style={{ gap: 8, alignItems: "center" }}>
+          <Shape id="moon" kind="ellipse" fill={gold} style={{ width: 164, height: 164 }} />
+          <Shape id="book-one" fill={cream} style={{ width: 220, height: 34 }} />
+          <Shape id="book-two" fill="#FF8768" style={{ width: 292, height: 46 }} />
+          <Shape id="book-three" fill="#94B7FF" style={{ width: 254, height: 28 }} />
+        </Column>
+      </Split>
     </Slide>
-    <Slide id="content-slide" title="Overview">
-      <Row id="content-row" style={{ gap: 24, padding: 48, flexGrow: 1 }}>
-        <Column id="overview-column" style={{ flexBasis: "60%", rowGap: 12 }}>
-          <Text id="overview-heading" role="heading">
-            Overview
+
+    <Slide id="content-slide" background={cream} style={{ padding: 64, justifyContent: "center" }}>
+      <Split id="content-row" ratio="55:45" gap={48} style={{ alignItems: "center" }}>
+        <Column id="overview-column" style={{ gap: 18 }}>
+          <Text id="overview-heading" role="title" style={{ color: ink, fontSize: 42 }}>
+            A place to study after work
           </Text>
-          <Text id="overview-body" role="body">
-            Replace this copy with your own content.
-          </Text>
+          <Paragraph id="overview-body" style={{ color: ink, fontSize: 20 }}>
+            We stayed open until 9 pm on Tuesdays. By week six, we needed a second room.
+          </Paragraph>
+          <Footnote id="source">Sample data from a fictional library.</Footnote>
         </Column>
-        <Column id="aside-column" style={{ flexBasis: "40%", rowGap: 12 }}>
-          <MetricCard
-            id="overview-metric"
-            value="100%"
-            label="native and editable"
-            detail="Every meaningful node carries a stable explicit id."
-          />
-        </Column>
-      </Row>
+        <Inset id="aside-column" padding={36} style={{ backgroundColor: "#FFFFFF" }}>
+          <Kpi id="overview-metric" label="Evening visits in week six" value={visits[visits.length - 1]} trend={visits} />
+        </Inset>
+      </Split>
     </Slide>
   </Deck>
 );
@@ -99,7 +113,7 @@ function packageJsonSource(name: string, workspace: boolean): string {
   "version": "0.0.0-alpha.3",
   "private": true,
   "engines": {
-    "node": "^24.15.0 || >=26"
+    "node": ">=22.15"
   },
   "type": "module",
   "scripts": {
@@ -125,7 +139,7 @@ function readmeSource(name: string, workspace: boolean): string {
     : "This project uses versioned PPTX UI packages. Until the alpha is on your package registry, start from the PPTX UI checkout and scaffold under `examples/`.";
   return `# ${name}
 
-Edit \`deck.tsx\` to change your presentation. Use Node.js 24.15+ (24.x) or 26+.
+Edit \`deck.tsx\` to change your presentation. Use Node.js 22.15 or newer.
 
 ## Install and preview
 
@@ -137,6 +151,10 @@ ${manager} run preview
 \`\`\`
 
 Open the local URL printed by the preview server. The browser refreshes when you save the source.
+
+## Try an edit
+
+Change the headline in \`title-headline\` and the six weekly counts in \`visits\`. The last number drives the displayed value, and all six shape the trend line. Change the second \`Split\` ratio from \`55:45\` to \`50:50\` to give both sides equal space.
 
 ## Export
 

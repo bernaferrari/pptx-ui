@@ -12,6 +12,13 @@ import {
   type DeckProps,
   type GroupProps,
   type ImageProps,
+  type ItemProps,
+  type ListProps,
+  type ListStyle,
+  type NormalizedParagraph,
+  type NormalizedTextRun,
+  type SpanProps,
+  type SpanStyle,
   type LineProps,
   type MasterSpec,
   type NormalizedDeck,
@@ -32,7 +39,7 @@ import {
   type Theme,
   type ThemeOverride,
 } from "./types.js";
-import { defaultTheme, extendTheme, resolveSlideSize } from "./theme.js";
+import { defaultTheme, extendTheme, resolveSlideSize, resolveThemeForProfile } from "./theme.js";
 import { resolveColorToken, token } from "./tokens.js";
 import { arrowHeadDimensions } from "./connector-geometry.js";
 import { computeDeckRevision } from "./operations.js";
@@ -66,6 +73,8 @@ function assertElement(value: RawChild, expected?: string, source?: SourceLocati
   }
 }
 
+const FONT_WEIGHTS: ReadonlySet<unknown> = new Set([300, 400, 500, 600, 700, 800, 900]);
+
 function validateSpacing(element: RawElement): void {
   const { style } = element.props as { style?: BaseStyle };
   if (!style) return;
@@ -73,6 +82,12 @@ function validateSpacing(element: RawElement): void {
     const value = style[property];
     if (value !== undefined && !Number.isFinite(value)) {
       throw new AuthoringError(`style.${property} must be a finite number.`, located(element));
+    }
+  }
+  for (const property of ["backgroundOpacity", "borderOpacity", "colorOpacity"] as const) {
+    const value = (style as TextStyle)[property];
+    if (value !== undefined && !(Number.isFinite(value) && value >= 0 && value <= 1)) {
+      throw new AuthoringError(`style.${property} must be a number from 0 to 1.`, located(element));
     }
   }
   for (const property of ["margin", "padding"] as const) {
@@ -134,24 +149,184 @@ function collectText(
     .join("");
 }
 
-type IdFactory = (prefix: string, explicit?: string) => string;
+const LINK_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
+const MAX_LIST_LEVEL = 4;
+
+function validateHref(href: unknown, element: RawElement): string {
+  let protocol: string | undefined;
+  if (typeof href === "string") {
+    try {
+      protocol = new URL(href).protocol;
+    } catch {
+      protocol = undefined;
+    }
+  }
+  if (protocol === undefined || !LINK_PROTOCOLS.has(protocol)) {
+    throw new AuthoringError(
+      `Link href must be an absolute https:, http: or mailto: URL; received ${JSON.stringify(href)}.`,
+      located(element),
+    );
+  }
+  return href as string;
+}
+
+function validateSpanStyle(style: SpanStyle | undefined, element: RawElement): void {
+  if (style === undefined) return;
+  const allowed = new Set(["color", "colorOpacity", "fontWeight", "italic", "underline", "strike", "fontFamily"]);
+  for (const key of Object.keys(style)) {
+    if (!allowed.has(key)) {
+      throw new AuthoringError(
+        `<Span> style cannot set "${key}". A run changes color, weight, italic, underline, strike or font family; size and spacing belong to the enclosing <Text> or <List>.`,
+        located(element),
+      );
+    }
+  }
+  if (style.fontWeight !== undefined && !FONT_WEIGHTS.has(style.fontWeight)) {
+    throw new AuthoringError(
+      `Unknown fontWeight ${JSON.stringify(style.fontWeight)}. Use a number from 300 to 900 in steps of 100: 400 for normal, 700 for bold.`,
+      located(element),
+    );
+  }
+}
+
+/** True when a text element needs runs: it contains a `<Span>` anywhere. */
+function hasInlineElements(children: readonly RawChild[]): boolean {
+  return flattenChildren(children).some((child) => typeof child === "object" && child !== null);
+}
+
+/**
+ * Flatten the inline content of `<Text>` or `<ListItem>` into runs, merging nested
+ * span styles outward-in. A newline becomes `"\n"` inside the run text; callers
+ * decide whether it starts a paragraph (Text) or a line break (ListItem).
+ */
+function collectRuns(
+  children: readonly RawChild[],
+  context: RawElement,
+  inherited: { style?: SpanStyle; href?: string } = {},
+): NormalizedTextRun[] {
+  const runs: NormalizedTextRun[] = [];
+  const push = (text: string, style: SpanStyle | undefined, href: string | undefined) => {
+    if (text.length === 0) return;
+    const previous = runs.at(-1);
+    if (previous && previous.href === href && JSON.stringify(previous.style ?? {}) === JSON.stringify(style ?? {})) {
+      previous.text += text;
+      return;
+    }
+    runs.push({
+      text,
+      ...(style === undefined || Object.keys(style).length === 0 ? {} : { style }),
+      ...(href === undefined ? {} : { href }),
+    });
+  };
+  for (const child of flattenChildren(children)) {
+    if (typeof child === "string" || typeof child === "number") {
+      push(String(child), inherited.style, inherited.href);
+      continue;
+    }
+    if (typeof child === "boolean" || child === null || child === undefined) continue;
+    assertElement(child, "a string or <Span>", context.source);
+    if (child.type !== "span") {
+      throw new AuthoringError(
+        `<${pascalType(child.type)}> is not valid inside <${pascalType(context.type)}>. Use strings and <Span>, <Strong>, <Em> or <Link>.`,
+        located(child),
+      );
+    }
+    const props = child.props as SpanProps;
+    assertClassNameResolved("Span", props, child.source);
+    validateSpanStyle(props.style, child);
+    const href = props.href === undefined ? inherited.href : validateHref(props.href, child);
+    const style = { ...inherited.style, ...props.style };
+    for (const run of collectRuns(child.children, child, { style, ...(href === undefined ? {} : { href }) })) {
+      push(run.text, run.style, run.href);
+    }
+  }
+  return runs;
+}
+
+/** Split runs at "\n" into paragraphs (Text semantics). Empty paragraphs keep an empty run. */
+function splitParagraphs(runs: readonly NormalizedTextRun[]): NormalizedTextRun[][] {
+  const paragraphs: NormalizedTextRun[][] = [[]];
+  for (const run of runs) {
+    const pieces = run.text.replace(/\r\n?/gu, "\n").split("\n");
+    pieces.forEach((piece, index) => {
+      if (index > 0) paragraphs.push([]);
+      if (piece.length > 0) paragraphs[paragraphs.length - 1]!.push({ ...run, text: piece });
+    });
+  }
+  return paragraphs;
+}
+
+function plainText(paragraphs: readonly NormalizedParagraph[]): string {
+  return paragraphs.map((paragraph) => paragraph.runs.map((run) => run.text).join("")).join("\n");
+}
+
+function listParagraphs(element: RawElement, props: ListProps): NormalizedParagraph[] {
+  const start = props.start ?? 1;
+  if (!Number.isInteger(start) || start < 0) {
+    throw new AuthoringError("List start must be a non-negative integer.", located(element));
+  }
+  const ordered = props.ordered === true;
+  const counters: number[] = [];
+  const paragraphs: NormalizedParagraph[] = [];
+  for (const child of flattenChildren(element.children)) {
+    if (typeof child === "string" || typeof child === "number") {
+      if (String(child).trim().length > 0) {
+        throw new AuthoringError("Text inside <List> must be wrapped in <ListItem>.", located(element));
+      }
+      continue;
+    }
+    if (typeof child === "boolean" || child === null || child === undefined) continue;
+    assertElement(child, "<ListItem>", element.source);
+    if (child.type !== "item") {
+      throw new AuthoringError(
+        `<List> accepts only <ListItem> children, not <${pascalType(child.type)}>.`,
+        located(child),
+      );
+    }
+    const itemProps = child.props as ItemProps;
+    const level = itemProps.level ?? 0;
+    if (!Number.isInteger(level) || level < 0 || level > MAX_LIST_LEVEL) {
+      throw new AuthoringError(`ListItem level must be an integer from 0 to ${MAX_LIST_LEVEL}.`, located(child));
+    }
+    // Numbering restarts whenever a deeper level begins, and resumes at shallower ones.
+    counters.length = level + 1;
+    counters[level] = (counters[level] ?? (level === 0 ? start : 1) - 1) + 1;
+    const runs = collectRuns(child.children, child);
+    paragraphs.push({
+      runs: runs.length > 0 ? runs : [{ text: "" }],
+      list: { ordered, level, number: counters[level]!, start: level === 0 ? start : 1 },
+    });
+  }
+  if (paragraphs.length === 0) {
+    throw new AuthoringError("<List> needs at least one <ListItem>.", located(element));
+  }
+  return paragraphs;
+}
+
+/**
+ * Allocates node ids. Explicit ids are kept and must be unique. Generated ids are
+ * scoped to the nearest explicit ancestor (at least the slide), such as
+ * `pricing/text-2`, so adding a node elsewhere in the deck does not renumber them.
+ */
+type IdFactory = (prefix: string, explicit?: string, scope?: string) => string;
 
 function createIdFactory(): IdFactory {
   const counters = new Map<string, number>();
   const used = new Set<string>();
-  return (prefix, explicit) => {
+  return (prefix, explicit, scope) => {
     if (explicit) {
       if (used.has(explicit)) throw new AuthoringError(`Duplicate element id: ${explicit}`, { id: explicit });
       used.add(explicit);
       return explicit;
     }
-    let next = (counters.get(prefix) ?? 0) + 1;
-    let id = `${prefix}-${next}`;
+    const base = scope ? `${scope}/${prefix}` : prefix;
+    let next = (counters.get(base) ?? 0) + 1;
+    let id = `${base}-${next}`;
     while (used.has(id)) {
       next += 1;
-      id = `${prefix}-${next}`;
+      id = `${base}-${next}`;
     }
-    counters.set(prefix, next);
+    counters.set(base, next);
     used.add(id);
     return id;
   };
@@ -178,7 +353,12 @@ function textStyleFor(theme: Theme, role: TextRoleName, override?: TextStyle): T
   };
 }
 
-function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdFactory): NormalizedNode[] {
+function normalizeNodes(
+  children: readonly RawChild[],
+  theme: Theme,
+  nextId: IdFactory,
+  scope?: string,
+): NormalizedNode[] {
   const output: NormalizedNode[] = [];
   for (const child of flattenChildren(children)) {
     if (typeof child === "string" || typeof child === "number") {
@@ -193,7 +373,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
 
     if (child.type === "theme") {
       const scoped = extendTheme(theme, (child.props as { value: ThemeOverride }).value);
-      output.push(...normalizeNodes(child.children, scoped, nextId));
+      output.push(...normalizeNodes(child.children, scoped, nextId, scope));
       continue;
     }
     if (child.type === "notes" || child.type === "deck" || child.type === "slide") {
@@ -205,20 +385,30 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       assertClassNameResolved("Box", props, child.source);
       const scoped = extendTheme(theme, props.theme);
       output.push({
-        id: nextId("box", props.id),
+        id: nextId("box", props.id, scope),
         type: "box",
         ...(props.role === undefined ? {} : { role: props.role }),
         ...sourceOf(child),
         style: props.style ?? {},
         theme: scoped,
-        children: normalizeNodes(child.children, scoped, nextId),
+        children: normalizeNodes(child.children, scoped, nextId, props.id ?? scope),
       });
       continue;
     }
 
-    if (child.type === "text") {
-      const props = child.props as TextProps;
-      assertClassNameResolved("Text", props, child.source);
+    if (child.type === "span" || child.type === "item") {
+      throw new AuthoringError(
+        child.type === "span"
+          ? "<Span> is inline: put it inside <Text> or <ListItem>."
+          : "<ListItem> must be a direct child of <List>.",
+        located(child),
+      );
+    }
+
+    if (child.type === "text" || child.type === "list") {
+      const isList = child.type === "list";
+      const props = child.props as TextProps & ListProps;
+      assertClassNameResolved(isList ? "List" : "Text", props, child.source);
       const role = props.role ?? "body";
       if (!Object.hasOwn(theme.typography, role)) {
         throw new AuthoringError(
@@ -234,16 +424,38 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       ) {
         throw new AuthoringError("Text fontSize must be at least its explicit minFontSize.", located(child));
       }
+      if (style.fontWeight !== undefined && !FONT_WEIGHTS.has(style.fontWeight)) {
+        throw new AuthoringError(
+          `Unknown fontWeight ${JSON.stringify(style.fontWeight)}. Use a number from 300 to 900 in steps of 100: 400 for normal, 700 for bold.`,
+          located(child),
+        );
+      }
       if (style.textWrap !== undefined && style.textWrap !== "wrap" && style.textWrap !== "balance") {
         throw new AuthoringError(`Unknown textWrap "${style.textWrap}". Choose "wrap" or "balance".`, located(child));
       }
+      const listStyle = style as ListStyle;
+      for (const key of ["paragraphGap", "listIndent"] as const) {
+        const value = listStyle[key];
+        if (value !== undefined && !(Number.isFinite(value) && value >= 0)) {
+          throw new AuthoringError(`${key} must be a non-negative number of points.`, located(child));
+        }
+      }
+      let paragraphs: NormalizedParagraph[] | undefined;
+      if (isList) {
+        paragraphs = listParagraphs(child, props);
+      } else if (hasInlineElements(child.children) || (listStyle.paragraphGap ?? 0) > 0) {
+        paragraphs = splitParagraphs(collectRuns(child.children, child)).map((runs) => ({
+          runs: runs.length > 0 ? runs : [{ text: "" }],
+        }));
+      }
       output.push({
-        id: nextId("text", props.id),
+        id: nextId(isList ? "list" : "text", props.id, scope),
         type: "text",
         role,
         ...sourceOf(child),
         style,
-        text: collectText(child.children, located(child)),
+        text: paragraphs === undefined ? collectText(child.children, located(child)) : plainText(paragraphs),
+        ...(paragraphs === undefined ? {} : { paragraphs }),
         theme,
         children: [],
       });
@@ -262,7 +474,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
         );
       }
       output.push({
-        id: nextId("shape", props.id),
+        id: nextId("shape", props.id, scope),
         type: "shape",
         ...sourceOf(child),
         style: props.style ?? {},
@@ -278,13 +490,13 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       assertClassNameResolved("Group", props, child.source);
       const scoped = extendTheme(theme, props.theme);
       output.push({
-        id: nextId("group", props.id),
+        id: nextId("group", props.id, scope),
         type: "group",
         ...(props.role === undefined ? {} : { role: props.role }),
         ...sourceOf(child),
         style: props.style ?? {},
         theme: scoped,
-        children: normalizeNodes(child.children, scoped, nextId),
+        children: normalizeNodes(child.children, scoped, nextId, props.id ?? scope),
       });
       continue;
     }
@@ -295,7 +507,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       if (props.width !== undefined && !(Number.isFinite(props.width) && props.width >= 0))
         throw new AuthoringError("Line width must be a finite, non-negative number.", located(child));
       output.push({
-        id: nextId("line", props.id),
+        id: nextId("line", props.id, scope),
         type: "line",
         ...sourceOf(child),
         style: props.style ?? {},
@@ -313,7 +525,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
         throw new AuthoringError("<Image> requires a src.", located(child));
       }
       output.push({
-        id: nextId("image", props.id),
+        id: nextId("image", props.id, scope),
         type: "image",
         ...sourceOf(child),
         style: props.style ?? {},
@@ -329,7 +541,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       assertClassNameResolved("Table", props, child.source);
       validateTable(props, child);
       output.push({
-        id: nextId("table", props.id),
+        id: nextId("table", props.id, scope),
         type: "table",
         ...sourceOf(child),
         style: tableStyle(props),
@@ -357,7 +569,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       assertClassNameResolved("Chart", props, child.source);
       validateChart(props, child);
       output.push({
-        id: nextId("chart", props.id),
+        id: nextId("chart", props.id, scope),
         type: "chart",
         ...sourceOf(child),
         style: {
@@ -397,7 +609,7 @@ function normalizeNodes(children: readonly RawChild[], theme: Theme, nextId: IdF
       );
       if (unsupported) throw new AuthoringError(`Connector style.${unsupported} is unsupported.`, located(child));
       output.push({
-        id: nextId("connector", props.id),
+        id: nextId("connector", props.id, scope),
         type: "connector",
         ...sourceOf(child),
         style: paint,
@@ -547,7 +759,8 @@ function validateChart(props: ChartProps, element: RawElement): void {
 export function normalizeDeck(element: RawElement): NormalizedDeck {
   if (element.type !== "deck") throw new AuthoringError("The root element must be <Deck>.", located(element));
   const props = element.props as DeckProps;
-  const theme = extendTheme(defaultTheme, props.theme);
+  const compatibility = props.compatibility ?? "portable";
+  const theme = resolveThemeForProfile(extendTheme(defaultTheme, props.theme), compatibility);
   const size = props.layout
     ? typeof props.layout === "string"
       ? resolveSlideSize(props.layout)
@@ -570,7 +783,7 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
     assertClassNameResolved("Slide", slideProps, child.source);
     const slideId = nextId("slide", slideProps.id);
     const master = resolveSlideMaster(slideProps.master, masters, child);
-    const slideTheme = extendTheme(theme, slideProps.theme);
+    const slideTheme = resolveThemeForProfile(extendTheme(theme, slideProps.theme), compatibility);
     const notesNode = child.children.find((candidate) => {
       const elementCandidate = candidate as unknown as RawElement;
       return (
@@ -587,7 +800,7 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
     const masterIdFactory = master ? createIdFactory() : undefined;
     const chromeNodes =
       master && masterIdFactory ? normalizeMasterChrome(master, slideId, slideTheme, masterIdFactory) : [];
-    const contentNodes = normalizeNodes(contentChildren, slideTheme, nextId);
+    const contentNodes = normalizeNodes(contentChildren, slideTheme, nextId, slideId);
     const placeholderNodes =
       master && masterIdFactory && slideProps.placeholderContent
         ? placeholderNodesFor(master, slideId, slideProps.placeholderContent, slideTheme, masterIdFactory)
@@ -637,7 +850,7 @@ export function normalizeDeck(element: RawElement): NormalizedDeck {
       language: props.language ?? "en-US",
     },
     theme,
-    compatibility: props.compatibility ?? "portable",
+    compatibility,
     size,
     ...(props.fonts === undefined ? {} : { fonts: resolveFontRegistrations(props.fonts) }),
     slides: paginatedSlides,
@@ -672,7 +885,7 @@ function normalizeMasterChrome(master: MasterSpec, slideId: string, theme: Theme
   return normalizeNodes(
     flattenChildren(master.children),
     theme,
-    (prefix, explicit) => `${slideId}:${master.id}:${nextId(prefix, explicit)}`,
+    (prefix, explicit, scope) => `${slideId}:${master.id}:${nextId(prefix, explicit, scope)}`,
   );
 }
 
@@ -707,7 +920,7 @@ function placeholderNodesFor(
       children: normalizeNodes(
         flattenChildren(Array.isArray(children) ? children : [children]),
         theme,
-        (prefix, explicit) => `${slideId}:${master.id}:${nextId(prefix, explicit)}`,
+        (prefix, explicit, scope) => `${slideId}:${master.id}:${nextId(prefix, explicit, scope)}`,
       ),
     });
   }

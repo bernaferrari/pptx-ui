@@ -1,5 +1,5 @@
 import { applyDeckPatch, type DeckPatch, type DeckSpec } from "@pptx-ui/core";
-import { type StudioCompileFailure, type StudioCompileSuccess, type StudioTarget } from "@pptx-ui/core/studio";
+import { type StudioCompileFailure, type StudioCompileSuccess, type StudioTarget } from "pptx-ui/studio-protocol";
 import { nearestSurvivingNodeId, nodeById } from "./selectors";
 
 export type StudioSelection =

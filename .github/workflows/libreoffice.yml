@@ -1,0 +1,57 @@
+name: LibreOffice evidence
+
+# LibreOffice runs on GitHub-hosted Linux, so unlike Keynote and PowerPoint it
+# can check every change: it opens the viewer fixture and all gallery decks,
+# exports PDFs and records how many text nodes break lines differently from
+# the layout. Add `--max-drift <rate>` to the drift step once the first runs
+# have measured a baseline on this runner.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "packages/**"
+      - "examples/gallery/**"
+      - "scripts/viewer-*.ts"
+      - "scripts/line-break-drift.ts"
+      - ".github/workflows/libreoffice.yml"
+  workflow_dispatch:
+
+jobs:
+  libreoffice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install LibreOffice, Poppler and the gallery fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress poppler-utils fonts-liberation fonts-dejavu-core
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Collect viewer evidence
+        run: node scripts/viewer-matrix.ts --require=libreoffice
+
+      - name: Measure gallery line-break drift
+        run: pnpm gallery && node scripts/viewer-gallery-drift.ts
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: viewer-evidence-libreoffice
+          path: artifacts/viewers/**
+          if-no-files-found: warn

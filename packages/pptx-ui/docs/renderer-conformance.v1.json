@@ -44,7 +44,7 @@
       "note": "Zero-opacity containers become hidden native groups. Fractional container opacity uses a native group effect and carries the surface-effects approximation.",
       "note": "Zero-opacity containers become hidden native groups. Fractional container opacity uses a native group effect and carries the surface-effects approximation.",
       "primitives": ["box", "text", "shape", "line", "image", "table", "chart"],
-      "properties": ["style.backgroundColor", "style.borderColor", "style.borderWidth", "style.opacity", "style.rotate", "style.zIndex"],
+      "properties": ["style.backgroundColor", "style.borderColor", "style.borderWidth", "style.backgroundOpacity", "style.borderOpacity", "style.opacity", "style.rotate", "style.zIndex"],
       "classification": "preview-equivalent"
     },
     {
@@ -66,7 +66,7 @@
     {
       "id": "text-visuals",
       "primitives": ["text"],
-      "properties": ["text.fontSize", "text.italic", "text.lineHeight", "text.letterSpacing", "text.color", "text.textAlign", "text.verticalAlign"],
+      "properties": ["text.fontSize", "text.italic", "text.lineHeight", "text.letterSpacing", "text.color", "text.colorOpacity", "text.textAlign", "text.verticalAlign"],
       "classification": "preview-equivalent"
     },
     {

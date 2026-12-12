@@ -9,3 +9,19 @@ declare module "*.slides.json" {
   const slides: { index: number; html: string }[];
   export default slides;
 }
+
+declare module "*.catalog.json" {
+  const entries: {
+    slug: string;
+    name: string;
+    deck: string;
+    title: string;
+    collection: string;
+    group: string;
+    count: number;
+    components: string[];
+    cover: string;
+    description: string;
+  }[];
+  export default entries;
+}

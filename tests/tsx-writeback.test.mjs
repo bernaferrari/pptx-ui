@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { DECK_PATCH_SCHEMA_VERSION, serializeRawElement, toDeckSpec, token } from "@pptx-ui/core";
 import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 import { analyzeTsxWriteback, applyTsxTextEdits, TsxWritebackService } from "@pptx-ui/mcp/tsx-writeback";
-import { MetricCard, MetricGridSlide, metricGridSourceEditAdapter } from "pptx-ui/components";
+import { MetricCard, MetricGridSlide } from "pptx-ui/components";
+import { metricGridSourceEditAdapter } from "pptx-ui/studio-protocol";
 
 const relativeFile = "src/deck.tsx";
 const source = `/** @jsxImportSource @pptx-ui/core */

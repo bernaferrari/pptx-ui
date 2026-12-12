@@ -19,8 +19,17 @@ export const PRIMITIVE_TYPES = [
   "chart",
   "group",
   "connector",
+  "span",
+  "list",
+  "item",
 ] as const;
 export type PrimitiveType = (typeof PRIMITIVE_TYPES)[number];
+
+/**
+ * Element types whose string children are their content. A DeckSpec stores that
+ * content under `data[id]`; `text`, `span` and `item` may also hold `<Span>` nodes.
+ */
+export const TEXT_BEARING_TYPES: ReadonlySet<string> = new Set(["text", "notes", "span", "item"]);
 
 const primitiveTypes = new Set<string>(PRIMITIVE_TYPES);
 export function isPrimitiveType(value: unknown): value is PrimitiveType {
@@ -115,6 +124,11 @@ export interface BaseStyle {
   borderWidth?: number;
   borderRadius?: RadiusValue;
   shadow?: ShadowValue;
+  /** Alpha of `backgroundColor` (or a `Shape` fill) only, from 0 to 1. Children stay opaque. */
+  backgroundOpacity?: number;
+  /** Alpha of `borderColor` (or a `Shape` stroke) only, from 0 to 1. */
+  borderOpacity?: number;
+  /** Whole-node opacity, applied on top of the per-paint alphas. */
   opacity?: number;
   rotate?: number;
   zIndex?: number;
@@ -143,6 +157,8 @@ export interface TextStyle extends BaseStyle {
   /** Balance short paragraphs within their existing line count. Explicit newlines are preserved. */
   textWrap?: TextWrap;
   color?: ColorValue;
+  /** Alpha of the text color only, from 0 to 1. */
+  colorOpacity?: number;
   fontFamily?: FontValue;
   fontSize?: number;
   minFontSize?: number;
@@ -312,6 +328,62 @@ export interface TextProps extends ClassNameProps, SourceProps {
   alt?: string;
 }
 
+export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800 | 900;
+
+/**
+ * What an inline run may change. Size and line height belong to the paragraph,
+ * so a run never changes the line box and measurement stays exact.
+ */
+export interface SpanStyle {
+  color?: ColorValue;
+  /** Alpha of this run's color only, from 0 to 1. */
+  colorOpacity?: number;
+  fontWeight?: FontWeight;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  /** For inline code and similar. The run is measured with this family. */
+  fontFamily?: FontValue;
+}
+
+/** An inline run inside `<Text>` or `<ListItem>`: emphasis, color, or a link. */
+export interface SpanProps extends ClassNameProps, SourceProps {
+  id?: string;
+  style?: SpanStyle;
+  /** An `https:`, `http:` or `mailto:` URL. The run exports as a native hyperlink. */
+  href?: string;
+}
+
+/** Paragraph spacing and list indentation, on top of everything `<Text>` takes. */
+export interface ListStyle extends TextStyle {
+  /** Space in points between items. Defaults to 40% of the font size. */
+  paragraphGap?: number;
+  /**
+   * Hanging indent in points per level: the marker sits in it and wrapped lines
+   * align after it. Defaults to 1.25× the font size, widened to fit numbers.
+   */
+  listIndent?: number;
+}
+
+/** A native PowerPoint bulleted or numbered list in one editable text box. */
+export interface ListProps extends ClassNameProps, SourceProps {
+  id?: string;
+  role?: TextRoleName;
+  style?: ListStyle;
+  /** Number the items (1., 2., 3.) instead of bulleting them. */
+  ordered?: boolean;
+  /** First number of an ordered list. Defaults to 1. */
+  start?: number;
+  alt?: string;
+}
+
+/** One list paragraph. A newline inside an item is a line break, not a new item. */
+export interface ItemProps extends SourceProps {
+  id?: string;
+  /** Nesting depth from 0 (top level) to 4. */
+  level?: number;
+}
+
 export const SHAPE_KINDS = [
   "rect",
   "roundRect",
@@ -356,6 +428,12 @@ export interface ImageProps extends ClassNameProps, SourceProps {
   fit?: ImageFit;
   style?: BaseStyle;
   exportAs?: "native" | "safe-raster";
+  /**
+   * Pin for an `https:` source, such as `sha256-<base64 digest>`. The build
+   * fails if the downloaded bytes differ, so a remote image cannot change
+   * under a committed deck.
+   */
+  integrity?: string;
 }
 
 export interface NotesProps extends SourceProps {
@@ -465,6 +543,9 @@ export interface RawPropsMap {
   chart: ChartProps;
   group: GroupProps;
   connector: ConnectorProps;
+  span: SpanProps;
+  list: ListProps;
+  item: ItemProps;
 }
 
 export type RawTypedElement<K extends PrimitiveType> = RawElement<
@@ -472,6 +553,12 @@ export type RawTypedElement<K extends PrimitiveType> = RawElement<
 > & { readonly type: K };
 
 export type CompatibilityProfile = "native" | "powerpoint-safe" | "google-slides-safe" | "portable";
+
+/** Width and height multipliers applied to measured text before it is fitted. */
+export interface TextSafetyFactors {
+  horizontalSafety?: number;
+  verticalSafety?: number;
+}
 
 export type SlideSizeName = "wide" | "standard" | "widescreen-16:10";
 
@@ -566,6 +653,13 @@ export interface Theme {
     verticalSafety: number;
     defaultOverflow: TextOverflow;
     defaultMinFontSize: number;
+    /**
+     * Safety factors for a specific compatibility profile. When a deck's
+     * `compatibility` matches a key, its values replace `horizontalSafety` and
+     * `verticalSafety` for that deck. Applies to deck and slide themes.
+     * Calibrate from measured line-break drift (`pptx-ui drift`).
+     */
+    targets?: Partial<Record<CompatibilityProfile, TextSafetyFactors>>;
   };
   components: Record<string, unknown>;
 }
@@ -590,7 +684,59 @@ export interface ResolvedEdges {
   left: number;
 }
 
+/** A run with every value resolved: colors are hex, fonts are family names. */
+export interface ComputedTextRun {
+  text: string;
+  fontFamily: string;
+  fontWeight: number;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  color: string;
+  /** Run color alpha from 0 to 1 when below 1. */
+  colorOpacity?: number;
+  href?: string;
+}
+
+export interface ComputedListMarker {
+  ordered: boolean;
+  /** 0-based nesting depth. */
+  level: number;
+  /** What the preview draws: "•", "–" or "3.". Native output uses PowerPoint's own bullets. */
+  marker: string;
+  /** Number of this item when `ordered`. */
+  number: number;
+  /** First number of the list, for the native auto-number. */
+  start: number;
+}
+
+export interface ComputedParagraph {
+  runs: ComputedTextRun[];
+  /** Left margin in points where text (and wrapped lines) start. */
+  marginLeft: number;
+  /** Hanging indent in points: the marker sits in `[marginLeft - indent, marginLeft)`. */
+  indent: number;
+  list?: ComputedListMarker;
+}
+
+/** One laid-out line: its paragraph and the slices of that paragraph's runs. */
+export interface ComputedLine {
+  paragraph: number;
+  /** True when this line starts its paragraph (and so carries the list marker). */
+  first: boolean;
+  segments: { run: number; text: string }[];
+}
+
 export interface ComputedText {
+  /**
+   * Rich content: inline runs, lists or paragraph spacing. Absent for plain text,
+   * which renders from `text` and `lines` alone.
+   */
+  paragraphs?: ComputedParagraph[];
+  /** Run slices for each entry of `lines`, present with `paragraphs`. */
+  lineRuns?: ComputedLine[];
+  /** Space in points between paragraphs, present with `paragraphs`. */
+  paragraphGap?: number;
   /** Preserve authored paragraphs unless layout must lock specific lines. */
   lockLines?: boolean;
   maxLines?: number;
@@ -607,6 +753,8 @@ export interface ComputedText {
   lineHeight: number;
   letterSpacing: number;
   color: string;
+  /** Text color alpha from 0 to 1 when below 1. */
+  colorOpacity?: number;
   textAlign: TextAlign;
   verticalAlign: VerticalAlign;
   /** Set to `rtl` for Arabic, Hebrew and other right-to-left paragraphs. */
@@ -652,6 +800,7 @@ export interface LayoutNode {
     decorative?: boolean;
     fit: ImageFit;
     exportAs: "native" | "safe-raster";
+    integrity?: string;
   };
   table?: {
     columns: TableColumn[];
@@ -751,7 +900,10 @@ export interface NormalizedNode {
   role?: string;
   source?: SourceLocation;
   style: BaseStyle | TextStyle;
+  /** Plain text: paragraphs joined by "\n", without list markers. */
   text?: string;
+  /** Present for rich text and lists. `text` stays the plain-text equivalent. */
+  paragraphs?: NormalizedParagraph[];
   shape?: ShapeProps;
   line?: LineProps;
   image?: ImageProps;
@@ -801,6 +953,17 @@ export interface NormalizedNode {
   children: NormalizedNode[];
 }
 
+export interface NormalizedTextRun {
+  text: string;
+  style?: SpanStyle;
+  href?: string;
+}
+
+export interface NormalizedParagraph {
+  runs: NormalizedTextRun[];
+  list?: { ordered: boolean; level: number; number: number; start: number };
+}
+
 export interface NormalizedSlide {
   /** On each click reveal the named objects together. */
   reveals?: readonly (readonly string[])[];
@@ -829,6 +992,13 @@ export interface NormalizedDeck {
 }
 
 export interface TextMeasureRequest {
+  /**
+   * Rich content. When present, measurers that support it wrap these runs and
+   * return `lineRuns`; `text` is still the plain-text equivalent for those that do not.
+   */
+  paragraphs?: TextMeasureParagraph[];
+  /** Space in points added between paragraphs. */
+  paragraphGap?: number;
   text: string;
   textWrap?: TextWrap;
   width?: number;
@@ -848,7 +1018,23 @@ export interface TextMeasureRequest {
   };
 }
 
+/** A run as the measurer sees it: only what changes glyph widths. */
+export interface TextMeasureRun {
+  text: string;
+  fontFamily?: string;
+  fontWeight?: number;
+  italic?: boolean;
+}
+
+export interface TextMeasureParagraph {
+  runs: TextMeasureRun[];
+  /** Left margin in points; the paragraph wraps in `width - indent`. */
+  indent?: number;
+}
+
 export interface TextMeasureResult {
+  /** With `paragraphs`, the run slices of each line, parallel to `lines`. */
+  lineRuns?: ComputedLine[];
   lines: string[];
   fontSize: number;
   width: number;

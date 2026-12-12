@@ -1,4 +1,11 @@
-import { PPTX_UI_ELEMENT, isPrimitiveType, type PrimitiveType, type RawChild, type RawElement } from "./types.js";
+import {
+  PPTX_UI_ELEMENT,
+  TEXT_BEARING_TYPES,
+  isPrimitiveType,
+  type PrimitiveType,
+  type RawChild,
+  type RawElement,
+} from "./types.js";
 import { computeDeckRevision } from "./revision.js";
 import { AuthoringError, pascalType } from "./diagnostics.js";
 
@@ -92,11 +99,16 @@ function collectText(children: readonly RawChild[], element: RawElement, id: str
   return flattenChildren(children)
     .map((child) => {
       if (typeof child === "string" || typeof child === "number") return String(child);
-      throw new AuthoringError("Text elements may only contain strings or numbers.", {
-        element: pascalType(element.type),
-        id,
-        ...(element.source === undefined ? {} : { source: element.source }),
-      });
+      throw new AuthoringError(
+        element.type === "notes"
+          ? "Notes may only contain strings or numbers."
+          : "Text elements may only contain strings, numbers and <Span> runs.",
+        {
+          element: pascalType(element.type),
+          id,
+          ...(element.source === undefined ? {} : { source: element.source }),
+        },
+      );
     })
     .join("");
 }
@@ -221,9 +233,30 @@ export function toDeckSpec(root: RawElement, options: { source?: string } = {}):
     const identified = explicitId(element) === id ? element : cloneWithId(element, id);
     const childIds: string[] = [];
 
-    if (identified.type === "text" || identified.type === "notes") {
+    const inline = TEXT_BEARING_TYPES.has(identified.type) && identified.type !== "notes";
+    const elements = flattenChildren(identified.children).filter((child) => isRawElement(child));
+    const hasElements = elements.length > 0 && elements.every((child) => child.type === "span");
+    if (TEXT_BEARING_TYPES.has(identified.type) && !(inline && hasElements)) {
       const text = collectText(identified.children, element, id);
       if (text.length > 0) data[id] = text;
+    } else if (inline) {
+      // Mixed inline content: every string becomes an unstyled <Span> so runs stay
+      // in order and each one is addressable by id.
+      for (const child of flattenChildren(identified.children)) {
+        if (isRawElement(child)) childIds.push(visit(child));
+        else if (typeof child === "string" || typeof child === "number") {
+          if (String(child).length === 0) continue;
+          const spanId = nextId("span");
+          data[spanId] = String(child);
+          nodes[spanId] = Object.freeze({
+            id: spanId,
+            type: "span",
+            props: Object.freeze({ id: spanId }),
+            childIds: Object.freeze([]),
+          });
+          childIds.push(spanId);
+        }
+      }
     } else {
       for (const child of flattenChildren(identified.children)) {
         if (isRawElement(child)) childIds.push(visit(child));
@@ -312,7 +345,7 @@ function materializeDeckSpec(spec: DeckSpec): RawElement {
 
     const children: RawChild[] = [];
     const bound = spec.data[id];
-    if (typeof bound === "string" && (node.type === "text" || node.type === "notes")) {
+    if (typeof bound === "string" && TEXT_BEARING_TYPES.has(node.type)) {
       children.push(bound);
     }
     for (const childId of node.childIds) children.push(materialize(childId));
@@ -401,7 +434,7 @@ export function isDeckSpec(value: unknown): value is DeckSpec {
   const data = candidate.data as Record<string, unknown>;
   for (const id of Object.keys(data)) {
     const node = nodes[id] as DeckSpecNode | undefined;
-    if (!node || (node.type !== "text" && node.type !== "notes") || typeof data[id] !== "string") return false;
+    if (!node || !TEXT_BEARING_TYPES.has(node.type) || typeof data[id] !== "string") return false;
   }
   const assets = candidate.assets as Record<string, unknown>;
   for (const [id, value] of Object.entries(assets)) {

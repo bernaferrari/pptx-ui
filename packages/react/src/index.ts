@@ -1,7 +1,7 @@
 import { createContext, createElement, isValidElement, useContext } from "react";
 import type { Context, ReactElement, ReactNode } from "react";
 export type { ReactElement, ReactNode } from "react";
-import { PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM, toDeckSpec } from "@pptx-ui/core";
+import { gridRowStyle, PPTX_UI_ELEMENT, PPTX_UI_TREE_TRANSFORM, toDeckSpec, token } from "@pptx-ui/core";
 import type {
   BoxProps,
   ChartProps,
@@ -10,7 +10,9 @@ import type {
   DeckSpec,
   GroupProps,
   ImageProps,
+  ItemProps,
   LineProps,
+  ListProps,
   NotesProps,
   PrimitiveType,
   RawChild,
@@ -19,6 +21,8 @@ import type {
   SlideProps,
   SourceInvocation,
   SourceLocation,
+  SpanProps,
+  SpanStyle,
   TableProps,
   TextProps,
   ThemeOverride,
@@ -70,6 +74,33 @@ export const Image = host<ImageProps>("image", "PptxImage");
 export const Notes = host<NotesProps>("notes", "PptxNotes");
 export const Table = host<TableProps>("table", "PptxTable");
 export const Chart = host<ChartProps>("chart", "PptxChart");
+/** An inline run inside `<Text>` or `<ListItem>`: emphasis, color or a link. */
+export const Span = host<SpanProps>("span", "PptxSpan");
+/** A native bulleted (or `ordered`) list in one editable text box. */
+export const List = host<ListProps>("list", "PptxList");
+/** One paragraph of a `<List>`. Use `level` to nest. */
+export const ListItem = host<ItemProps>("item", "PptxListItem");
+
+type InlineProps = Omit<SpanProps, "href"> & { children?: ReactNode };
+
+/** Bold run: `<Text>Revenue <Strong>grew 23%</Strong></Text>`. */
+export function Strong({ style, children, ...props }: InlineProps): ReactElement {
+  return createElement(Span, { ...props, style: { fontWeight: 700, ...style } as SpanStyle }, children);
+}
+
+/** Italic run. */
+export function Em({ style, children, ...props }: InlineProps): ReactElement {
+  return createElement(Span, { ...props, style: { italic: true, ...style } as SpanStyle }, children);
+}
+
+/** A native hyperlink run, underlined in the theme's primary ink unless styled otherwise. */
+export function Link({ style, children, ...props }: InlineProps & { href: string }): ReactElement {
+  return createElement(
+    Span,
+    { ...props, style: { underline: true, color: token("colors.primaryInk"), ...style } as SpanStyle },
+    children,
+  );
+}
 
 export const PresentationThemeContext: Context<ThemeOverride | undefined> = createContext<ThemeOverride | undefined>(
   undefined,
@@ -112,6 +143,9 @@ const semanticHosts: Readonly<Record<PrimitiveType, ReactHostComponent<object>>>
   notes: Notes as ReactHostComponent<object>,
   table: Table as ReactHostComponent<object>,
   chart: Chart as ReactHostComponent<object>,
+  span: Span as ReactHostComponent<object>,
+  list: List as ReactHostComponent<object>,
+  item: ListItem as ReactHostComponent<object>,
 };
 
 /**
@@ -197,13 +231,7 @@ export function Grid({
         ),
       );
     }
-    rowElements.push(
-      createElement(
-        Row,
-        { style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap } },
-        ...columnElements,
-      ),
-    );
+    rowElements.push(createElement(Row, { style: gridRowStyle(props.style, columnGap) }, ...columnElements));
   }
   return createElement(
     Column,
@@ -380,6 +408,24 @@ export function renderReactTree(element: unknown): RawElement {
 /** Evaluates a React tree and emits the JSON-safe DeckSpec document. */
 export function renderReactDeck(element: unknown): DeckSpec {
   return toDeckSpec(renderReactTree(element), { source: "react" });
+}
+
+/**
+ * Like `renderReactTree`, but also evaluates async components
+ * (`async function Chart() { const rows = await load(); ... }`), `React.lazy`
+ * and components that suspend by throwing a promise. Independent async
+ * components load in parallel. `<Suspense>` renders its children; the
+ * fallback never reaches the deck because evaluation waits for all data.
+ */
+export async function renderReactTreeAsync(element: unknown): Promise<RawElement> {
+  if (isPptxElement(element)) return element;
+  if (isValidElement(element)) return finalize(await reactTreeEvaluator.evaluateAsync(coerceReactElement(element)));
+  return finalize(convert(element, []));
+}
+
+/** Async counterpart of `renderReactDeck`; see `renderReactTreeAsync`. */
+export async function renderReactDeckAsync(element: unknown): Promise<DeckSpec> {
+  return toDeckSpec(await renderReactTreeAsync(element), { source: "react" });
 }
 
 export { Tailwind, themeUtilities } from "./tailwind.js";

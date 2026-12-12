@@ -1,5 +1,7 @@
 import {
   AuthoringError,
+  gridRowStyle,
+  token,
   type BaseStyle,
   type BoxProps,
   type ConnectorProps,
@@ -7,12 +9,16 @@ import {
   type ChartProps,
   type GroupProps,
   type ImageProps,
+  type ItemProps,
   type LineProps,
+  type ListProps,
   type NotesProps,
   type RawChild,
   type RawElement,
   type ShapeProps,
   type SlideProps,
+  type SpanProps,
+  type SpanStyle,
   type TableProps,
   type TextProps,
   type ThemeScopeProps,
@@ -41,6 +47,29 @@ export const Table = primitive<TableProps>("table");
 export const Chart = primitive<ChartProps>("chart");
 export const Group = primitive<GroupProps>("group");
 export const Connector = primitive<ConnectorProps>("connector");
+/** An inline run inside `<Text>` or `<ListItem>`. */
+export const Span = primitive<SpanProps>("span");
+/** A native bulleted (or `ordered`) list in one editable text box. */
+export const List = primitive<ListProps>("list");
+/** One paragraph of a `<List>`. */
+export const ListItem = primitive<ItemProps>("item");
+
+type InlineProps = Omit<SpanProps, "href"> & { children?: RawChild | RawChild[] };
+
+/** Bold run. */
+export function Strong({ style, ...props }: InlineProps): RawElement {
+  return Span({ ...props, style: { fontWeight: 700, ...style } as SpanStyle });
+}
+
+/** Italic run. */
+export function Em({ style, ...props }: InlineProps): RawElement {
+  return Span({ ...props, style: { italic: true, ...style } as SpanStyle });
+}
+
+/** A native hyperlink run, underlined in the theme's primary ink unless styled otherwise. */
+export function Link({ style, ...props }: InlineProps & { href: string }): RawElement {
+  return Span({ ...props, style: { underline: true, color: token("colors.primaryInk"), ...style } as SpanStyle });
+}
 
 export function Row(props: WithChildren<BoxProps>): RawElement {
   return Box({
@@ -134,7 +163,7 @@ export function Grid({
     }
     rowElements.push(
       Row({
-        style: { flexGrow: 1, flexBasis: 0, minWidth: 0, minHeight: 0, columnGap },
+        style: gridRowStyle(props.style, columnGap),
         children: columnElements,
       }),
     );

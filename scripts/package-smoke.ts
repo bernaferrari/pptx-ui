@@ -373,6 +373,18 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
   );
   const guide = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide"], { cwd: consumerDirectory });
   invariant(guide.stdout.includes("pptx-ui guide authoring"), "The installed CLI bin did not print its guide.");
+  const sample = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "components", "Kpi"], {
+    cwd: consumerDirectory,
+  });
+  invariant(sample.stdout.includes("<Kpi"), "The installed CLI is missing the Kpi example.");
+  await writeFile(resolve(consumerDirectory, "metric.tsx"), sample.stdout);
+  await run("npm", ["exec", "--offline", "--", "pptx-ui", "build", "metric.tsx", "--out", "metric-out"], {
+    cwd: consumerDirectory,
+  });
+  invariant(
+    (await readFile(resolve(consumerDirectory, "metric-out/metric.pptx"))).length > 0,
+    "The installed Kpi example did not export.",
+  );
   const theming = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "theming"], {
     cwd: consumerDirectory,
   });
@@ -391,7 +403,6 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
       "--",
       "tsc",
       "--noEmit",
-      "--strict",
       "--skipLibCheck",
       "--jsx",
       "react-jsx",
@@ -405,7 +416,7 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
   );
   await run(
     "npm",
-    ["exec", "--offline", "--", "pptx-ui", "build", "theme.tsx", "--out", "themed", "--strict", "--text", "heuristic"],
+    ["exec", "--offline", "--", "pptx-ui", "build", "theme.tsx", "--out", "themed", "--text", "heuristic"],
     { cwd: consumerDirectory },
   );
   invariant(

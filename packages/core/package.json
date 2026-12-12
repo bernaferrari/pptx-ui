@@ -28,10 +28,6 @@
       "types": "./dist/image-files.d.ts",
       "import": "./dist/image-files.js"
     },
-    "./studio": {
-      "types": "./dist/studio.d.ts",
-      "import": "./dist/studio.js"
-    },
     "./jsx": {
       "types": "./dist/jsx/index.d.ts",
       "import": "./dist/jsx/index.js"
@@ -62,6 +58,6 @@
     "typecheck": "tsc -b --pretty false"
   },
   "engines": {
-    "node": ">=24.15"
+    "node": ">=22.15"
   }
 }

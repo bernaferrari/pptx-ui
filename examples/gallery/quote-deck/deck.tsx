@@ -1,8 +1,4 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { token } from "@pptx-ui/core";
-import { Box, Column, Deck, Row, Slide, Text } from "@pptx-ui/core/jsx";
-import { Badge, Card, CardContent, CardFooter, Separator } from "pptx-ui/components";
+import { Badge, Box, Card, CardContent, CardFooter, Column, Deck, Row, Separator, Slide, Text, token } from "pptx-ui";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const voices = [
@@ -174,4 +170,4 @@ export const deck = (
       </Row>
     </Slide>
   </Deck>
-) as RawElement;
+);

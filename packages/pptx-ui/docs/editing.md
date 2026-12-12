@@ -57,7 +57,7 @@ Every inserted or replacement `node` needs `type`, `props.id` and `children`.
 
 Search every slide's text for the number and its units. If another slide repeats the instruction, a one-slide edit leaves conflicting copies. Edit all of them in one `edit_deck` call.
 
-Target IDs that come from the source. If a TSX text node has no explicit ID, add one to the source and open the deck again. Generated IDs such as `text-14` change whenever the deck changes.
+Target IDs that come from the source. If a TSX text node has no explicit ID, add one to the source and open the deck again. Generated IDs such as `pricing/text-2` are scoped to the nearest explicit ancestor, so edits on other slides or in other regions do not renumber them. They still shift when a sibling in the same region is added or removed, so do not store them.
 
 ## Without MCP
 

@@ -127,3 +127,12 @@ test("the installed React adapter maps a keyed component call and its primitive 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("a CSS keyword fontWeight fails instead of silently rendering regular weight", async () => {
+  const deck = Deck({
+    children: Slide({
+      children: Text({ id: "label", style: { fontWeight: "bold" as unknown as 700 }, children: "Bold?" }),
+    }),
+  });
+  await assert.rejects(compilePresentation(deck, options), /Unknown fontWeight "bold".*700 for bold/u);
+});

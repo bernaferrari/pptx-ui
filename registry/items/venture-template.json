@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "venture-template",
+  "title": "Rerun",
+  "description": "Pitch a reusable mailer with pilot shipments, unit economics and a seed funding plan.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/venture-deck/deck.tsx",
+      "target": "templates/venture.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Venture",
+    "group": "Business"
+  }
+}

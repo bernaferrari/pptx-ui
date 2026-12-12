@@ -88,7 +88,7 @@ test("a patch targeting an explicit ID does not affect an implicit neighbor", ()
 
   assert.deepEqual(
     nodes.map((node) => node.id),
-    ["text-1", "text-2"],
+    ["text-1", "neighbor-slide/text-1"],
   );
   assert.deepEqual(
     nodes.map((node) => node.text),

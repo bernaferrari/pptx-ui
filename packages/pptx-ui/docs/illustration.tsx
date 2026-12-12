@@ -1,12 +1,12 @@
 import { Box, Column, Deck, Row, Shape, Slide, Text } from "pptx-ui";
 
-const paper = "FFF2D9";
-const ink = "302523";
-const vermilion = "B93B21";
+const paper = "#FFF2D9";
+const ink = "#302523";
+const vermilion = "#B93B21";
 
 // The body, drumhead, laces and stick remain editable in PowerPoint.
 function Beat({ id, count, strike }: { id: string; count: number; strike: boolean }) {
-  const paint = strike ? vermilion : "E4CAB1";
+  const paint = strike ? vermilion : "#E4CAB1";
   return (
     <Column id={id} style={{ flexBasis: 0, flexGrow: 1, gap: 8, alignItems: "center" }}>
       <Box id={`${id}-mark`} style={{ position: "relative", width: 152, height: 143, allowOverlap: true }}>
@@ -34,7 +34,7 @@ function Beat({ id, count, strike }: { id: string; count: number; strike: boolea
         <Shape
           id={`${id}-circle`}
           kind="ellipse"
-          fill="FFE4AC"
+          fill="#FFE4AC"
           stroke={ink}
           strokeWidth={3}
           style={{ position: "absolute", left: 13, top: 47, width: 126, height: 40 }}

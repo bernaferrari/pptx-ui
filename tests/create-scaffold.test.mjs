@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PPTX_UI_ELEMENT } from "@pptx-ui/core";
 import { loadDeckModule } from "@pptx-ui/cli";
+import { compilePresentation } from "pptx-ui";
 import { scaffoldDeckProject } from "create-pptx-ui";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -40,7 +41,8 @@ test("scaffoldDeckProject creates the full project surface outside the workspace
     assert.doesNotMatch(deckSource, /workspace:/u);
     assert.doesNotMatch(deckSource, /@jsxImportSource/u);
     assert.match(deckSource, /from "pptx-ui"/u);
-    assert.match(deckSource, /<MetricCard/u);
+    assert.match(deckSource, /<Split\b/u);
+    assert.match(deckSource, /<Kpi\b/u);
     for (const id of ["title-slide", "title-headline", "content-slide", "content-row", "overview-heading"]) {
       assert.match(deckSource, new RegExp(`id="${id}"`, "u"));
     }
@@ -110,6 +112,24 @@ test("generated deck compiles through the single-file source loader", async () =
     const [titleSlide, contentSlide] = element.children;
     assert.equal(titleSlide.props.id, "title-slide");
     assert.equal(contentSlide.props.id, "content-slide");
+    const compiled = await compilePresentation(element);
+    assert.deepEqual(
+      compiled.diagnostics.filter((d) => d.severity !== "info"),
+      [],
+    );
+    const nodes = new Map();
+    function visit(items) {
+      for (const item of items) {
+        nodes.set(item.id, item);
+        visit(item.children);
+      }
+    }
+    for (const slide of compiled.deck.slides) visit(slide.nodes);
+    assert.equal(nodes.get("title-headline").text.text, "After hours");
+    assert.equal(nodes.get("moon").type, "shape");
+    assert.equal(nodes.get("overview-metric--value").text.text, "108");
+    assert.equal(nodes.get("overview-metric--trend").children.length, 6);
+    assert.ok(nodes.get("content-row--left").frame.width > nodes.get("content-row--right").frame.width);
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

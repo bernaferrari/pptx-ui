@@ -8,7 +8,7 @@ import {
   isStudioCompileResponse,
   parseStudioCompileRequest,
   StudioProtocolValidationError,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
 
 function document() {

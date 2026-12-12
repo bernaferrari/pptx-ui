@@ -256,3 +256,62 @@ export default <Deck id={String(missing)} />;
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("image imports become data URLs that every renderer accepts", async (t) => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-image-import-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { default: sharp } = await import("sharp");
+  await mkdir(resolve(directory, "assets"));
+  await writeFile(
+    resolve(directory, "assets/logo.png"),
+    await sharp({ create: { width: 4, height: 2, channels: 3, background: "#176859" } })
+      .png()
+      .toBuffer(),
+  );
+  await writeFile(resolve(directory, "assets/fake.png"), "not a png", "utf8");
+  await writeFile(
+    resolve(directory, "deck.tsx"),
+    `/** @jsxImportSource @pptx-ui/core */
+import { Deck, Image, Slide } from "@pptx-ui/core/jsx";
+import logo from "./assets/logo.png";
+export const deck = <Deck><Slide><Image id="logo" src={logo} alt="Logo" style={{ width: 80, height: 40 }} /></Slide></Deck>;
+`,
+    "utf8",
+  );
+  const element = await loadDeckModule(resolve(directory, "deck.tsx"));
+  const image = element.children[0].children[0];
+  assert.match(image.props.src, /^data:image\/png;base64,iVBOR/u);
+  const outputDirectory = resolve(directory, "out");
+  const result = await buildDeck({
+    modulePath: resolve(directory, "deck.tsx"),
+    outputDirectory,
+    layout: "static",
+    text: "heuristic",
+  });
+  assert.deepEqual(
+    result.compile.diagnostics.filter((d) => d.severity === "error"),
+    [],
+  );
+
+  await writeFile(
+    resolve(directory, "bad.tsx"),
+    `import fake from "./assets/fake.png";\nexport const deck = fake;\n`,
+    "utf8",
+  );
+  await assert.rejects(loadDeckModule(resolve(directory, "bad.tsx")), /fake\.png is not a valid image\/png file/u);
+});
+
+test("a stylesheet import explains how slides are styled instead", async (t) => {
+  const directory = await mkdtemp(resolve(tmpdir(), "pptx-ui-css-import-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(resolve(directory, "deck.module.css"), ".title { color: red }", "utf8");
+  await writeFile(
+    resolve(directory, "deck.tsx"),
+    `import styles from "./deck.module.css";\nexport const deck = styles;\n`,
+    "utf8",
+  );
+  await assert.rejects(
+    loadDeckModule(resolve(directory, "deck.tsx")),
+    /imports the stylesheet "\.\/deck\.module\.css"\. Slides are not styled with CSS: use style props or className inside <Tailwind>/u,
+  );
+});

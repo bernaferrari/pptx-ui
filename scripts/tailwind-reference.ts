@@ -28,6 +28,7 @@ interface Group {
 const spacing = keys(theme.spacing);
 const sizing = [...keys(theme.sizing), ...spacing];
 const colors = keys(theme.colors);
+const alphaColors = colors.flatMap((color) => keys(theme.opacity).map((alpha) => `${color}/${alpha}`));
 const scaleOf = (prefix: string, scale: readonly string[]) =>
   scale.map((key) => (key === "DEFAULT" ? prefix : `${prefix}-${key}`));
 const each = (prefixes: readonly string[], scale: readonly string[]): Group[] =>
@@ -67,6 +68,7 @@ const groups: Group[] = [
   ),
   ...family("Sizing", each(["w", "h", "min-w", "min-h", "max-w", "max-h"], sizing)),
   ...family("Color", each(["bg", "text", "border", "fill", "stroke"], [...colors, "transparent"])),
+  ...family("Color alpha", each(["bg", "text", "border", "fill", "stroke"], alphaColors)),
   ...family("Typography", [
     ...each(["text"], keys(theme.fontSize)),
     ...each(["font"], [...keys(theme.fontWeight), ...keys(theme.fontFamily)]),
@@ -136,6 +138,7 @@ const NAMED_SCALES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["[spacing scale](#scales)", spacing],
   ["[color tokens](#scales) and `transparent`", [...colors, "transparent"]],
   ["[color tokens](#scales)", colors],
+  ["`{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]`", alphaColors],
 ];
 
 function keyList(row: Row): string {

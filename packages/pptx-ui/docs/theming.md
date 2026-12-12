@@ -48,3 +48,34 @@ import { Tailwind, themeUtilities } from "pptx-ui";
 ```
 
 `themeUtilities` works with any theme, not only one read from shadcn.
+
+## Import a Tailwind v4 theme
+
+If your app keeps its design tokens in a Tailwind v4 `@theme` block, `importTailwindTheme` turns them into utilities for `<Tailwind>`:
+
+```tsx
+import { Deck, Tailwind } from "pptx-ui";
+import { importTailwindTheme } from "pptx-ui/shadcn";
+import css from "./app.css?raw";
+
+const { preset, diagnostics } = importTailwindTheme(css);
+
+<Tailwind config={{ presets: [preset] }}>
+  <Deck id="launch">…</Deck>
+</Tailwind>;
+```
+
+It reads `@theme` blocks (including `@theme inline`) and resolves `var()` references against `:root`:
+
+| Variables                                                          | Utilities                                          |
+| ------------------------------------------------------------------ | -------------------------------------------------- |
+| `--color-*`                                                        | `bg-*`, `text-*`, `border-*`, `fill-*`, `stroke-*` |
+| `--font-*`                                                         | `font-*`, using the first named font in the stack  |
+| `--text-*`, with `--line-height` and `--letter-spacing` companions | `text-*` sizes                                     |
+| `--font-weight-*`, `--leading-*`, `--tracking-*`                   | `font-*`, `leading-*`, `tracking-*`                |
+| `--radius`, `--radius-*`, `--shadow`, `--shadow-*`                 | `rounded-*`, `shadow-*`                            |
+| `--spacing`, `--spacing-*`, `--container-*`                        | padding, gap and inset steps; `w-*` sizes          |
+
+Lengths become points at 0.75 pt per CSS pixel and a 16 px root, so a 1280 px page maps onto a 960 pt slide. Set `pointsPerPixel` or `rootFontSize` to change that. `em` tracking is converted at 16 px text (`trackingFontSize`).
+
+`diagnostics` lists every variable the importer skipped or approximated: breakpoints, animation, blur and other browser-only namespaces; translucent colors (use an opaque color with a `/alpha` modifier); font weights PPTX can't represent; extra shadow layers and spread. The preset's semantic utilities such as `bg-card` stay available, and `@import "tailwindcss"` is not followed, so only the variables in your file are imported. Every imported utility still goes through the presentation-safe allowlist, so a browser-only variant like `md:p-4` still fails.

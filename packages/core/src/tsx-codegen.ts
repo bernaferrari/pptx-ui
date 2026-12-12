@@ -1,4 +1,4 @@
-import { isPrimitiveType } from "./types.js";
+import { isPrimitiveType, TEXT_BEARING_TYPES } from "./types.js";
 import { ENCODED_ELEMENT_KEY, isDeckSpec, type DeckSpec, type DeckSpecNode } from "./deckspec.js";
 
 export interface TsxCodegenDiagnostic {
@@ -28,6 +28,9 @@ const componentNames = Object.freeze({
   chart: "Chart",
   group: "Group",
   connector: "Connector",
+  span: "Span",
+  list: "List",
+  item: "ListItem",
 } as const);
 
 function quote(value: string): string {
@@ -217,7 +220,7 @@ export function generatePrimitiveTsx(document: DeckSpec): GeneratedTsx {
     const content: string[] = [];
     const bound = document.data[id];
     if (bound !== undefined) {
-      if ((node.type !== "text" && node.type !== "notes") || (typeof bound !== "string" && typeof bound !== "number")) {
+      if (!TEXT_BEARING_TYPES.has(node.type) || (typeof bound !== "string" && typeof bound !== "number")) {
         diagnostics.push({
           code: "tsx-codegen/unrepresentable-value",
           message: `Data bound to ${id} is not a text/notes string or number.`,

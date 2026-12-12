@@ -1,6 +1,12 @@
 import { extname } from "node:path";
-import { matchesImageMediaType, readImageFile } from "@pptx-ui/core/image-files";
-import type { CompatibilityProfile } from "@pptx-ui/core";
+import {
+  isRemoteImageSource,
+  matchesImageMediaType,
+  readImageSource,
+  type ImageSourceOptions,
+  type RemoteImagePolicy,
+} from "@pptx-ui/core/image-files";
+import type { CompatibilityProfile, LayoutDeck, LayoutNode } from "@pptx-ui/core";
 
 export interface PreparedImage {
   /** Intrinsic pixel dimensions used to preserve the aspect ratio of the embedded image. */
@@ -106,10 +112,17 @@ function decodeDataUri(source: string): NormalizedImageSource {
   };
 }
 
-async function normalizeImageSource(source: string, cwd: string): Promise<NormalizedImageSource> {
+async function normalizeImageSource(
+  source: string,
+  cwd: string,
+  options: ImageSourceOptions = {},
+): Promise<NormalizedImageSource> {
   if (isDataUri(source)) return decodeDataUri(source);
-  const { bytes, mediaType } = await readImageFile(cwd, source);
-  return { source, manifestSource: source, extension: extname(source).toLowerCase(), mediaType, bytes };
+  const { bytes, mediaType } = await readImageSource(cwd, source, options);
+  const extension = isRemoteImageSource(source)
+    ? (extensionByMediaType[mediaType] ?? "")
+    : extname(source).toLowerCase();
+  return { source, manifestSource: source, extension, mediaType, bytes };
 }
 
 function shouldRasterize(
@@ -243,8 +256,9 @@ export async function prepareImage(
   exportAs: "native" | "safe-raster",
   profile: CompatibilityProfile,
   cwd = process.cwd(),
+  options: ImageSourceOptions = {},
 ): Promise<PreparedImage> {
-  const normalized = await normalizeImageSource(source, cwd);
+  const normalized = await normalizeImageSource(source, cwd, options);
   if (shouldRasterize(normalized.extension, exportAs, profile)) {
     const sharp = await loadSharp(`Converting ${normalized.extension} images to PNG`);
     const { data, info } = await sharp(normalized.bytes)
@@ -284,5 +298,58 @@ export async function prepareImage(
     manifestSource: normalized.manifestSource,
     mediaType: normalized.mediaType,
     data: `data:${normalized.mediaType};base64,${Buffer.from(normalized.bytes).toString("base64")}`,
+  };
+}
+
+/**
+ * Decode an image to a small RGBA thumbnail for contrast lint. Returns
+ * undefined when the image cannot be read or `sharp` is not installed; lint
+ * then reports the contrast as unchecked rather than guessing.
+ */
+export async function readImagePixels(
+  source: string,
+  cwd = process.cwd(),
+  options: ImageSourceOptions = {},
+  maxSide = 96,
+): Promise<{ width: number; height: number; data: Uint8Array } | undefined> {
+  try {
+    const normalized = await normalizeImageSource(source, cwd, options);
+    if (isRiskyImageContainer(normalized.bytes.subarray(0, 16))) return undefined;
+    const sharp = await loadSharp("Reading image pixels for contrast lint");
+    const { data, info } = await sharp(normalized.bytes)
+      .resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return {
+      width: info.width,
+      height: info.height,
+      data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Per-source read options for a deck: the host's remote policy plus each image's own integrity pin. */
+export function imageSourceOptionsFor(
+  deck: LayoutDeck,
+  remoteImages: RemoteImagePolicy | undefined,
+): (source: string) => ImageSourceOptions {
+  const pins = new Map<string, string>();
+  const visit = (nodes: readonly LayoutNode[]) => {
+    for (const node of nodes) {
+      if (node.image?.integrity !== undefined && !pins.has(node.image.src))
+        pins.set(node.image.src, node.image.integrity);
+      visit(node.children);
+    }
+  };
+  for (const slide of deck.slides) visit(slide.nodes);
+  return (source) => {
+    const integrity = pins.get(source);
+    return {
+      ...(remoteImages === undefined ? {} : { remoteImages }),
+      ...(integrity === undefined ? {} : { integrity }),
+    };
   };
 }

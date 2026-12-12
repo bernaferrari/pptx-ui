@@ -176,11 +176,14 @@ primitives, fragments, pure function components, `memo`, `forwardRef`, context
 (`Context.Provider`, React 19 `<Context value={...}>`, `Context.Consumer`,
 `useContext`, `React.use`), initial `useState`/`useReducer`, `useMemo`,
 `useCallback`, `useRef`, and `useId`. Matching `react-dom/server` and
-`react-email`, client effects do not execute during static evaluation; `Suspense`,
-`React.lazy`, class components, portals, HTML host elements, async components,
-and render-phase state updates fail explicitly. Plain element-like objects use
-the lightweight expansion path and cannot run hooks or context. See
-[ADR 0019](decisions/0019-public-react-static-evaluator.md).
+`react-email`, client effects do not execute during static evaluation. Class
+components, portals, HTML host elements and render-phase state updates fail
+explicitly. Async components, `React.lazy` and `Suspense` work through the async
+path (`renderReactTreeAsync`, used by `toPptx` and the CLI): it renders, awaits
+every pending component in parallel and renders again until the tree settles.
+Plain element-like objects use the lightweight expansion path and cannot run
+hooks or context. See [ADR 0019](decisions/0019-public-react-static-evaluator.md)
+and [ADR 0031](decisions/0031-async-react-evaluation.md).
 
 ### Optional source transforms
 

@@ -198,3 +198,10 @@ export function importShadcnTheme(css: string, options: ShadcnThemeOptions = {})
   const theme = { name: `shadcn (${mode})`, colors, radii, ...(Object.keys(fonts).length > 0 ? { fonts } : {}) };
   return { theme, diagnostics };
 }
+
+export {
+  importTailwindTheme,
+  type TailwindThemeDiagnostic,
+  type TailwindThemeImportOptions,
+  type TailwindThemeImportResult,
+} from "./tailwind-theme.js";

@@ -26,7 +26,26 @@ export type {
   SlideHeaderProps,
   StepCardProps,
 } from "./components/index.js";
+/** A list entry in a slide pattern: plain text, or rich content such as `<Strong>` runs. */
+export type PatternListItem = string | { id?: string; level?: number; content: ReactNode };
+export type BulletsSlideProps = Omit<components.BulletsSlideProps, "items"> & { items: readonly PatternListItem[] };
+export type TwoColumnSlideProps = Omit<components.TwoColumnSlideProps, "left" | "right"> & {
+  left: ReactNode;
+  right: ReactNode;
+};
+export type ImageTextSlideProps = Omit<components.ImageTextSlideProps, "body"> & {
+  body?: string | readonly PatternListItem[];
+};
+export type ComparisonSide = Omit<components.ComparisonSide, "items"> & { items: readonly PatternListItem[] };
+export type ComparisonSlideProps = Omit<components.ComparisonSlideProps, "left" | "right"> & {
+  left: ComparisonSide;
+  right: ComparisonSide;
+};
 export type {
+  AgendaSlideProps,
+  QuoteSlideProps,
+  SectionSlideProps,
+  TitleSlideProps,
   EvidenceGapContributionSlideProps,
   HeroSlideProps,
   MetricGridSlideProps,
@@ -82,3 +101,88 @@ export const EvidenceGapContributionSlide = reactComponent<components.EvidenceGa
 export const Flowchart = reactComponent<components.FlowchartProps>("Flowchart", components.Flowchart);
 export type { FlowchartEdge, FlowchartNode, FlowchartProps, FlowchartTone } from "./components/index.js";
 export type { PatternFooter } from "./components/index.js";
+
+export const TitleSlide = reactComponent<components.TitleSlideProps>("TitleSlide", components.TitleSlide);
+export const SectionSlide = reactComponent<components.SectionSlideProps>("SectionSlide", components.SectionSlide);
+export const AgendaSlide = reactComponent<components.AgendaSlideProps>("AgendaSlide", components.AgendaSlide);
+export const BulletsSlide = reactComponent<BulletsSlideProps>("BulletsSlide", (props) =>
+  components.BulletsSlide(props as unknown as components.BulletsSlideProps),
+);
+export const TwoColumnSlide = reactComponent<TwoColumnSlideProps>("TwoColumnSlide", (props) =>
+  components.TwoColumnSlide(props as unknown as components.TwoColumnSlideProps),
+);
+export const ImageTextSlide = reactComponent<ImageTextSlideProps>("ImageTextSlide", (props) =>
+  components.ImageTextSlide(props as unknown as components.ImageTextSlideProps),
+);
+export const ComparisonSlide = reactComponent<ComparisonSlideProps>("ComparisonSlide", (props) =>
+  components.ComparisonSlide(props as unknown as components.ComparisonSlideProps),
+);
+export const QuoteSlide = reactComponent<components.QuoteSlideProps>("QuoteSlide", components.QuoteSlide);
+export type SplitProps = ReactChildren<components.SplitProps>;
+export const Split = reactComponent<SplitProps>("Split", (props) =>
+  components.Split(props as unknown as components.SplitProps),
+);
+export type CenterProps = ReactChildren<components.CenterProps>;
+export const Center = reactComponent<CenterProps>("Center", (props) =>
+  components.Center(props as unknown as components.CenterProps),
+);
+export type InsetProps = ReactChildren<components.InsetProps>;
+export const Inset = reactComponent<InsetProps>("Inset", (props) =>
+  components.Inset(props as unknown as components.InsetProps),
+);
+export type ClusterProps = ReactChildren<components.ClusterProps>;
+export const Cluster = reactComponent<ClusterProps>("Cluster", (props) =>
+  components.Cluster(props as unknown as components.ClusterProps),
+);
+export type AspectRatioProps = ReactChildren<components.AspectRatioProps>;
+export const AspectRatio = reactComponent<AspectRatioProps>("AspectRatio", (props) =>
+  components.AspectRatio(props as unknown as components.AspectRatioProps),
+);
+export type EyebrowProps = ReactChildren<components.EyebrowProps>;
+export const Eyebrow = reactComponent<EyebrowProps>("Eyebrow", (props) =>
+  components.Eyebrow(props as unknown as components.EyebrowProps),
+);
+export type HeadingProps = ReactChildren<components.HeadingProps>;
+export const Heading = reactComponent<HeadingProps>("Heading", (props) =>
+  components.Heading(props as unknown as components.HeadingProps),
+);
+export type ParagraphProps = ReactChildren<components.ParagraphProps>;
+export const Paragraph = reactComponent<ParagraphProps>("Paragraph", (props) =>
+  components.Paragraph(props as unknown as components.ParagraphProps),
+);
+export type { SpacerProps } from "./components/index.js";
+export const Spacer = reactComponent<components.SpacerProps>("Spacer", components.Spacer);
+export type { KpiProps } from "./components/index.js";
+export const Kpi = reactComponent<components.KpiProps>("Kpi", components.Kpi);
+export type { ProgressBarProps } from "./components/index.js";
+export const ProgressBar = reactComponent<components.ProgressBarProps>("ProgressBar", components.ProgressBar);
+export type { IconProps } from "./components/index.js";
+export const Icon = reactComponent<components.IconProps>("Icon", components.Icon);
+export type CalloutProps = ReactChildren<components.CalloutProps>;
+export const Callout = reactComponent<CalloutProps>("Callout", (props) =>
+  components.Callout(props as unknown as components.CalloutProps),
+);
+export type FootnoteProps = ReactChildren<components.FootnoteProps>;
+export const Footnote = reactComponent<FootnoteProps>("Footnote", (props) =>
+  components.Footnote(props as unknown as components.FootnoteProps),
+);
+export type { TimelineProps } from "./components/index.js";
+export const Timeline = reactComponent<components.TimelineProps>("Timeline", components.Timeline);
+export type { RoadmapProps } from "./components/index.js";
+export const Roadmap = reactComponent<components.RoadmapProps>("Roadmap", components.Roadmap);
+export type { ComparisonTableProps } from "./components/index.js";
+export const ComparisonTable = reactComponent<components.ComparisonTableProps>(
+  "ComparisonTable",
+  components.ComparisonTable,
+);
+export type { GanttProps } from "./components/index.js";
+export const Gantt = reactComponent<components.GanttProps>("Gantt", components.Gantt);
+export type { OrgChartProps } from "./components/index.js";
+export const OrgChart = reactComponent<components.OrgChartProps>("OrgChart", components.OrgChart);
+export type { FunnelProps } from "./components/index.js";
+export const Funnel = reactComponent<components.FunnelProps>("Funnel", components.Funnel);
+export type { WaterfallChartProps } from "./components/index.js";
+export const WaterfallChart = reactComponent<components.WaterfallChartProps>(
+  "WaterfallChart",
+  components.WaterfallChart,
+);

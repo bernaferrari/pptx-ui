@@ -9,7 +9,7 @@ import { PPTX_UI_ELEMENT } from "@pptx-ui/core";
 import { loadDeckModule, startDevServer } from "@pptx-ui/cli";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const helloTsx = resolve(root, "examples/hello/deck.tsx");
+const helloTsx = resolve(root, "examples/semantic-jsx/deck.tsx");
 const bin = resolve(root, "packages/cli/dist/bin.js");
 
 test("loadDeckModule compiles a source .tsx deck through the JSX runtime", async () => {

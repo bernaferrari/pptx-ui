@@ -78,3 +78,70 @@ jobs:
 
       - name: Security audit
         run: pnpm security:audit
+
+  consumer-node-22:
+    # The published packages declare Node 22.15+. Build and pack them with the
+    # repository toolchain, then install and use them on the oldest supported line.
+    name: packed packages on Node 22
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Build and pack the public packages
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          mkdir -p "$RUNNER_TEMP/packed"
+          for package in core react pptx-ui cli mcp create; do
+            pnpm --dir "packages/$package" pack --pack-destination "$RUNNER_TEMP/packed"
+          done
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install the packed packages and build a deck on Node 22
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --version
+          mkdir consumer && cd consumer
+          npm init -y > /dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund react@19 react-dom@19 "$RUNNER_TEMP"/packed/*.tgz
+          cat > deck.tsx <<'DECK'
+          import { Deck, List, ListItem, Slide, Strong, Text } from "pptx-ui";
+
+          async function Revenue() {
+            const total = await Promise.resolve("$4.2M");
+            return <Text id="revenue" role="title">Revenue <Strong>{total}</Strong></Text>;
+          }
+
+          export default (
+            <Deck id="node-22" title="Node 22">
+              <Slide id="summary" title="Summary">
+                <Revenue />
+                <List id="notes">
+                  <ListItem>Built on Node 22</ListItem>
+                </List>
+              </Slide>
+            </Deck>
+          );
+          DECK
+          npx --no-install pptx-ui build deck.tsx --out dist
+          test -s dist/deck.pptx
+          cat > render.mjs <<'SCRIPT'
+          import { createElement as h } from "react";
+          import { Deck, Slide, Text, toPptx } from "pptx-ui";
+          const bytes = await toPptx(h(Deck, { id: "api" }, h(Slide, { id: "s", title: "API" }, h(Text, { id: "t" }, "Hello"))));
+          if (bytes.byteLength < 1000) throw new Error("toPptx returned an empty package.");
+          console.log(`toPptx wrote ${bytes.byteLength} bytes on Node ${process.version}`);
+          SCRIPT
+          node render.mjs

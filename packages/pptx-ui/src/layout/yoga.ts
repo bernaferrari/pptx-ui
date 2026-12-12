@@ -14,7 +14,7 @@ import {
 import type { Yoga as YogaModule, YogaConfig, YogaNode } from "yoga-layout/load";
 import { resolveSlideConnectors } from "./connectors.js";
 import { decorateLayoutNode } from "./decorate.js";
-import { layoutBorder, resolveTextVisuals, transformText } from "./style.js";
+import { layoutBorder, resolveTextVisuals, textMeasureRequest } from "./style.js";
 
 interface YogaRecord {
   node: NormalizedNode;
@@ -176,27 +176,13 @@ export class YogaLayoutEngine implements LayoutEngine {
 
     if (node.type === "text") {
       const visuals = resolveTextVisuals(node);
-      const text = transformText(node.text ?? "", visuals.textTransform);
       yogaNode.setMeasureFunc((width: number, widthMode: number, height: number, heightMode: number) => {
-        const measured = textMeasurer.measure({
-          textWrap: visuals.textWrap,
-          text,
-          ...(widthMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { width }),
-          ...(heightMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { height }),
-          ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
-          style: {
-            fontFamily: visuals.fontFamily,
-            fontSize: visuals.fontSize,
-            minFontSize: visuals.minFontSize,
-            fontWeight: visuals.fontWeight,
-            italic: visuals.italic,
-            lineHeight: visuals.lineHeight,
-            letterSpacing: visuals.letterSpacing,
-            overflow: visuals.overflow,
-            horizontalSafety: node.theme.textMetrics.horizontalSafety,
-            verticalSafety: node.theme.textMetrics.verticalSafety,
-          },
-        });
+        const measured = textMeasurer.measure(
+          textMeasureRequest(node, visuals, textMeasurer, {
+            ...(widthMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { width }),
+            ...(heightMode === enumValue(Yoga, "MEASURE_MODE_UNDEFINED") ? {} : { height }),
+          }),
+        );
         return { width: measured.width, height: measured.height };
       });
     }

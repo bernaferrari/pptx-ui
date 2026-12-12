@@ -1,8 +1,18 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { token } from "@pptx-ui/core";
-import { Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/core/jsx";
-import { Card, CardContent, CardDescription, CardTitle, Flowchart, SlideHeader } from "pptx-ui/components";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardTitle,
+  Column,
+  Deck,
+  Flowchart,
+  Row,
+  Shape,
+  Slide,
+  SlideHeader,
+  Text,
+  token,
+} from "pptx-ui";
 import { zincTheme } from "../../themes/zinc.ts";
 
 const rounds = [
@@ -12,7 +22,7 @@ const rounds = [
     months: [0, 1],
     name: "Spring round",
     detail: "Any community arts project.",
-    fill: "2A9D90",
+    fill: "#2A9D90",
   },
   {
     id: "summer",
@@ -20,7 +30,7 @@ const rounds = [
     months: [3, 4],
     name: "Summer round",
     detail: "Outdoor events and festivals.",
-    fill: "E8C468",
+    fill: "#E8C468",
   },
   {
     id: "autumn",
@@ -28,7 +38,7 @@ const rounds = [
     months: [8, 9],
     name: "Autumn round",
     detail: "School partnerships only.",
-    fill: "E76E50",
+    fill: "#E76E50",
   },
 ] as const;
 
@@ -91,7 +101,7 @@ export const deck = (
                 flexGrow: 1,
                 flexBasis: 0,
                 fontSize: 13,
-                fontWeight: roundIn(index) ? "bold" : "normal",
+                fontWeight: roundIn(index) ? 700 : 400,
                 color: roundIn(index) ? token("colors.foreground") : token("colors.mutedForeground"),
               }}
             >
@@ -104,7 +114,7 @@ export const deck = (
             <Shape
               id={`timeline-deck--track-${index + 1}`}
               kind="roundRect"
-              fill={roundIn(index)?.fill ?? "F4F4F5"}
+              fill={roundIn(index)?.fill ?? "#F4F4F5"}
               style={{ flexGrow: 1, flexBasis: 0, height: 12, borderRadius: 6 }}
             />
           ))}
@@ -141,4 +151,4 @@ export const deck = (
       </Row>
     </Slide>
   </Deck>
-) as RawElement;
+);

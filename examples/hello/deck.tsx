@@ -1,5 +1,4 @@
-/** @jsxImportSource @pptx-ui/core */
-import { Deck, Slide, Text } from "@pptx-ui/core/jsx";
+import { Deck, Slide, Text } from "pptx-ui";
 
 export const deck = (
   <Deck id="hello" title="Hello" layout="wide">

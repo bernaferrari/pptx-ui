@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "swiss-template",
+  "title": "Takt 60",
+  "description": "A kitchen timer in six views, from the minute marks on its dial to the finishes on its case.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/swiss-deck/deck.tsx",
+      "target": "templates/swiss.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Swiss",
+    "group": "Design"
+  }
+}

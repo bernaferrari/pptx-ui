@@ -3,7 +3,7 @@ import { token, type ColorValue, type RawChild, type RawElement, type ThemeOverr
 import { Box, Column, Connector, Row, Shape, Slide, Text, ThemeProvider } from "@pptx-ui/core/jsx";
 import { assertContentBudget, renderWithinBudget, type ContentBudget, type ContentBudgetOptions } from "./budget.js";
 import { CodeBlock, Mark, MetricCard, Pill, SlideFooter, SlideHeader, StepCard, Surface } from "./primitives.js";
-import { metricGridPattern, patternRole } from "./target-composition.js";
+import { metricGridPattern, patternRole } from "./pattern-metadata.js";
 
 const heroBudget: ContentBudget = {
   title: { maxCharacters: 78, maxWords: 12, maxLines: 2 },

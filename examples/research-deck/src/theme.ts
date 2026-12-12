@@ -1,12 +1,18 @@
 import { createBrandTheme } from "pptx-ui/components";
 
-/** This deck's theme: light gray paper, navy ink and a teal primary. */
+// The same inks drive the artwork, the chart series and the type specimens.
+export const ink = "#19172A";
+export const paper = "#FAF6EB";
+export const iris = "#6046D8";
+export const lilac = "#C5B7FF";
+export const coral = "#FF6846";
+export const gold = "#FFD067";
 export const researchTheme = createBrandTheme({
-  name: "Research Teal",
-  primary: "176B68",
-  accent: "6657D9",
-  background: "F6F8FA",
-  foreground: "142638",
-  fontFamily: "Liberation Sans",
-  slidePadding: 40,
+  name: "Afterglow",
+  primary: iris,
+  accent: coral,
+  background: paper,
+  foreground: ink,
+  fontFamily: "Arial",
+  slidePadding: 48,
 });

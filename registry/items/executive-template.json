@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "executive-template",
+  "title": "The second bakery",
+  "description": "Take a bakery expansion proposal to the board with a financial comparison and a decision.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/executive-deck/deck.tsx",
+      "target": "templates/executive.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Executive",
+    "group": "Business"
+  }
+}

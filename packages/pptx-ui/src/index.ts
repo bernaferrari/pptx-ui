@@ -48,10 +48,18 @@ export async function toHtml(input: PresentationInput, options: ToHtmlOptions = 
  * when `{ html: true }` is passed. Mirrors React Email's `render()` ergonomics.
  */
 export function render(input: PresentationInput, options: RenderHtmlPreviewOptions): Promise<string>;
-export function render(input: PresentationInput, options?: ToPptxOptions): Promise<Uint8Array<ArrayBuffer>>;
 export function render(
   input: PresentationInput,
-  options: ToPptxOptions | RenderHtmlPreviewOptions = {},
+  options?: ToPptxOptions & { readonly html?: false },
+): Promise<Uint8Array<ArrayBuffer>>;
+/** A runtime format switch requires checking the result before using it as bytes or text. */
+export function render(
+  input: PresentationInput,
+  options: ToHtmlOptions & { readonly html?: boolean },
+): Promise<Uint8Array<ArrayBuffer> | string>;
+export function render(
+  input: PresentationInput,
+  options: ToHtmlOptions & { readonly html?: boolean } = {},
 ): Promise<Uint8Array<ArrayBuffer> | string> {
   if ("html" in options && options.html === true) return toHtml(input, options);
   return toPptx(input, options);

@@ -49,10 +49,10 @@
     "create-pptx-ui": "workspace:*",
     "import-meta-resolve": "4.2.0",
     "pptx-ui": "workspace:*",
-    "typescript": "7.1.1-rc",
+    "typescript": "^7.1.1-rc",
     "yoga-layout": "^3.2.1"
   },
   "engines": {
-    "node": ">=24.15"
+    "node": ">=22.15"
   }
 }

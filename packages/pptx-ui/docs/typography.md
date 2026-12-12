@@ -14,14 +14,14 @@ Start with the job the text does. A role chooses its family, size, weight, line 
 
 ## Theme a slide
 
-Save this as `proof.tsx` and run `pptx-ui build proof.tsx --out dist --name proof --strict`. All four text boxes remain editable.
+Save this as `proof.tsx` and run `pptx-ui build proof.tsx --out dist --name proof`. All four text boxes remain editable.
 
 ```tsx
 import { Deck, Slide, Text, defineTheme, token } from "pptx-ui";
 
 const press = defineTheme({
   name: "Proof sheet",
-  colors: { background: "F8F4EB", foreground: "292823", primaryInk: "923D27" },
+  colors: { background: "#F8F4EB", foreground: "#292823", primaryInk: "#923D27" },
   fonts: { display: "Georgia", serif: "Georgia" },
   typography: {
     title: { fontSize: 52, minFontSize: 48, fontWeight: 400 },
@@ -59,6 +59,6 @@ In plain JavaScript, import `defineTheme`, `token`, and the constructors from `p
 
 - `fontSize`, `minFontSize` and `letterSpacing` use points. `lineHeight` is a multiplier. A 20 pt role with a line height of 1.25 has 25 pt leading.
 - For a short paragraph or headline that ends with one stranded word, set `textWrap: "balance"` on the role or text style (`text-balance` in Tailwind). It redistributes words within the existing line count and preserves explicit newlines. The default `"wrap"` fills each line in order.
-- With `overflow: "shrink"`, set a legible `minFontSize`. A strict build fails if the text still overflows at that size. For a fixed type size, use `overflow: "error"` and give the text enough room. When reducing a role's size below its inherited minimum, set both values together.
+- With `overflow: "shrink"`, set a legible `minFontSize`. The build fails if the text still overflows at that size. For a fixed type size, use `overflow: "error"` and give the text enough room. When reducing a role's size below its inherited minimum, set both values together.
 - Skia checks fonts on the build machine and measures installed families by name. Explicit measurement aliases take precedence. Inspect `font/missing` and `font/substituted` diagnostics for fallback choices. PowerPoint stores the requested family name. Install the face on the viewing machine for the closest result.
 - Native PowerPoint text uses regular and bold runs. Weights of 600 and above export as bold. Choose 400 and 700 when you need the weight distinction to carry across viewers.

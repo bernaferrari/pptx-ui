@@ -2,7 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { DeckSpec, Diagnostic } from "@pptx-ui/core";
-import type { StudioTarget } from "@pptx-ui/core/studio";
+import type { StudioTarget } from "pptx-ui/studio-protocol";
 import { renderPresentationRun, type PresentationRunArtifact } from "pptx-ui/studio";
 
 interface StudioRenderWorkerInput {

@@ -9,7 +9,7 @@ import {
   type StudioCompileFailure,
   type StudioCompileRequest,
   type StudioOwnedPptxImportResponse,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import type { readOwnedPptx } from "pptx-ui/studio";
 
 export const MEBIBYTE = 1024 * 1024;

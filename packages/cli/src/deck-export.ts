@@ -11,11 +11,15 @@ export async function importDeckExport(absolute: string, cacheBust: string): Pro
   if (isDeckSpec(candidate)) return fromDeckSpec(candidate);
   if (isRawElement(candidate)) return candidate;
   try {
-    const { renderReactTree } = await import("pptx-ui");
-    return renderReactTree(candidate);
+    const { renderReactTreeAsync } = await import("@pptx-ui/react");
+    return await renderReactTreeAsync(candidate);
   } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const evaluated = reason.startsWith("Unable to evaluate React presentation.");
     throw new Error(
-      `Deck module ${absolute} must export a React or semantic PPTX UI <Deck>, or DeckSpec, as \`deck\` or default.`,
+      evaluated
+        ? reason
+        : `Deck module ${absolute} must export a React or semantic PPTX UI <Deck>, or DeckSpec, as \`deck\` or default. ${reason}`,
       { cause: error },
     );
   }

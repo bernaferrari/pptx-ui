@@ -1,4 +1,4 @@
-import type { StudioArtifactDescriptor, StudioArtifactKind } from "@pptx-ui/core/studio";
+import type { StudioArtifactDescriptor, StudioArtifactKind } from "pptx-ui/studio-protocol";
 import type { StudioClient } from "./client";
 
 export const artifactLabels: Readonly<Record<StudioArtifactKind, string>> = Object.freeze({

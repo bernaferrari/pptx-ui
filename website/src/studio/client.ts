@@ -14,7 +14,7 @@ import {
   type StudioTemplateExportResponse,
   type StudioTemplateInspectResponse,
   type StudioTarget,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 
 export interface StudioClientOptions {
   readonly basePath?: string;

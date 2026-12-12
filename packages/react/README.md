@@ -24,10 +24,34 @@ supported contract is:
 
 Matching standard React static rendering (like `react-email`), client-only
 effects (`useEffect`, `useLayoutEffect`, `useInsertionEffect`) do not execute
-during presentation evaluation. Class components, `Suspense`, `React.lazy`,
-async components, portals, HTML host elements (`<br>`, `<div>`, etc.), and
-render-phase state updates fail explicitly. Fetch data before constructing the
-presentation and pass the result as ordinary props.
+during presentation evaluation. Class components, portals, HTML host elements
+(`<br>`, `<div>`, etc.), and render-phase state updates fail explicitly.
+
+## Async components
+
+`renderReactTreeAsync()` and `renderReactDeckAsync()` also evaluate async
+components, `React.lazy` and components that suspend by throwing a promise:
+
+```tsx
+async function RevenueSlide() {
+  const revenue = await loadRevenue();
+  return (
+    <Slide id="revenue" title="Revenue">
+      <Text id="revenue-total" role="title">
+        {revenue.total}
+      </Text>
+    </Slide>
+  );
+}
+```
+
+Sibling async components load in parallel, and each one runs once. Nested
+async components settle level by level. `<Suspense>` renders its children; the
+fallback never reaches the deck, because evaluation waits for all data. A
+rejected load fails the build with its original message. `toPptx()`,
+`renderPresentation()`, `compilePresentation()` and the CLI use the async path,
+so async components work there without extra setup. The synchronous
+`renderReactTree()` rejects them with an error naming the async entry points.
 
 The CLI uses `@pptx-ui/react/jsx-dev-runtime` to capture the source location
 supplied by the TypeScript JSX transform. If your own toolchain needs file and

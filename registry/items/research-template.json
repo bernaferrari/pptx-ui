@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "research-template",
+  "title": "Reef at dusk",
+  "description": "Present a reef survey, its method, results and limitations with editable scientific figures.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/research-deck/deck.tsx",
+      "target": "templates/research.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Research",
+    "group": "Reports"
+  }
+}

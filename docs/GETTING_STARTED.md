@@ -4,7 +4,7 @@ Build an editable PowerPoint from a React component or a plain JavaScript functi
 
 ## Add slides to an existing React app
 
-Use Node 24.15+ (24.x) or Node 26+, React 18 or 19 (with `react-dom`), and pnpm 12.25.1.
+Your app needs Node 22.15 or newer and React 18 or 19 (with `react-dom`). Packing the libraries from a checkout needs the repository toolchain: Node 24.15+ (24.x) or 26+, and pnpm 12.25.1.
 During the alpha, build the npm packages from a checkout once. From the checkout,
 set the path to your application and pack the libraries into its vendor directory.
 
@@ -38,7 +38,7 @@ export default (
 ```
 
 ```sh
-npm exec -- pptx-ui build report.tsx --out dist --strict
+npm exec -- pptx-ui build report.tsx --out dist
 npm exec -- pptx-ui preview report.tsx
 ```
 
@@ -54,7 +54,7 @@ During the alpha, run these commands from a checkout of PPTX UI. Install the Nod
 pnpm install --frozen-lockfile
 pnpm build
 cp packages/pptx-ui/docs/illustration.tsx rhythm.tsx
-pnpm exec pptx-ui build rhythm.tsx --out dist --name rhythm --strict
+pnpm exec pptx-ui build rhythm.tsx --out dist --name rhythm
 ```
 
 Open `dist/rhythm.pptx` and select a drumstick or a beat label. Both are editable. The same directory contains the HTML preview, diagnostics and a manifest of the exported objects.

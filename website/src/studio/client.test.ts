@@ -3,7 +3,7 @@ import {
   TEMPLATE_BINDING_SCHEMA_VERSION,
   type StudioCompileSuccess,
   type StudioTemplateInspectSuccess,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import { describe, expect, it, vi } from "vitest";
 import { createStudioClient, StudioClientError } from "./client";
 import { createSetTextPatch } from "./patches";

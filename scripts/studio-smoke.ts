@@ -1,13 +1,13 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { startStudioServer } from "@pptx-ui/cli";
-import { studioStarterDeckSpec } from "pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import { applyDeckPatch, fromDeckSpec } from "@pptx-ui/core";
-import { isStudioCompileResponse } from "@pptx-ui/core/studio";
+import { isStudioCompileResponse } from "pptx-ui/studio-protocol";
 
 type Server = Awaited<ReturnType<typeof startStudioServer>>;
 import type { DeckSpec } from "@pptx-ui/core";
-import type { StudioCompileSuccess, StudioTarget, StudioArtifactKind } from "@pptx-ui/core/studio";
+import type { StudioCompileSuccess, StudioTarget, StudioArtifactKind } from "pptx-ui/studio-protocol";
 
 const origin = "http://studio-smoke.local";
 const targets = ["wide", "standard", "portrait"] as const;

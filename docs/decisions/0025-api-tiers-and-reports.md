@@ -33,6 +33,13 @@ change to a public name showed up in review only if someone noticed it.
   name the built module exports at runtime. The last check keeps the
   declaration parser honest.
 
+- `api/stable-declarations.api.md` records the emitted declarations reachable
+  from stable entry points, once per file. This catches signature, overload
+  and property changes even when the exported names stay the same. It also
+  records supporting declarations, so a diff requires review and does not
+  automatically mean an incompatible change. External packages stay outside
+  this snapshot. Browser and Node entry points must remain mutually assignable.
+
 ## Consequences
 
 - Adding, renaming or removing a public name requires running

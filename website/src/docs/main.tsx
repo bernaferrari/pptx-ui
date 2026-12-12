@@ -77,6 +77,31 @@ async function loadDoc({ request }: LoaderFunctionArgs) {
   return entry ? (await entry.load()).default : null;
 }
 
+/** Compiled slides are 960 × 540 pt. The sandboxed frame runs no script and loads nothing remote. */
+const previewHead = `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<style>*{box-sizing:border-box}body{margin:0;overflow:hidden}.slide{position:absolute;inset:0;overflow:hidden}
+.node-table table{width:100%;height:100%;border-collapse:collapse}
+.node-table th,.node-table td{padding:7px 12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+.debug-label{display:none}.node-chart{background:transparent}</style>`;
+
+function SlidePreview({ html, title }: { html: string; title: string }) {
+  return (
+    <figure className="docs-slide-preview">
+      <div className="docs-slide-stage">
+        <iframe
+          title={`${title} example, as exported`}
+          sandbox=""
+          width={960}
+          height={540}
+          srcDoc={previewHead + html}
+        />
+      </div>
+      <figcaption>The slide this code exports, rendered by the compiler when the docs were built.</figcaption>
+    </figure>
+  );
+}
+
 function Documentation() {
   const page = useLoaderData<typeof loadDoc>();
   return (
@@ -96,6 +121,7 @@ function Documentation() {
             {page?.example && (
               <>
                 <h2 id="example">Example</h2>
+                {page.preview && <SlidePreview html={page.preview} title={page.title} />}
                 <CodeBlock title="deck.tsx">
                   <Pre className="px-4">
                     <code>{page.example}</code>

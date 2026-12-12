@@ -14,7 +14,7 @@ function findNode(nodes, id) {
   return undefined;
 }
 
-test("normalization skips explicit IDs when allocating generated IDs", () => {
+test("generated IDs are scoped to the slide and never collide with explicit IDs", () => {
   const normalized = normalizeDeck(
     Deck({
       id: "collision-deck",
@@ -34,11 +34,11 @@ test("normalization skips explicit IDs when allocating generated IDs", () => {
 
   assert.deepEqual(
     normalized.slides[0].nodes.filter((node) => node.type === "text").map((node) => node.id),
-    ["text-1", "text-2", "text-3"],
+    ["text-1", "collision-slide/text-1", "collision-slide/text-2"],
   );
   assert.deepEqual(
     normalized.slides[0].nodes.filter((node) => node.type === "shape").map((node) => node.id),
-    ["shape-2", "shape-1", "shape-3"],
+    ["shape-2", "collision-slide/shape-1", "collision-slide/shape-2"],
   );
   assert.equal(new Set(normalized.slides[0].nodes.map((node) => node.id)).size, 6);
 });
@@ -164,4 +164,81 @@ test("brand themes derive accessible neutral copy and presentation-specific ink 
   assert.equal(minimalDark.colors.background, "081423");
   assert.ok(colorContrastRatio(minimalDark.colors.foreground, minimalDark.colors.background) >= 6.99);
   assert.ok(colorContrastRatio(minimalDark.colors.primaryInk, minimalDark.colors.card) >= 4.49);
+});
+
+test("a Grid without a set height takes its content height in both engines and runtimes", async () => {
+  const { YogaLayoutEngine } = await import("pptx-ui/layout");
+  const {
+    Deck: ReactDeck,
+    Grid: ReactGrid,
+    Slide: ReactSlide,
+    Text: ReactText,
+    renderReactTree,
+  } = await import("@pptx-ui/react");
+  const { createElement: h } = await import("react");
+  const semantic = Deck({
+    children: Slide({
+      style: { justifyContent: "center" },
+      children: Grid({
+        id: "grid",
+        columns: 2,
+        children: [Text({ id: "a", children: "North" }), Text({ id: "b", children: "South" })],
+      }),
+    }),
+  });
+  const react = renderReactTree(
+    h(
+      ReactDeck,
+      null,
+      h(
+        ReactSlide,
+        { style: { justifyContent: "center" } },
+        h(
+          ReactGrid,
+          { id: "grid", columns: 2 },
+          h(ReactText, { id: "a" }, "North"),
+          h(ReactText, { id: "b" }, "South"),
+        ),
+      ),
+    ),
+  );
+  for (const source of [semantic, react]) {
+    for (const layoutEngine of [new StaticLayoutEngine(), await YogaLayoutEngine.create()]) {
+      const result = compile(source, { layoutEngine, textMeasurer: new HeuristicTextMeasurer() });
+      const grid = findNode(result.deck.slides[0].nodes, "grid");
+      assert.ok(grid.frame.height > 10, `${layoutEngine.name}: grid height ${grid.frame.height}`);
+      assert.deepEqual(
+        result.diagnostics.filter((d) => d.code === "text/overflow"),
+        [],
+      );
+    }
+  }
+});
+
+test("generated IDs are scoped to the nearest explicit ancestor and stay stable when other regions change", () => {
+  const deck = (extra) =>
+    Deck({
+      id: "scoped-deck",
+      children: [
+        Slide({ id: "intro", children: [...extra, Text({ children: "Hello" })] }),
+        Slide({
+          children: [
+            Box({ id: "pricing", children: [Text({ children: "Basic" }), Text({ children: "Pro" })] }),
+            Box({ children: Text({ children: "Footnote" }) }),
+          ],
+        }),
+      ],
+    });
+  const ids = (normalized) =>
+    normalized.slides.map((slide) => [
+      slide.id,
+      ...slide.nodes.flatMap((node) => [node.id, ...(node.children ?? []).map((child) => child.id)]),
+    ]);
+  const before = ids(normalizeDeck(deck([])));
+  assert.deepEqual(before, [
+    ["intro", "intro/text-1"],
+    ["slide-1", "pricing", "pricing/text-1", "pricing/text-2", "slide-1/box-1", "slide-1/text-1"],
+  ]);
+  const after = ids(normalizeDeck(deck([Text({ children: "Inserted" }), Text({ children: "Inserted too" })])));
+  assert.deepEqual(after[1], before[1], "Edits on another slide must not renumber this one.");
 });

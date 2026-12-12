@@ -1,5 +1,6 @@
 import { decodePropValue, encodePropValue, fromDeckSpec, isDeckSpec, toDeckSpec } from "./deckspec.js";
 import { computeDeckRevision } from "./revision.js";
+import { pascalType } from "./diagnostics.js";
 import {
   PPTX_UI_ELEMENT,
   isPrimitiveType,
@@ -409,8 +410,11 @@ function applyOne(
   if (!location) throw new Error(`Patch target not found: ${operation.targetId}`);
 
   if (operation.type === "set-text") {
-    if (location.element.type !== "text") {
-      throw new Error(`set-text requires a <Text> target; ${operation.targetId} is <${location.element.type}>.`);
+    const type = location.element.type;
+    if (type !== "text" && type !== "span" && type !== "item") {
+      throw new Error(
+        `set-text requires a <Text>, <Span> or <ListItem> target; ${operation.targetId} is <${pascalType(type)}>.`,
+      );
     }
     const [previous] = location.element.children;
     const inverse: DeckOperation =

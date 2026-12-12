@@ -181,6 +181,14 @@ test("viewer matrix: fixture PPTX is repeatable; LibreOffice and PowerPoint are 
 });
 
 test("viewer matrix: Keynote leg validates report structure or skips honestly", async (t) => {
+  // Driving a desktop app takes up to a minute and needs an Automation grant, so the
+  // unit suite only runs this leg on request. CI evidence comes from
+  // `node scripts/viewer-matrix.ts --require=keynote-macos`.
+  const requireKeynote = process.env.PPTX_UI_REQUIRE_KEYNOTE === "1";
+  if (!requireKeynote && process.env.PPTX_UI_VIEWERS !== "1") {
+    t.skip("Set PPTX_UI_VIEWERS=1 (or PPTX_UI_REQUIRE_KEYNOTE=1) to drive Keynote from the test suite.");
+    return;
+  }
   const { buildViewerMatrixReport, keynoteAvailability, keynoteProbe, renderViewerFixture } =
     await import("./helpers/viewer-probes.ts");
   const availability = keynoteAvailability();
@@ -220,7 +228,7 @@ test("viewer matrix: Keynote leg validates report structure or skips honestly", 
     assert.fail(record.detail);
   }
   if (record.status !== "verified") {
-    if (process.env.PPTX_UI_REQUIRE_KEYNOTE === "1") assert.fail(record.detail);
+    if (requireKeynote) assert.fail(record.detail);
     t.skip(`Keynote did not verify this fixture: ${record.detail}`);
   }
 });

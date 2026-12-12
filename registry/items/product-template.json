@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "product-template",
+  "title": "Shoal",
+  "description": "Launch a fieldwork planning app with interface mockups you can edit in PowerPoint.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/product-deck/deck.tsx",
+      "target": "templates/product.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Product",
+    "group": "Business"
+  }
+}

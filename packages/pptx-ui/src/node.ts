@@ -11,6 +11,7 @@ import {
 import { renderHtml } from "./render-html/index.js";
 import { renderPptx, type EmbeddedPptxSourceOptions, type PptxRenderResult } from "./render-pptx/index.js";
 import { createLayoutSnapshot } from "@pptx-ui/core";
+import type { RemoteImagePolicy } from "@pptx-ui/core/image-files";
 
 export { readGuide, type GuideTopic } from "./guide.js";
 
@@ -20,6 +21,8 @@ export interface RenderPresentationOptions {
   readonly diagnosticsPath?: string | false;
   readonly layoutSnapshotPath?: string | false;
   readonly cwd?: string;
+  /** Hosts `https:` images may be downloaded from. Without it, remote images fail the export. */
+  readonly remoteImages?: RemoteImagePolicy;
   readonly layout?: LayoutSelection;
   readonly text?: TextSelection;
   readonly strict?: boolean;
@@ -64,6 +67,7 @@ export async function renderPresentation(
   const pptx = await renderPptx(compiled.deck, {
     outputPath,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    ...(options.remoteImages === undefined ? {} : { remoteImages: options.remoteImages }),
     compression: options.compression ?? true,
     writeManifest: options.writeManifest ?? true,
     ...(options.embeddedSource === undefined ? {} : { embeddedSource: options.embeddedSource }),
@@ -115,4 +119,22 @@ export async function renderPresentation(
     ...(diagnosticsPath === undefined ? {} : { diagnosticsPath }),
     ...(layoutSnapshotPath === undefined ? {} : { layoutSnapshotPath }),
   };
+}
+
+/**
+ * Add text-over-image contrast findings to a result from `compile()` by
+ * decoding the images under each text node (relative paths resolve against
+ * `cwd`), then throw if `strict` and any error remains. `compilePresentation`
+ * and `toPptx` already do this; call it when you run `compile()` yourself.
+ */
+export async function checkImageContrast(
+  result: CompileResult,
+  options: { readonly cwd?: string; readonly strict?: boolean; readonly remoteImages?: RemoteImagePolicy } = {},
+): Promise<CompileResult> {
+  const { finishLint } = await import("./image-contrast.js");
+  const { imageSourceOptionsFor, readImagePixels } = await import("./render-pptx/assets.js");
+  const sourceOptions = imageSourceOptionsFor(result.deck, options.remoteImages);
+  return finishLint(result, { lint: true, strict: options.strict ?? false }, (src) =>
+    readImagePixels(src, options.cwd, sourceOptions(src)),
+  );
 }

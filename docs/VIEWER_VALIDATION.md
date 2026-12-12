@@ -31,6 +31,8 @@ macOS (Keynote installed):
 node scripts/viewer-matrix.ts
 ```
 
+`pnpm test` skips the Keynote leg unless `PPTX_UI_VIEWERS=1` (or `PPTX_UI_REQUIRE_KEYNOTE=1`) is set; a timeout or a missing Automation grant is recorded as `unavailable`, not as an export error.
+
 On first run macOS may prompt for Automation permission ("osascript wants
 to control Keynote"). Grant it; if a run times out while the prompt was on
 screen, re-run after approving under System Settings → Privacy & Security →
@@ -105,7 +107,18 @@ the font's true widths, such as Keynote, can therefore fit an extra word on
 some lines. That drift is in the safe direction: the viewer draws the same
 number of lines or fewer, never more. Do not reduce the margin until
 PowerPoint drift numbers exist; lowering it trades a measured, safe drift for
-an unmeasured overflow risk.
+an unmeasured overflow risk. If one viewer needs more room than the others,
+raise its profile's margin with `textMetrics.targets` instead of changing the
+global value (see [Theming](THEMING.md#text-metrics-are-theme-policy)).
+
+## LibreOffice in CI
+
+LibreOffice is the one viewer GitHub-hosted runners can install, so
+`.github/workflows/libreoffice.yml` runs on every change to the packages or the
+gallery. It exports the viewer fixture (`--require=libreoffice`) and every
+gallery deck to PDF and uploads the line-break drift report as an artifact. No
+drift budget is enforced yet: add `--max-drift` once the first runs have
+measured the baseline on that runner.
 
 ## Gallery drift, 10 December 2026
 

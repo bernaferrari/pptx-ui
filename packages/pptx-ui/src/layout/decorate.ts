@@ -13,7 +13,9 @@ import {
   resolveChart,
   resolveComputedStyle,
   resolveTable,
+  resolveRichText,
   resolveTextVisuals,
+  textMeasureRequest,
   transformText,
 } from "./style.js";
 
@@ -22,28 +24,30 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
   const text = transformText(node.text ?? "", visuals.textTransform);
   const padding = resolveEdges(node.style.padding);
   const border = layoutBorder(node.style);
-  const measured = textMeasurer.measure({
-    textWrap: visuals.textWrap,
-    text,
-    width: Math.max(0, frame.width - padding.left - padding.right - 2 * border),
-    height: Math.max(0, frame.height - padding.top - padding.bottom - 2 * border),
-    ...(visuals.maxLines === undefined ? {} : { maxLines: visuals.maxLines }),
-    style: {
-      fontFamily: visuals.fontFamily,
-      fontSize: visuals.fontSize,
-      minFontSize: visuals.minFontSize,
-      fontWeight: visuals.fontWeight,
-      italic: visuals.italic,
-      lineHeight: visuals.lineHeight,
-      letterSpacing: visuals.letterSpacing,
-      overflow: visuals.overflow,
-      horizontalSafety: node.theme.textMetrics.horizontalSafety,
-      verticalSafety: node.theme.textMetrics.verticalSafety,
-    },
-  });
+  const measured = textMeasurer.measure(
+    textMeasureRequest(node, visuals, textMeasurer, {
+      width: Math.max(0, frame.width - padding.left - padding.right - 2 * border),
+      height: Math.max(0, frame.height - padding.top - padding.bottom - 2 * border),
+    }),
+  );
+  const rich = resolveRichText(node, visuals, textMeasurer);
   return {
     text,
     lines: measured.lines,
+    ...(rich === undefined
+      ? {}
+      : {
+          paragraphs: rich.paragraphs,
+          paragraphGap: rich.paragraphGap,
+          lineRuns:
+            measured.lineRuns ??
+            // A measurer without rich support: one segment per line in the first run's style.
+            measured.lines.map((line, index) => ({
+              paragraph: 0,
+              first: index === 0,
+              segments: [{ run: 0, text: line }],
+            })),
+        }),
     ...(visuals.textWrap === "balance" ||
     visuals.overflow === "clip" ||
     measured.truncated ||
@@ -58,6 +62,7 @@ function computeText(node: NormalizedNode, frame: Frame, textMeasurer: TextMeasu
     lineHeight: visuals.lineHeight,
     letterSpacing: visuals.letterSpacing,
     color: visuals.color,
+    ...(visuals.colorOpacity === undefined ? {} : { colorOpacity: visuals.colorOpacity }),
     textAlign: visuals.textAlign,
     verticalAlign: visuals.verticalAlign,
     ...(textDirection(text) === "rtl" ? { direction: "rtl" as const } : {}),
@@ -126,6 +131,7 @@ export function decorateLayoutNode(
       ...(node.image.decorative === true ? { decorative: true } : {}),
       fit: node.image.fit ?? "cover",
       exportAs: node.image.exportAs ?? "safe-raster",
+      ...(node.image.integrity === undefined ? {} : { integrity: node.image.integrity }),
     };
   } else if (node.type === "table" && node.table) {
     result.table = resolveTable(node);

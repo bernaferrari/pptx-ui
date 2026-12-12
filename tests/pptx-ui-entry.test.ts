@@ -4,7 +4,33 @@ import { Canvas } from "skia-canvas";
 import * as nodeBuild from "pptx-ui";
 import { CanvasTextMeasurer, SkiaTextMeasurer } from "pptx-ui/text";
 
-const browserBuild = await import(new URL("../packages/pptx-ui/dist/browser.js", import.meta.url).href);
+import * as browserBuild from "../packages/pptx-ui/dist/browser.js";
+import { Deck, Slide, Text } from "pptx-ui/export";
+
+// Both conditions share a single declaration entry. Check assignability in both directions.
+const browserEntry: typeof nodeBuild = browserBuild;
+const nodeEntry: typeof browserBuild = nodeBuild;
+
+for (const [target, api] of [
+  ["browser", browserEntry],
+  ["node", nodeEntry],
+] as const) {
+  test(`${target} render honors literal and runtime output formats`, async () => {
+    const deck = Deck({ children: Slide({ children: Text({ role: "title", children: "Format check" }) }) });
+    const options = { text: "heuristic", layout: "static" } as const;
+    const html: string = await api.render(deck, { ...options, html: true });
+    const pptx: Uint8Array<ArrayBuffer> = await api.render(deck, { ...options, html: false });
+    assert.match(html, /Format check/u);
+    assert.deepEqual([...pptx.subarray(0, 2)], [80, 75]);
+    for (const format of [true, false]) {
+      const choice = { ...options, html: format };
+      const output = await api.render(deck, choice);
+      // @ts-expect-error A boolean switch cannot guarantee PowerPoint bytes.
+      const bytes: Uint8Array = output;
+      assert.equal(typeof bytes === "string", format);
+    }
+  });
+}
 
 test("the browser and Node builds of pptx-ui export the same names", () => {
   assert.deepEqual(Object.keys(browserBuild).sort(), Object.keys(nodeBuild).sort());

@@ -1,11 +1,14 @@
 import { Download, FileCode2 } from "lucide-react";
-import { useId, useState } from "react";
+import { lazy, Suspense, useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { galleryDecks } from "./gallery-data";
 import type { GalleryDeck } from "./gallery-data";
 
+import { Showcase } from "./Showcase";
 import { SnapshotStage } from "./SnapshotStage";
+
+const TemplateLibrary = lazy(async () => ({ default: (await import("./TemplateLibrary")).TemplateLibrary }));
 
 function DeckCard({ deck }: { deck: GalleryDeck }) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -37,13 +40,12 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
       </div>
 
       {deck.slides.length > 1 && (
-        <div className="gallery-dots" role="tablist" aria-label="Slides for this gallery deck">
+        <div className="gallery-dots" role="group" aria-label={`Slides for ${deck.name}`}>
           {deck.slides.map((entry) => (
             <button
               key={entry.index}
               type="button"
-              role="tab"
-              aria-selected={entry.index === slide.index}
+              aria-pressed={entry.index === slide.index}
               aria-label={`Show slide ${entry.index + 1}`}
               className={entry.index === slide.index ? "is-active" : undefined}
               onClick={() => setSlideIndex(entry.index)}
@@ -76,17 +78,28 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
 
 export function GallerySection(): ReactNode {
   return (
-    <section id="gallery" className="gallery-section section-frame" aria-labelledby="gallery-title">
+    <section id="gallery" className="gallery-section section-frame" aria-label="Templates and examples">
+      <Suspense
+        fallback={
+          <div className="gallery-loading" role="status">
+            Loading templates…
+          </div>
+        }
+      >
+        <TemplateLibrary />
+      </Suspense>
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Gallery</p>
-          <h2 id="gallery-title">More examples</h2>
+          <p className="eyebrow">Showcase</p>
+          <h2 id="gallery-title">The editable slide</h2>
         </div>
         <p>
-          Each preview is the HTML the compiler wrote for that deck. Download the PowerPoint to edit it, or open the
-          source to see the TSX that produced it.
+          Explore eight slides made with React. Download the deck to rearrange the cover art, edit the chart or try your
+          own colors.
         </p>
       </div>
+      <Showcase />
+      <h3 className="gallery-more">More examples</h3>
       <div className="gallery-grid">
         {galleryDecks.map((deck) => (
           <DeckCard key={deck.id} deck={deck} />

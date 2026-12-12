@@ -46,6 +46,55 @@ function alphaHex(color: string, opacity = 1): string {
   return `#${safeHexColor(color)}${alpha}`;
 }
 
+/** A paint's own alpha, separate from whole-node `opacity`. */
+/**
+ * Rich text draws the laid-out lines exactly as measured: each line is a block,
+ * list markers sit in the hanging indent, and runs keep their own weight, slant,
+ * decoration and color. Links are real anchors.
+ */
+function richTextMarkup(text: NonNullable<LayoutNode["text"]>): string {
+  const paragraphs = text.paragraphs ?? [];
+  const lines = text.lineRuns ?? [];
+  return lines
+    .map((line, index) => {
+      const paragraph = paragraphs[line.paragraph];
+      if (!paragraph) return "";
+      const gap = index > 0 && lines[index - 1]!.paragraph !== line.paragraph ? (text.paragraphGap ?? 0) : 0;
+      const marker =
+        line.first && paragraph.list
+          ? `<span class="rich-marker" aria-hidden="true" style="left:${paragraph.marginLeft - paragraph.indent}px;width:${paragraph.indent}px">${escapeHtml(paragraph.list.marker)}</span>`
+          : "";
+      const runs = line.segments
+        .map((segment) => {
+          const run = paragraph.runs[segment.run];
+          if (!run) return escapeHtml(segment.text);
+          const decorations = [run.underline ? "underline" : "", run.strike ? "line-through" : ""].filter(Boolean);
+          const style = [
+            `font-family:${JSON.stringify(run.fontFamily)},Arial,sans-serif`,
+            `font-weight:${run.fontWeight}`,
+            `font-style:${run.italic ? "italic" : "normal"}`,
+            `color:${paintColor(run.color, run.colorOpacity)}`,
+            ...(decorations.length > 0 ? [`text-decoration:${decorations.join(" ")}`] : []),
+          ].join(";");
+          const inner = escapeHtml(segment.text);
+          return run.href === undefined
+            ? `<span style="${escapeHtml(style)}">${inner}</span>`
+            : `<a href="${escapeHtml(run.href)}" target="_blank" rel="noreferrer" style="${escapeHtml(style)}">${inner}</a>`;
+        })
+        .join("");
+      return `<span class="rich-line" style="padding-left:${paragraph.marginLeft}px${gap > 0 ? `;margin-top:${gap}px` : ""}">${marker}${runs || "&#8203;"}</span>`;
+    })
+    .join("");
+}
+
+function paintColor(color: string, alpha: number | undefined): string {
+  return alpha === undefined || alpha >= 1 ? `#${safeHexColor(color)}` : alphaHex(color, alpha);
+}
+
+function opacityAttribute(name: string, alpha: number | undefined): string {
+  return alpha === undefined || alpha >= 1 ? "" : ` ${name}="${Math.max(0, alpha)}"`;
+}
+
 function safeTextAlign(value: string | undefined): "left" | "center" | "right" | "justify" {
   return value === "center" || value === "right" || value === "justify" ? value : "left";
 }
@@ -96,9 +145,11 @@ function frameDeclarations(node: LayoutNode, parentOrigin: { x: number; y: numbe
 function surfaceDeclarations(node: LayoutNode): string[] {
   const style = node.style;
   return [
-    style.backgroundColor ? `background:#${safeHexColor(style.backgroundColor)}` : "background:transparent",
+    style.backgroundColor
+      ? `background:${paintColor(style.backgroundColor, style.backgroundOpacity)}`
+      : "background:transparent",
     style.borderColor && (style.borderWidth ?? 0) > 0
-      ? `border:${style.borderWidth}px solid #${safeHexColor(style.borderColor)}`
+      ? `border:${style.borderWidth}px solid ${paintColor(style.borderColor, style.borderOpacity)}`
       : "border:0",
     `border-radius:${style.borderRadius ?? 0}px`,
     "box-sizing:border-box",
@@ -112,7 +163,7 @@ function renderShape(node: LayoutNode, frame: readonly string[], debug: string):
   const height = Math.max(0.01, node.frame.height);
   const radius = Math.min(node.style.borderRadius ?? (shape.kind === "roundRect" ? 14 : 0), width / 2, height / 2);
   const polygon = shapePolygon(shape.kind, width, height);
-  const paint = `fill="${shape.fill ? `#${safeHexColor(shape.fill)}` : "none"}" stroke="${shape.stroke ? `#${safeHexColor(shape.stroke)}` : "none"}" stroke-width="${shape.strokeWidth}"`;
+  const paint = `fill="${shape.fill ? `#${safeHexColor(shape.fill)}` : "none"}"${opacityAttribute("fill-opacity", node.style.backgroundOpacity)} stroke="${shape.stroke ? `#${safeHexColor(shape.stroke)}` : "none"}"${opacityAttribute("stroke-opacity", node.style.borderOpacity)} stroke-width="${shape.strokeWidth}"`;
   const mark = polygon
     ? `<polygon points="${polygon.map(({ x, y }) => `${x},${y}`).join(" ")}" ${paint}/>`
     : shape.kind === "arc"
@@ -305,7 +356,7 @@ async function renderNode(
       `font-style:${text.italic ? "italic" : "normal"}`,
       `line-height:${text.lineHeight}`,
       `letter-spacing:${text.letterSpacing}px`,
-      `color:#${safeHexColor(text.color)}`,
+      `color:${paintColor(text.color, text.colorOpacity)}`,
       `text-align:${safeTextAlign(text.textAlign)}`,
       "white-space:pre-wrap",
       "overflow:hidden",
@@ -313,7 +364,8 @@ async function renderNode(
       "display:flex",
       `align-items:${text.verticalAlign === "middle" ? "center" : text.verticalAlign === "bottom" ? "flex-end" : "flex-start"}`,
     ];
-    content = `<div class="node node-text${text.overflowed ? " node-overflow" : ""}" ${attributes(node, [...frame, ...surfaceDeclarations(node), ...textDeclarations])} data-font-family="${escapeHtml(text.fontFamily)}" data-font-weight="${text.fontWeight}" data-natural-width="${text.naturalWidth.toFixed(3)}" data-natural-height="${text.naturalHeight.toFixed(3)}"><span>${escapeHtml(text.lines.join("\n"))}</span>${debug}</div>`;
+    const body = text.paragraphs === undefined ? escapeHtml(text.lines.join("\n")) : richTextMarkup(text);
+    content = `<div class="node node-text${text.overflowed ? " node-overflow" : ""}" ${attributes(node, [...frame, ...surfaceDeclarations(node), ...textDeclarations])} data-font-family="${escapeHtml(text.fontFamily)}" data-font-weight="${text.fontWeight}" data-natural-width="${text.naturalWidth.toFixed(3)}" data-natural-height="${text.naturalHeight.toFixed(3)}"><span>${body}</span>${debug}</div>`;
   } else if (node.type === "shape") {
     content = renderShape(node, frame, debug);
   } else if (node.type === "line" && node.line) {
@@ -831,7 +883,7 @@ main{display:grid;grid-template-columns:minmax(0,1040px);gap:32px;padding:32px 2
 .slide-card-hidden .slide-frame{opacity:.76}.slide-flags{border:1px solid #ffffff26;border-radius:999px;padding:2px 7px;color:#d4bd8c;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
 .slide-frame{container-type:inline-size;width:100%;aspect-ratio:var(--sw)/var(--sh);position:relative;overflow:hidden;border-radius:14px;box-shadow:0 28px 80px #0007;border:1px solid #ffffff18}
 .slide{position:absolute;top:0;left:0;overflow:hidden;transform-origin:top left;transform:scale(tan(atan2(100cqi, calc(var(--sw) * 1px))));transform:scale(calc(100cqi / (var(--sw) * 1px)))}
-.node-text>span:first-child{width:100%}
+.node-text>span:first-child{width:100%}.rich-line{display:block;position:relative;white-space:pre}.rich-marker{position:absolute;top:0;text-align:left}.rich-line a{color:inherit}
 .node-table table{width:100%;height:100%}.node-table th,.node-table td{padding:7px 12px;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}.node-table th{letter-spacing:.02em}
 .node-chart{background:transparent}
 .status{border-radius:999px;padding:5px 9px;border:1px solid}.status-warning{color:#ffc36b;border-color:#8d6427}.status-error{color:#ff8790;border-color:#914047}

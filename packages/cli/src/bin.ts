@@ -21,8 +21,10 @@ function parse(argv: readonly string[]): ParsedArgs {
     allowPositionals: true,
     options: {
       help: { type: "boolean", short: "h" },
+      list: { type: "boolean" },
       verbose: { type: "boolean" },
       strict: { type: "boolean" },
+      "allow-errors": { type: "boolean" },
       frames: { type: "boolean" },
       force: { type: "boolean" },
       overwrite: { type: "boolean" },
@@ -34,6 +36,7 @@ function parse(argv: readonly string[]): ParsedArgs {
       port: { type: "string" },
       host: { type: "string" },
       cwd: { type: "string" },
+      "allow-image-host": { type: "string" },
       precision: { type: "string" },
       tolerance: { type: "string" },
       registry: { type: "string" },
@@ -50,6 +53,18 @@ function parse(argv: readonly string[]): ParsedArgs {
 function stringFlag(args: ParsedArgs, name: string): string | undefined {
   const value = args.flags.get(name);
   return typeof value === "string" ? value : undefined;
+}
+
+/** `--allow-image-host a.example.com,*.cdn.example.com` → the remote image policy. */
+function remoteImagesFlag(args: ParsedArgs): { allow: string[] } | undefined {
+  const value = stringFlag(args, "allow-image-host");
+  if (value === undefined) return undefined;
+  const allow = value
+    .split(",")
+    .map((host) => host.trim())
+    .filter(Boolean);
+  if (allow.length === 0) throw new Error("--allow-image-host needs at least one host name.");
+  return { allow };
 }
 
 function enumFlag<T extends string>(args: ParsedArgs, name: string, values: readonly T[]): T | undefined {
@@ -79,7 +94,7 @@ function numberFlag(
 
 function help(): void {
   console.log(
-    `PPTX UI ${CLI_VERSION}\n\nUsage:\n  pptx-ui preview <deck.tsx> [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]\n  pptx-ui dev <deck.tsx>     (alias of preview)\n  pptx-ui build <deck.tsx> --out <directory> [--name deck] [--layout static|yoga] [--text skia|heuristic] [--strict] [--frames] [--cwd <asset-root>]\n  pptx-ui lint <deck.tsx> [--layout static|yoga] [--text skia|heuristic]\n  pptx-ui inspect <deck.manifest.json>\n  pptx-ui source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec\n  pptx-ui patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON\n  pptx-ui guide [authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide\n  pptx-ui snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]\n  pptx-ui diff <before.layout.json> <after.layout.json> [--tolerance 0.5]\n  pptx-ui add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]\n  pptx-ui registry validate <registry.json>\n  pptx-ui init <directory> [--force]\n  pptx-ui mcp\n\nGlobal options:\n  -h, --help       Show this help\n  -v, --version    Print the CLI version\n`,
+    `PPTX UI ${CLI_VERSION}\n\nUsage:\n  pptx-ui preview <deck.tsx> [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]\n  pptx-ui dev <deck.tsx>     (alias of preview)\n  pptx-ui build <deck.tsx> --out <directory> [--name deck] [--layout static|yoga] [--text skia|heuristic] [--allow-errors] [--frames] [--cwd <asset-root>] [--allow-image-host <host,...>]\n  pptx-ui lint <deck.tsx> [--layout static|yoga] [--text skia|heuristic] [--allow-image-host <host,...>]\n  pptx-ui inspect <deck.manifest.json>\n  pptx-ui source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec\n  pptx-ui patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON\n  pptx-ui guide [components|authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide\n  pptx-ui guide components [name]    List components or print a TSX deck\n  pptx-ui add --list    List source templates and themes\n  pptx-ui snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]\n  pptx-ui diff <before.layout.json> <after.layout.json> [--tolerance 0.5]\n  pptx-ui add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]\n  pptx-ui registry validate <registry.json>\n  pptx-ui init <directory> [--force]\n  pptx-ui mcp\n\nGlobal options:\n  -h, --help       Show this help\n  -v, --version    Print the CLI version\n`,
   );
 }
 
@@ -96,11 +111,11 @@ async function main(): Promise<void> {
 
   if (args.command === "guide") {
     const { guideTopics, isGuideTopic, readGuide } = await import("pptx-ui/guide");
-    const [topic = "index"] = args.positional;
-    if (args.positional.length > 1 || !isGuideTopic(topic)) {
+    const [topic = "index", component] = args.positional;
+    if (args.positional.length > (topic === "components" ? 2 : 1) || !isGuideTopic(topic)) {
       throw new Error(`Usage: pptx-ui guide [${guideTopics.join("|")}]`);
     }
-    process.stdout.write(await readGuide(topic));
+    process.stdout.write(await readGuide(topic, component));
     return;
   }
 
@@ -151,6 +166,7 @@ async function main(): Promise<void> {
   }
 
   const {
+    DeckBuildError,
     addRegistryItem,
     buildDeck,
     diffSnapshotFiles,
@@ -207,16 +223,29 @@ async function main(): Promise<void> {
     const layout = enumFlag(args, "layout", ["static", "yoga"] as const);
     const text = enumFlag(args, "text", ["skia", "heuristic"] as const);
     const cwd = stringFlag(args, "cwd");
-    const result = await buildDeck({
-      modulePath,
-      outputDirectory,
-      ...(name === undefined ? {} : { name }),
-      ...(layout === undefined ? {} : { layout }),
-      ...(text === undefined ? {} : { text }),
-      strict: args.flags.has("strict"),
-      showFrames: args.flags.has("frames"),
-      ...(cwd === undefined ? {} : { cwd }),
-    });
+    const remoteImages = remoteImagesFlag(args);
+    let result;
+    try {
+      result = await buildDeck({
+        ...(remoteImages === undefined ? {} : { remoteImages }),
+        modulePath,
+        outputDirectory,
+        ...(name === undefined ? {} : { name }),
+        ...(layout === undefined ? {} : { layout }),
+        ...(text === undefined ? {} : { text }),
+        allowErrors: args.flags.has("allow-errors"),
+        showFrames: args.flags.has("frames"),
+        ...(cwd === undefined ? {} : { cwd }),
+      });
+    } catch (error) {
+      if (!(error instanceof DeckBuildError)) throw error;
+      printDiagnostics(error.compile);
+      console.error(
+        `Build stopped on errors; no .pptx was written.\nHTML: ${error.htmlPath}\nDiagnostics: ${error.diagnosticsPath}\nFix the errors, or pass --allow-errors to write the .pptx anyway.`,
+      );
+      process.exitCode = 1;
+      return;
+    }
     printDiagnostics(result.compile);
     console.log(
       `PPTX: ${result.pptxPath}\nHTML: ${result.htmlPath}\nDiagnostics: ${result.diagnosticsPath}\nLayout snapshot: ${result.layoutSnapshotPath}`,
@@ -229,7 +258,9 @@ async function main(): Promise<void> {
     if (!modulePath) throw new Error("lint requires <deck.tsx>.");
     const layout = enumFlag(args, "layout", ["static", "yoga"] as const);
     const text = enumFlag(args, "text", ["skia", "heuristic"] as const);
+    const remoteImages = remoteImagesFlag(args);
     const result = await lintDeckModule(modulePath, {
+      ...(remoteImages === undefined ? {} : { remoteImages }),
       ...(layout === undefined ? {} : { layout }),
       ...(text === undefined ? {} : { text }),
     });
@@ -278,7 +309,14 @@ async function main(): Promise<void> {
 
   if (args.command === "add") {
     const itemName = args.positional[0];
-    if (!itemName) throw new Error("add requires a registry item name.");
+    if (args.flags.has("list")) {
+      if (itemName) throw new Error("Use pptx-ui add --list without an item name.");
+      const { loadRegistryIndex } = await import("./registry/index.js");
+      const registry = await loadRegistryIndex(stringFlag(args, "registry") ?? (await defaultRegistryPath()));
+      for (const item of registry.items) console.log(item.name, item.description ?? "");
+      return;
+    }
+    if (!itemName) throw new Error("add requires a registry item name. Run pptx-ui add --list to see available items.");
     const result = await addRegistryItem({
       itemName,
       registryPath: stringFlag(args, "registry") ?? (await defaultRegistryPath()),

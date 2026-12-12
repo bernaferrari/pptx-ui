@@ -8,12 +8,20 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `AgendaSlide` | const |
+| `AgendaSlideProps` | interface |
 | `applyDeckPatch` | function |
+| `AspectRatio` | const |
+| `AspectRatioProps` | type |
 | `Badge` | const |
 | `BadgeProps` | interface |
 | `BaseStyle` | interface |
 | `Box` | const |
 | `BrandThemeOptions` | interface |
+| `BulletsSlide` | const |
+| `BulletsSlideProps` | type |
+| `Callout` | const |
+| `CalloutProps` | type |
 | `Card` | const |
 | `CardContent` | const |
 | `CardDescription` | const |
@@ -23,13 +31,22 @@ Tier: stable
 | `CardProps` | type |
 | `CardTextProps` | type |
 | `CardTitle` | const |
+| `Center` | const |
+| `CenterProps` | type |
 | `Chart` | const |
 | `CHART_KINDS` | const |
 | `ChartKind` | type |
 | `ChartProps` | interface |
+| `Cluster` | const |
+| `ClusterProps` | type |
 | `CodeBlock` | const |
 | `CodeBlockProps` | type |
 | `Column` | function |
+| `ComparisonSide` | type |
+| `ComparisonSlide` | const |
+| `ComparisonSlideProps` | type |
+| `ComparisonTable` | const |
+| `ComparisonTableProps` | interface |
 | `compile` | function |
 | `CompileInput` | type |
 | `compilePresentation` | function |
@@ -49,9 +66,12 @@ Tier: stable
 | `DeckPatch` | interface |
 | `DeckSpec` | interface |
 | `defineTheme` | function |
+| `Em` | function |
 | `EvidenceGapContributionSlide` | const |
 | `EvidenceGapContributionSlideProps` | interface |
 | `extendTheme` | function |
+| `Eyebrow` | const |
+| `EyebrowProps` | type |
 | `FeatureRow` | const |
 | `FeatureRowProps` | interface |
 | `Flowchart` | const |
@@ -59,16 +79,38 @@ Tier: stable
 | `FlowchartNode` | interface |
 | `FlowchartProps` | interface |
 | `FlowchartTone` | type |
+| `Footnote` | const |
+| `FootnoteProps` | type |
 | `fromDeckSpec` | function |
+| `Funnel` | const |
+| `FunnelProps` | interface |
+| `Gantt` | const |
+| `GanttProps` | interface |
 | `Grid` | function |
 | `Group` | const |
+| `Heading` | const |
+| `HeadingProps` | type |
 | `HeroSlide` | const |
 | `HeroSlideProps` | interface |
+| `Icon` | const |
+| `IconProps` | interface |
 | `Image` | const |
+| `ImageTextSlide` | const |
+| `ImageTextSlideProps` | type |
+| `Inset` | const |
+| `InsetProps` | type |
 | `isDeckSpec` | function |
+| `ItemProps` | interface |
+| `Kpi` | const |
+| `KpiProps` | interface |
 | `LayoutSelection` | type |
 | `Line` | const |
 | `LineProps` | interface |
+| `Link` | function |
+| `List` | const |
+| `ListItem` | const |
+| `ListProps` | interface |
+| `ListStyle` | interface |
 | `Mark` | const |
 | `MarkProps` | interface |
 | `MetricCard` | const |
@@ -76,7 +118,12 @@ Tier: stable
 | `MetricGridSlide` | const |
 | `MetricGridSlideProps` | interface |
 | `Notes` | const |
+| `OrgChart` | const |
+| `OrgChartProps` | interface |
+| `Paragraph` | const |
+| `ParagraphProps` | type |
 | `PatternFooter` | interface |
+| `PatternListItem` | type |
 | `Pill` | const |
 | `PillProps` | type |
 | `PipelineSlide` | const |
@@ -84,13 +131,20 @@ Tier: stable
 | `PPTX_MEDIA_TYPE` | const |
 | `PresentationInput` | type |
 | `PRIMITIVE_TYPES` | const |
+| `ProgressBar` | const |
+| `ProgressBarProps` | interface |
+| `QuoteSlide` | const |
+| `QuoteSlideProps` | interface |
 | `render` | function |
 | `renderHtmlDocument` | function |
 | `RenderHtmlPreviewOptions` | type |
 | `renderReactDeck` | function |
-| `renderReactTree` | function |
+| `renderReactDeckAsync` | function |
+| `Roadmap` | const |
+| `RoadmapProps` | interface |
 | `Row` | function |
-| `semanticToReactNode` | function |
+| `SectionSlide` | const |
+| `SectionSlideProps` | interface |
 | `Separator` | const |
 | `SeparatorProps` | interface |
 | `SerializedRawElement` | interface |
@@ -103,9 +157,17 @@ Tier: stable
 | `SlideFooterProps` | interface |
 | `SlideHeader` | const |
 | `SlideHeaderProps` | interface |
+| `Spacer` | const |
+| `SpacerProps` | interface |
+| `Span` | const |
+| `SpanProps` | interface |
+| `SpanStyle` | interface |
+| `Split` | const |
+| `SplitProps` | type |
 | `Stack` | function |
 | `StepCard` | const |
 | `StepCardProps` | interface |
+| `Strong` | function |
 | `Surface` | const |
 | `SurfaceProps` | type |
 | `Table` | const |
@@ -125,6 +187,10 @@ Tier: stable
 | `ThemeOverride` | type |
 | `ThemeProvider` | function |
 | `themeUtilities` | function |
+| `Timeline` | const |
+| `TimelineProps` | interface |
+| `TitleSlide` | const |
+| `TitleSlideProps` | interface |
 | `toDeckSpec` | function |
 | `toHtml` | function |
 | `ToHtmlOptions` | type |
@@ -133,8 +199,12 @@ Tier: stable
 | `ToPptxOptions` | type |
 | `toPptxResponse` | function |
 | `ToPptxResponseOptions` | type |
+| `TwoColumnSlide` | const |
+| `TwoColumnSlideProps` | type |
 | `TypographyToken` | interface |
 | `useTheme` | function |
+| `WaterfallChart` | const |
+| `WaterfallChartProps` | interface |
 
 ## `pptx-ui/node`
 
@@ -142,6 +212,7 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `checkImageContrast` | function |
 | `GuideTopic` | type |
 | `readGuide` | function |
 | `renderPresentation` | function |
@@ -229,6 +300,10 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `AgendaSlide` | function |
+| `AgendaSlideProps` | interface |
+| `AspectRatio` | function |
+| `AspectRatioProps` | interface |
 | `assertContentBudget` | function |
 | `Badge` | function |
 | `BadgeProps` | interface |
@@ -236,6 +311,10 @@ Tier: stable
 | `BudgetCandidate` | interface |
 | `BudgetIssue` | interface |
 | `BudgetPart` | interface |
+| `BulletsSlide` | function |
+| `BulletsSlideProps` | interface |
+| `Callout` | function |
+| `CalloutProps` | interface |
 | `Card` | function |
 | `CardContent` | function |
 | `CardDescription` | function |
@@ -245,10 +324,18 @@ Tier: stable
 | `CardProps` | interface |
 | `CardTextProps` | interface |
 | `CardTitle` | function |
+| `Center` | function |
+| `CenterProps` | interface |
 | `chooseByBudget` | function |
+| `Cluster` | function |
+| `ClusterProps` | interface |
 | `CodeBlock` | function |
 | `CodeBlockProps` | interface |
-| `composeDocumentForTarget` | function |
+| `ComparisonSide` | interface |
+| `ComparisonSlide` | function |
+| `ComparisonSlideProps` | interface |
+| `ComparisonTable` | function |
+| `ComparisonTableProps` | interface |
 | `ContentBudget` | interface |
 | `ContentBudgetOptions` | interface |
 | `createBrandTheme` | function |
@@ -256,6 +343,8 @@ Tier: stable
 | `EvidenceGapContributionSlide` | function |
 | `EvidenceGapContributionSlideProps` | interface |
 | `extendTheme` | function |
+| `Eyebrow` | function |
+| `EyebrowProps` | interface |
 | `FeatureRow` | function |
 | `FeatureRowProps` | interface |
 | `Flowchart` | function |
@@ -263,10 +352,25 @@ Tier: stable
 | `FlowchartNode` | interface |
 | `FlowchartProps` | interface |
 | `FlowchartTone` | type |
+| `Footnote` | function |
+| `FootnoteProps` | interface |
+| `Funnel` | function |
+| `FunnelProps` | interface |
+| `Gantt` | function |
+| `GanttProps` | interface |
+| `Heading` | function |
+| `HeadingProps` | interface |
 | `HeroSlide` | function |
 | `HeroSlideProps` | interface |
+| `Icon` | function |
+| `IconProps` | interface |
+| `ImageTextSlide` | function |
+| `ImageTextSlideProps` | interface |
+| `Inset` | function |
+| `InsetProps` | interface |
 | `inspectContentBudget` | function |
-| `isTargetLayoutId` | function |
+| `Kpi` | function |
+| `KpiProps` | interface |
 | `Mark` | function |
 | `MarkProps` | interface |
 | `MetricCard` | function |
@@ -274,37 +378,58 @@ Tier: stable
 | `metricGridPattern` | const |
 | `MetricGridSlide` | function |
 | `MetricGridSlideProps` | interface |
-| `metricGridSourceEditAdapter` | const |
 | `mixColor` | const |
+| `OrgChart` | function |
+| `OrgChartProps` | interface |
 | `OverBudgetStrategy` | type |
+| `Paragraph` | function |
+| `ParagraphProps` | interface |
 | `PatternFooter` | interface |
+| `PatternListItem` | type |
 | `patternRole` | function |
+| `PatternTarget` | type |
 | `Pill` | function |
 | `PillProps` | interface |
 | `PipelineSlide` | function |
 | `PipelineSlideProps` | interface |
 | `PresentationPatternMetadata` | interface |
-| `PresentationTargetDescriptor` | interface |
-| `presentationTargets` | const |
+| `ProgressBar` | function |
+| `ProgressBarProps` | interface |
+| `QuoteSlide` | function |
+| `QuoteSlideProps` | interface |
 | `readableForeground` | function |
 | `renderWithinBudget` | function |
+| `Roadmap` | function |
+| `RoadmapProps` | interface |
+| `SectionSlide` | function |
+| `SectionSlideProps` | interface |
 | `Separator` | function |
 | `SeparatorProps` | interface |
 | `SlideFooter` | function |
 | `SlideFooterProps` | interface |
 | `SlideHeader` | function |
 | `SlideHeaderProps` | interface |
+| `Spacer` | function |
+| `SpacerProps` | interface |
+| `Split` | function |
 | `splitItems` | function |
+| `SplitProps` | interface |
 | `StepCard` | function |
 | `StepCardProps` | interface |
-| `studioStarterDeckSpec` | const |
 | `Surface` | function |
 | `SurfaceProps` | interface |
-| `TargetCompositionResult` | interface |
 | `TextBlock` | function |
 | `TextBlockProps` | interface |
 | `TextBudget` | interface |
 | `themeContrastSummary` | function |
+| `Timeline` | function |
+| `TimelineProps` | interface |
+| `TitleSlide` | function |
+| `TitleSlideProps` | interface |
+| `TwoColumnSlide` | function |
+| `TwoColumnSlideProps` | interface |
+| `WaterfallChart` | function |
+| `WaterfallChartProps` | interface |
 
 ## `pptx-ui/components/themes`
 
@@ -320,14 +445,6 @@ Tier: experimental
 | `readableForeground` | function |
 | `themeContrastSummary` | function |
 
-## `pptx-ui/components/studio-starter`
-
-Tier: internal
-
-| Export | Kind |
-| --- | --- |
-| `studioStarterDeckSpec` | const |
-
 ## `pptx-ui/shadcn`
 
 Tier: experimental
@@ -335,8 +452,12 @@ Tier: experimental
 | Export | Kind |
 | --- | --- |
 | `importShadcnTheme` | function |
+| `importTailwindTheme` | function |
 | `ShadcnThemeOptions` | interface |
 | `ShadcnThemeResult` | interface |
+| `TailwindThemeDiagnostic` | interface |
+| `TailwindThemeImportOptions` | interface |
+| `TailwindThemeImportResult` | interface |
 
 ## `pptx-ui/layout`
 
@@ -348,10 +469,13 @@ Tier: experimental
 | `layoutBorder` | function |
 | `resolveChart` | function |
 | `resolveComputedStyle` | function |
+| `ResolvedRichText` | interface |
+| `resolveRichText` | function |
 | `resolveSlideConnectors` | function |
 | `resolveTable` | function |
 | `resolveTextVisuals` | function |
 | `StaticLayoutEngine` | class |
+| `textMeasureRequest` | function |
 | `transformText` | function |
 | `YogaLayoutEngine` | class |
 | `YogaLayoutEngineOptions` | interface |
@@ -368,15 +492,20 @@ Tier: experimental
 | `CanvasTextMeasurerOptions` | interface |
 | `DEFAULT_FONT_ALIASES` | const |
 | `ellipsize` | function |
+| `ellipsizeRange` | function |
 | `FontMeasureStyle` | interface |
 | `graphemes` | function |
 | `HeuristicTextMeasurer` | class |
 | `ResolvedFontFamily` | interface |
 | `resolveFontFamily` | function |
+| `RichLineRange` | interface |
+| `richRangeMeasurer` | function |
+| `RichRun` | interface |
 | `SkiaTextMeasurer` | class |
 | `SkiaTextMeasurerOptions` | interface |
 | `SYSTEM_FONTS` | const |
 | `WidthMeasure` | type |
+| `wrapRichParagraph` | function |
 | `wrapText` | function |
 
 ## `pptx-ui/render-pptx`
@@ -390,6 +519,7 @@ Tier: experimental
 | `createOwnedSourceEnvelope` | function |
 | `embedDeckSpecInPptx` | function |
 | `EmbeddedPptxSourceOptions` | interface |
+| `imageSourceOptionsFor` | function |
 | `inspectPptxZip` | function |
 | `OWNED_SOURCE_CONTENT_TYPE` | const |
 | `OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION` | const |
@@ -414,6 +544,7 @@ Tier: experimental
 | `PreparedImage` | interface |
 | `prepareImage` | function |
 | `readImageDimensions` | function |
+| `readImagePixels` | function |
 | `readOwnedSourcePackage` | function |
 | `renderPptx` | function |
 | `renderPptxBytes` | function |
@@ -459,6 +590,83 @@ Tier: internal
 | `TemplateInspectionResult` | type |
 | `TemplateInspectionSuccess` | interface |
 
+## `pptx-ui/studio-protocol`
+
+Tier: internal
+
+| Export | Kind |
+| --- | --- |
+| `composeDocumentForTarget` | function |
+| `createMemoryStudioMetricsSink` | function |
+| `createStudioMetricsRecorder` | function |
+| `disabledStudioMetricsSink` | const |
+| `isStudioArtifactDescriptor` | function |
+| `isStudioArtifactUrl` | function |
+| `isStudioCompileRequest` | function |
+| `isStudioCompileResponse` | function |
+| `isStudioMetricEvent` | function |
+| `isStudioOwnedPptxImportResponse` | function |
+| `isStudioTemplateArtifactUrl` | function |
+| `isStudioTemplateExportRequest` | function |
+| `isStudioTemplateExportResponse` | function |
+| `isStudioTemplateInspectResponse` | function |
+| `isTargetLayoutId` | function |
+| `isTemplateBindingSpec` | function |
+| `isTemplateSpec` | function |
+| `metricGridPattern` | const |
+| `metricGridSourceEditAdapter` | const |
+| `parseStudioCompileRequest` | function |
+| `patternRole` | function |
+| `PresentationPatternMetadata` | interface |
+| `PresentationTargetDescriptor` | interface |
+| `presentationTargets` | const |
+| `STUDIO_METRIC_SCHEMA_VERSION` | const |
+| `StudioArtifactDescriptor` | interface |
+| `StudioArtifactKind` | type |
+| `StudioCompileFailure` | interface |
+| `StudioCompileRequest` | interface |
+| `StudioCompileResponse` | type |
+| `StudioCompileSuccess` | interface |
+| `StudioMetricEvent` | interface |
+| `StudioMetricName` | type |
+| `StudioMetricOutcome` | type |
+| `StudioMetricsSink` | interface |
+| `StudioMetricStage` | type |
+| `StudioOwnedPptxImportFailure` | interface |
+| `StudioOwnedPptxImportResponse` | type |
+| `StudioOwnedPptxImportSuccess` | interface |
+| `StudioProtocolValidationError` | class |
+| `studioStarterDeckSpec` | const |
+| `StudioTarget` | type |
+| `StudioTemplateExportRequest` | interface |
+| `StudioTemplateExportResponse` | type |
+| `StudioTemplateExportSuccess` | interface |
+| `StudioTemplateFailure` | interface |
+| `StudioTemplateInspectResponse` | type |
+| `StudioTemplateInspectSuccess` | interface |
+| `TargetCompositionResult` | interface |
+| `TEMPLATE_BINDING_FORMAT` | const |
+| `TEMPLATE_BINDING_SCHEMA_VERSION` | const |
+| `TEMPLATE_SPEC_FORMAT` | const |
+| `TEMPLATE_SPEC_SCHEMA_VERSION` | const |
+| `TemplateBindingEntry` | interface |
+| `TemplateBindingOperation` | type |
+| `TemplateBindingSpec` | interface |
+| `TemplateBindingValidationResult` | interface |
+| `TemplateBounds` | interface |
+| `TemplateContentKind` | type |
+| `TemplateDiagnostic` | interface |
+| `TemplateDiagnosticCode` | type |
+| `TemplateFontSpec` | interface |
+| `TemplateLayoutSpec` | interface |
+| `TemplateMasterSpec` | interface |
+| `TemplatePartReportEntry` | interface |
+| `TemplatePlaceholderSpec` | interface |
+| `TemplatePlaceholderSupport` | type |
+| `TemplatePreservationReport` | interface |
+| `TemplateSpec` | interface |
+| `validateTemplateBindings` | function |
+
 ## `pptx-ui/guide`
 
 Tier: stable
@@ -469,6 +677,13 @@ Tier: stable
 | `guideTopics` | const |
 | `isGuideTopic` | function |
 | `readGuide` | function |
+
+## `pptx-ui/assets`
+
+Tier: stable
+
+| Export | Kind |
+| --- | --- |
 
 ## `pptx-ui/docs/illustration.tsx`
 

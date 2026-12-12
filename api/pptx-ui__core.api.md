@@ -38,8 +38,12 @@ Tier: stable
 | `CompileResult` | interface |
 | `compositeHexColor` | function |
 | `computeDeckRevision` | function |
+| `ComputedLine` | interface |
+| `ComputedListMarker` | interface |
+| `ComputedParagraph` | interface |
 | `ComputedStyle` | interface |
 | `ComputedText` | interface |
+| `ComputedTextRun` | interface |
 | `ConnectorArrow` | type |
 | `ConnectorArrowSize` | type |
 | `connectorDashArray` | function |
@@ -97,6 +101,7 @@ Tier: stable
 | `FontRegistration` | interface |
 | `FontValue` | type |
 | `FontViewer` | type |
+| `FontWeight` | type |
 | `formatAuthoringMessage` | function |
 | `formatDiagnostic` | function |
 | `formatElementLabel` | function |
@@ -106,9 +111,11 @@ Tier: stable
 | `GeneratedTsx` | interface |
 | `generatePrimitiveTsx` | function |
 | `generatePrimitiveTsxOrThrow` | function |
+| `gridRowStyle` | function |
 | `GroupProps` | interface |
 | `hexToRgb` | function |
 | `ImageFit` | type |
+| `ImagePixels` | interface |
 | `ImageProps` | interface |
 | `inches` | function |
 | `InsertChildOperation` | interface |
@@ -116,6 +123,7 @@ Tier: stable
 | `isPrimitiveType` | function |
 | `isSourceMapSpec` | function |
 | `isTokenRef` | function |
+| `ItemProps` | interface |
 | `JustifyContent` | type |
 | `LayoutDeck` | interface |
 | `LayoutEngine` | interface |
@@ -130,6 +138,9 @@ Tier: stable
 | `LineBreakStatus` | type |
 | `LineProps` | interface |
 | `lintDeck` | function |
+| `lintImageContrast` | function |
+| `ListProps` | interface |
+| `ListStyle` | interface |
 | `MasterSpec` | interface |
 | `measureLineBreakDrift` | function |
 | `METRIC_COMPATIBLE_FONTS` | const |
@@ -139,7 +150,9 @@ Tier: stable
 | `NormalizedDeck` | interface |
 | `normalizeDeck` | function |
 | `NormalizedNode` | interface |
+| `NormalizedParagraph` | interface |
 | `NormalizedSlide` | interface |
+| `NormalizedTextRun` | interface |
 | `normalizeHexColor` | function |
 | `NotesProps` | interface |
 | `ObservedPage` | interface |
@@ -186,6 +199,7 @@ Tier: stable
 | `resolveNumberToken` | function |
 | `resolveSlideSize` | function |
 | `resolveStringToken` | function |
+| `resolveThemeForProfile` | function |
 | `resolveToken` | function |
 | `revealFrames` | function |
 | `RevealSteps` | type |
@@ -224,6 +238,8 @@ Tier: stable
 | `SourceMappedDeckSpec` | interface |
 | `SourceMapSpec` | interface |
 | `SourceProps` | interface |
+| `SpanProps` | interface |
+| `SpanStyle` | interface |
 | `StyleObject` | type |
 | `TableBorders` | type |
 | `TableCell` | type |
@@ -232,16 +248,20 @@ Tier: stable
 | `tableColumnWidths` | function |
 | `TablePagination` | interface |
 | `TableProps` | interface |
+| `TEXT_BEARING_TYPES` | const |
 | `TextAlign` | type |
 | `textDirection` | function |
 | `TextDirection` | type |
+| `TextMeasureParagraph` | interface |
 | `TextMeasurer` | interface |
 | `TextMeasureRequest` | interface |
 | `TextMeasureResult` | interface |
+| `TextMeasureRun` | interface |
 | `TextOverflow` | type |
 | `TextProps` | interface |
 | `TextRole` | type |
 | `TextRoleName` | type |
+| `TextSafetyFactors` | interface |
 | `TextStyle` | interface |
 | `TextWrap` | type |
 | `Theme` | interface |
@@ -269,75 +289,14 @@ Tier: internal
 
 | Export | Kind |
 | --- | --- |
+| `ImageSourceOptions` | interface |
+| `isRemoteImageSource` | function |
 | `matchesImageMediaType` | function |
 | `readImageFile` | function |
-
-## `@pptx-ui/core/studio`
-
-Tier: internal
-
-| Export | Kind |
-| --- | --- |
-| `createMemoryStudioMetricsSink` | function |
-| `createStudioMetricsRecorder` | function |
-| `disabledStudioMetricsSink` | const |
-| `isStudioArtifactDescriptor` | function |
-| `isStudioArtifactUrl` | function |
-| `isStudioCompileRequest` | function |
-| `isStudioCompileResponse` | function |
-| `isStudioMetricEvent` | function |
-| `isStudioOwnedPptxImportResponse` | function |
-| `isStudioTemplateArtifactUrl` | function |
-| `isStudioTemplateExportRequest` | function |
-| `isStudioTemplateExportResponse` | function |
-| `isStudioTemplateInspectResponse` | function |
-| `isTemplateBindingSpec` | function |
-| `isTemplateSpec` | function |
-| `parseStudioCompileRequest` | function |
-| `STUDIO_METRIC_SCHEMA_VERSION` | const |
-| `StudioArtifactDescriptor` | interface |
-| `StudioArtifactKind` | type |
-| `StudioCompileFailure` | interface |
-| `StudioCompileRequest` | interface |
-| `StudioCompileResponse` | type |
-| `StudioCompileSuccess` | interface |
-| `StudioMetricEvent` | interface |
-| `StudioMetricName` | type |
-| `StudioMetricOutcome` | type |
-| `StudioMetricsSink` | interface |
-| `StudioMetricStage` | type |
-| `StudioOwnedPptxImportFailure` | interface |
-| `StudioOwnedPptxImportResponse` | type |
-| `StudioOwnedPptxImportSuccess` | interface |
-| `StudioProtocolValidationError` | class |
-| `StudioTarget` | type |
-| `StudioTemplateExportRequest` | interface |
-| `StudioTemplateExportResponse` | type |
-| `StudioTemplateExportSuccess` | interface |
-| `StudioTemplateFailure` | interface |
-| `StudioTemplateInspectResponse` | type |
-| `StudioTemplateInspectSuccess` | interface |
-| `TEMPLATE_BINDING_FORMAT` | const |
-| `TEMPLATE_BINDING_SCHEMA_VERSION` | const |
-| `TEMPLATE_SPEC_FORMAT` | const |
-| `TEMPLATE_SPEC_SCHEMA_VERSION` | const |
-| `TemplateBindingEntry` | interface |
-| `TemplateBindingOperation` | type |
-| `TemplateBindingSpec` | interface |
-| `TemplateBindingValidationResult` | interface |
-| `TemplateBounds` | interface |
-| `TemplateContentKind` | type |
-| `TemplateDiagnostic` | interface |
-| `TemplateDiagnosticCode` | type |
-| `TemplateFontSpec` | interface |
-| `TemplateLayoutSpec` | interface |
-| `TemplateMasterSpec` | interface |
-| `TemplatePartReportEntry` | interface |
-| `TemplatePlaceholderSpec` | interface |
-| `TemplatePlaceholderSupport` | type |
-| `TemplatePreservationReport` | interface |
-| `TemplateSpec` | interface |
-| `validateTemplateBindings` | function |
+| `readImageSource` | function |
+| `RemoteImageFetcher` | type |
+| `RemoteImagePolicy` | interface |
+| `setRemoteImageFetcher` | function |
 
 ## `@pptx-ui/core/jsx`
 
@@ -362,6 +321,7 @@ Tier: stable
 | `Deck` | const |
 | `DeckProps` | interface |
 | `ElementType` | type |
+| `Em` | function |
 | `Fragment` | const |
 | `FunctionComponent` | type |
 | `Grid` | function |
@@ -369,17 +329,27 @@ Tier: stable
 | `Group` | const |
 | `GroupProps` | interface |
 | `Image` | const |
+| `ItemProps` | interface |
 | `jsx` | function |
 | `jsxDEV` | function |
 | `jsxs` | const |
 | `Line` | const |
+| `Link` | function |
+| `List` | const |
+| `ListItem` | const |
+| `ListProps` | interface |
+| `ListStyle` | interface |
 | `Notes` | const |
 | `Row` | function |
 | `Shape` | const |
 | `Slide` | const |
 | `SlideProps` | interface |
 | `SourceLocation` | interface |
+| `Span` | const |
+| `SpanProps` | interface |
+| `SpanStyle` | interface |
 | `Stack` | function |
+| `Strong` | function |
 | `Table` | const |
 | `TableCell` | type |
 | `TableColumn` | interface |

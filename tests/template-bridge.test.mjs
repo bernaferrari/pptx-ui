@@ -15,7 +15,7 @@ import {
   isStudioTemplateInspectResponse,
   isStudioTemplateArtifactUrl,
   validateTemplateBindings,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import { Deck, Image, Slide, Text } from "@pptx-ui/core/jsx";
 import {
   createTemplateBinding,

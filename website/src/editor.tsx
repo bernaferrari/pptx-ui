@@ -1,5 +1,5 @@
-import { composeDocumentForTarget, presentationTargets } from "pptx-ui/components";
-import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
+import { composeDocumentForTarget, presentationTargets } from "pptx-ui/studio-protocol";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import { applyDeckPatch, type DeckPatch, type DeckSpec, type SourceMapSpec } from "@pptx-ui/core";
 import {
   createStudioMetricsRecorder,
@@ -8,7 +8,7 @@ import {
   type StudioTemplateInspectSuccess,
   type StudioMetricsSink,
   type StudioTarget,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import {
   ChevronDown,
   Copy,
@@ -36,11 +36,7 @@ import { ImportDeckSpecDialog } from "./studio/ImportDeckSpecDialog";
 import { serializeDeckSpecSubtree } from "./studio/nodes";
 import {
   clampSectionGap,
-  collectOverlayRects,
-  frameOverflowsTarget,
-  installStudioPreviewOverlay,
   isDurableMetricGridLayoutId,
-  overlayRectAsFrame,
   survivesCompose,
   type MeasureKind,
   type OverlayNodeStyle,
@@ -60,6 +56,13 @@ import { enclosingSlide, nodeById, parentIndex, slides } from "./studio/selector
 import { SourceWritebackPanel, type PendingSourceEdit } from "./studio/SourceWritebackPanel";
 import type { StudioCompileState } from "./studio/state";
 import { TemplateBridgeDialog } from "./studio/TemplateBridgeDialog";
+import {
+  overflowingPlacedIdsFromLayout,
+  overflowingPlacedIdsFromOverlay,
+  type LayoutSnapshot,
+} from "./studio/layout-overflow";
+import { readBlobText, usePreviewHtml } from "./studio/preview-html";
+import { PanelLoading, PreviewFrame } from "./studio/PreviewFrame";
 import { cn } from "./lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -67,61 +70,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 const CodePanel = lazy(() => import("./studio/CodePanel"));
 const ProofPanel = lazy(() => import("./studio/ProofPanel"));
 const productVersion = "0.0.0-alpha.3";
-const SRC_DOC_HOLD_MS = 1500;
 const menuItemClass =
   "grid min-h-12 w-full grid-cols-[25px_minmax(0,1fr)] items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-muted-foreground transition-colors duration-150 hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-45 [&>svg]:size-4 [&>svg]:justify-self-center [&>span]:grid [&>span]:gap-0.5 [&_strong]:text-[10px] [&_strong]:text-foreground [&_small]:text-[8px] [&_small]:font-medium [&_small]:text-muted-foreground";
-
-interface LayoutSnapshotNode {
-  readonly id: string;
-  readonly frame: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-  readonly children?: readonly LayoutSnapshotNode[];
-}
-
-interface LayoutSnapshotSlide {
-  readonly id: string;
-  readonly nodes: readonly LayoutSnapshotNode[];
-}
-
-interface LayoutSnapshot {
-  readonly slides?: readonly LayoutSnapshotSlide[];
-}
-
-function walkLayoutNodes(
-  nodes: readonly LayoutSnapshotNode[] | undefined,
-  visit: (node: LayoutSnapshotNode) => void,
-): void {
-  for (const node of nodes ?? []) {
-    visit(node);
-    walkLayoutNodes(node.children, visit);
-  }
-}
-
-function overflowingPlacedIdsFromLayout(
-  document: DeckSpec,
-  snapshot: LayoutSnapshot,
-  target: StudioTarget,
-): readonly string[] {
-  const size = presentationTargets[target];
-  const overflowing: string[] = [];
-  for (const slide of snapshot.slides ?? []) {
-    walkLayoutNodes(slide.nodes, (node) => {
-      if (!isPlacedNode(nodeById(document, node.id))) return;
-      if (frameOverflowsTarget(node.frame, size)) overflowing.push(node.id);
-    });
-  }
-  return overflowing;
-}
-
-function overflowingPlacedIdsFromOverlay(
-  document: DeckSpec,
-  rects: readonly OverlayRect[],
-  slide: Pick<OverlayRect, "width" | "height">,
-): readonly string[] {
-  return rects.flatMap((rect) => {
-    if (!isPlacedNode(nodeById(document, rect.id))) return [];
-    return frameOverflowsTarget(overlayRectAsFrame(rect), slide) ? [rect.id] : [];
-  });
-}
 
 type Mode = "edit" | "code" | "proof";
 type ImportNotice = Readonly<{ kind: "success" | "info" | "error"; message: string }>;
@@ -158,121 +108,6 @@ function artifact(
   kind: StudioArtifactDescriptor["kind"],
 ): StudioArtifactDescriptor | undefined {
   return run?.artifacts.find((item) => item.kind === kind);
-}
-
-function readBlobText(blob: Blob): Promise<string> {
-  const text = Reflect.get(blob, "text");
-  if (typeof text === "function") return Promise.resolve(text.call(blob) as Promise<string>);
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => resolve(String(reader.result ?? "")), { once: true });
-    reader.addEventListener(
-      "error",
-      () => reject(reader.error ?? new Error("The HTML preview artifact could not be read.")),
-      { once: true },
-    );
-    reader.readAsText(blob);
-  });
-}
-
-const NAVIGATION_URL_ATTRIBUTES = new Set(["href", "xlink:href", "action", "formaction"]);
-const RESOURCE_URL_ATTRIBUTES = new Set(["src", "poster", "data"]);
-
-function isUnsafePreviewUrl(attribute: string, value: string): boolean {
-  const normalized = value.replace(/[\u0000-\u0020]+/gu, "").toLowerCase();
-  if (normalized.startsWith("javascript:") || normalized.startsWith("vbscript:")) return true;
-  if (NAVIGATION_URL_ATTRIBUTES.has(attribute)) {
-    return normalized.startsWith("data:");
-  }
-  if (RESOURCE_URL_ATTRIBUTES.has(attribute)) {
-    return (
-      normalized.startsWith("data:") && !/^data:image\/(?:png|jpeg|jpg|gif|webp|avif|svg\+xml)[;,]/u.test(normalized)
-    );
-  }
-  return false;
-}
-
-function inertPreviewHtml(html: string): string {
-  const document = new DOMParser().parseFromString(html, "text/html");
-  document
-    .querySelectorAll("script, iframe, object, embed, base, meta[http-equiv='refresh' i]")
-    .forEach((element) => element.remove());
-  for (const element of document.querySelectorAll("*")) {
-    for (const attribute of element.getAttributeNames()) {
-      const lower = attribute.toLowerCase();
-      if (/^on/iu.test(lower) || lower === "srcdoc") {
-        element.removeAttribute(attribute);
-        continue;
-      }
-      if (NAVIGATION_URL_ATTRIBUTES.has(lower) || RESOURCE_URL_ATTRIBUTES.has(lower)) {
-        const value = element.getAttribute(attribute) ?? "";
-        if (isUnsafePreviewUrl(lower, value)) element.removeAttribute(attribute);
-      }
-    }
-  }
-  return `<!doctype html>${document.documentElement.outerHTML}`;
-}
-
-function usePreviewHtml(
-  client: StudioClient | undefined,
-  descriptor: StudioArtifactDescriptor | undefined,
-): {
-  readonly html?: string;
-  readonly error?: string;
-  readonly loadedDescriptor?: StudioArtifactDescriptor;
-  readonly refreshing: boolean;
-} {
-  const [state, setState] = useState<{
-    readonly html?: string;
-    readonly error?: string;
-    readonly loadedDescriptor?: StudioArtifactDescriptor;
-    readonly refreshing: boolean;
-  }>({ refreshing: false });
-  useEffect(() => {
-    if (!client || !descriptor) {
-      setState({ refreshing: false });
-      return;
-    }
-    const controller = new AbortController();
-    setState((previous) =>
-      previous.html === undefined
-        ? { refreshing: true }
-        : {
-            html: previous.html,
-            ...(previous.loadedDescriptor === undefined ? {} : { loadedDescriptor: previous.loadedDescriptor }),
-            refreshing: true,
-          },
-    );
-    void client
-      .artifact(descriptor, { signal: controller.signal })
-      .then(readBlobText)
-      .then((html) => {
-        if (controller.signal.aborted) return;
-        const normalized = html.trimStart().toLowerCase();
-        if (!normalized.startsWith("<!doctype html") && !normalized.startsWith("<html")) {
-          throw new Error("The compiler returned an invalid HTML preview artifact.");
-        }
-        setState({ html: inertPreviewHtml(html), loadedDescriptor: descriptor, refreshing: false });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        const message = error instanceof Error ? error.message : "Preview artifact could not be loaded.";
-        setState((previous) =>
-          previous.html === undefined
-            ? { error: message, refreshing: false }
-            : {
-                html: previous.html,
-                error: message,
-                ...(previous.loadedDescriptor === undefined ? {} : { loadedDescriptor: previous.loadedDescriptor }),
-                refreshing: false,
-              },
-        );
-      });
-    return () => {
-      controller.abort();
-    };
-  }, [client, descriptor]);
-  return state;
 }
 
 export function persistParentIndex(document: DeckSpec, target: StudioTarget) {
@@ -1560,196 +1395,6 @@ export function EditorStudio({
           onToast={onToast}
         />
       ) : null}
-    </div>
-  );
-}
-
-function PanelLoading({ label }: { readonly label: string }) {
-  return (
-    <div className="studio-empty" role="status">
-      <span className="studio-spinner" aria-hidden="true" />
-      <strong>{label}</strong>
-    </div>
-  );
-}
-
-function PreviewFrame({
-  compile,
-  error,
-  onOverlayRects,
-  onReorderNode,
-  onSectionGapChange,
-  onSelectNode,
-  onSetStyle,
-  onSetText,
-  persistFreeform,
-  persistMeasure,
-  previewHtml,
-  readParentId,
-  readStyle,
-  sectionGap,
-  selectedNodeId,
-  semanticCanvas,
-  slideId,
-  title,
-}: {
-  readonly compile: StudioCompileState;
-  readonly error?: string;
-  readonly onOverlayRects?: (rects: readonly OverlayRect[], slide: Pick<OverlayRect, "width" | "height">) => void;
-  readonly onReorderNode: (sourceNodeId: string, targetNodeId: string) => void;
-  readonly onSectionGapChange: (gap: number) => void;
-  readonly onSelectNode: (nodeId: string) => void;
-  readonly onSetStyle: (nodeId: string, style: Readonly<Record<string, unknown>>) => void;
-  readonly onSetText: (nodeId: string, text: string) => void;
-  readonly persistFreeform: (nodeId: string) => boolean;
-  readonly persistMeasure: (nodeId: string, kind: MeasureKind) => boolean;
-  readonly previewHtml?: string;
-  readonly readParentId: (nodeId: string) => string | undefined;
-  readonly readStyle: (nodeId: string) => OverlayNodeStyle | undefined;
-  readonly sectionGap: number;
-  readonly selectedNodeId?: string;
-  readonly semanticCanvas: boolean;
-  readonly slideId: string;
-  readonly title: string;
-}) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const overlayRef = useRef<ReturnType<typeof installStudioPreviewOverlay> | undefined>(undefined);
-  const [committedSrcDoc, setCommittedSrcDoc] = useState(previewHtml);
-  const pendingSrcDoc = useRef(previewHtml);
-  const selectedNodeIdRef = useRef(selectedNodeId);
-  selectedNodeIdRef.current = selectedNodeId;
-  const callbacks = useRef({
-    onOverlayRects,
-    onReorderNode,
-    onSectionGapChange,
-    onSelectNode,
-    onSetStyle,
-    onSetText,
-    persistFreeform,
-    persistMeasure,
-    readParentId,
-    readStyle,
-  });
-  callbacks.current = {
-    onOverlayRects,
-    onReorderNode,
-    onSectionGapChange,
-    onSelectNode,
-    onSetStyle,
-    onSetText,
-    persistFreeform,
-    persistMeasure,
-    readParentId,
-    readStyle,
-  };
-  useEffect(() => {
-    pendingSrcDoc.current = previewHtml;
-    if (previewHtml === undefined) return;
-    const overlay = overlayRef.current;
-    if (!overlay?.hasActiveTextEdit()) {
-      setCommittedSrcDoc(previewHtml);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      overlay.cancelTextEdit();
-      setCommittedSrcDoc(pendingSrcDoc.current);
-    }, SRC_DOC_HOLD_MS);
-    return () => window.clearTimeout(timer);
-  }, [previewHtml]);
-  useEffect(() => {
-    const iframe = frame.current;
-    if (!iframe || !committedSrcDoc) return;
-    let activeDocument: Document | undefined;
-    const connect = () => {
-      const iframeDocument = iframe.contentDocument;
-      if (!iframeDocument) return;
-      if (iframeDocument === activeDocument && overlayRef.current?.style.isConnected) {
-        overlayRef.current.sync({
-          slideId,
-          sectionGap,
-          ...(selectedNodeIdRef.current === undefined ? {} : { selectedNodeId: selectedNodeIdRef.current }),
-        });
-        return;
-      }
-      overlayRef.current?.disconnect();
-      activeDocument = iframeDocument;
-      overlayRef.current = installStudioPreviewOverlay({
-        iframe,
-        iframeDocument,
-        slideId,
-        sectionGap,
-        semanticCanvas,
-        ...(selectedNodeIdRef.current === undefined ? {} : { selectedNodeId: selectedNodeIdRef.current }),
-        onSelectNode: (nodeId) => callbacks.current.onSelectNode(nodeId),
-        onReorderNode: (sourceNodeId, targetNodeId) => callbacks.current.onReorderNode(sourceNodeId, targetNodeId),
-        onSectionGapChange: (gap) => callbacks.current.onSectionGapChange(gap),
-        onSetStyle: (nodeId, nextStyle) => callbacks.current.onSetStyle(nodeId, nextStyle),
-        onSetText: (nodeId, text) => {
-          callbacks.current.onSetText(nodeId, text);
-          if (pendingSrcDoc.current !== undefined) setCommittedSrcDoc(pendingSrcDoc.current);
-        },
-        readStyle: (nodeId) => callbacks.current.readStyle(nodeId),
-        persistMeasure: (nodeId, kind) => callbacks.current.persistMeasure(nodeId, kind),
-        persistFreeform: (nodeId) => callbacks.current.persistFreeform(nodeId),
-        readParentId: (nodeId) => callbacks.current.readParentId(nodeId),
-      });
-      const slide =
-        iframeDocument.getElementById(`preview-${slideId}`)?.querySelector<HTMLElement>(".slide") ??
-        iframeDocument.querySelector<HTMLElement>(".slide");
-      if (slide) {
-        callbacks.current.onOverlayRects?.(
-          collectOverlayRects(Array.from(iframeDocument.querySelectorAll<HTMLElement>("[data-node-id]")), slide),
-          { width: slide.offsetWidth, height: slide.offsetHeight },
-        );
-      }
-    };
-    iframe.addEventListener("load", connect);
-    connect();
-    return () => {
-      iframe.removeEventListener("load", connect);
-      overlayRef.current?.disconnect();
-      overlayRef.current = undefined;
-    };
-  }, [committedSrcDoc, sectionGap, semanticCanvas, slideId]);
-  useEffect(() => {
-    overlayRef.current?.sync({
-      sectionGap,
-      slideId,
-      ...(selectedNodeId === undefined ? {} : { selectedNodeId }),
-    });
-  }, [committedSrcDoc, sectionGap, selectedNodeId, slideId]);
-  if (committedSrcDoc)
-    return (
-      <iframe
-        ref={frame}
-        className="studio-preview-frame"
-        srcDoc={committedSrcDoc}
-        title={title}
-        sandbox="allow-same-origin"
-        referrerPolicy="no-referrer"
-      />
-    );
-  const message =
-    error ??
-    (compile.status === "unavailable"
-      ? compile.message
-      : compile.status === "failed"
-        ? compile.failure.message
-        : compile.status === "network-error"
-          ? compile.message
-          : "The real HTML preview will appear when the compiler finishes.");
-  return (
-    <div className="studio-empty" role="status">
-      <span className="studio-compiler-mark" aria-hidden="true">
-        <span />
-      </span>
-      <strong>{compile.status === "unavailable" ? "Start the local compiler" : "Preparing compiler preview"}</strong>
-      <p>{message}</p>
-      {compile.status === "unavailable" ? (
-        <code>pnpm website:dev</code>
-      ) : (
-        <span className="studio-spinner" aria-hidden="true" />
-      )}
     </div>
   );
 }

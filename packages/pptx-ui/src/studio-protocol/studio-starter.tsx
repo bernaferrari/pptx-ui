@@ -1,9 +1,9 @@
 /** @jsxImportSource @pptx-ui/core */
 import { toDeckSpec, type DeckSpec, type RawElement } from "@pptx-ui/core";
 import { Column, Deck, Slide, Text } from "@pptx-ui/core/jsx";
-import { MetricGridSlide } from "./blocks.js";
-import { SlideFooter, SlideHeader, Surface } from "./primitives.js";
-import { createBrandTheme } from "./themes.js";
+import { MetricGridSlide } from "../components/blocks.js";
+import { SlideFooter, SlideHeader, Surface } from "../components/primitives.js";
+import { createBrandTheme } from "../components/themes.js";
 
 // The starter carries its own palette; themes are source a project owns.
 const starterTheme = createBrandTheme({

@@ -8,7 +8,7 @@ import {
   type TemplateBindingEntry,
   type TemplateBindingSpec,
   type TemplatePlaceholderSpec,
-} from "@pptx-ui/core/studio";
+} from "pptx-ui/studio-protocol";
 import { Download, FileStack, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { StudioClient } from "./client";

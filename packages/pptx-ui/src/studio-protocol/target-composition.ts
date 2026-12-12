@@ -14,20 +14,17 @@ import {
   type RawElement,
   type TextStyle,
 } from "@pptx-ui/core";
-import { type StudioTarget } from "@pptx-ui/core/studio";
+import { type StudioTarget } from "./protocol.js";
 import { Column, Row } from "@pptx-ui/core/jsx";
+import { metricGridPattern, patternRole } from "../components/pattern-metadata.js";
+
+export { metricGridPattern, patternRole, type PresentationPatternMetadata } from "../components/pattern-metadata.js";
 
 export interface PresentationTargetDescriptor {
   readonly id: StudioTarget;
   readonly width: number;
   readonly height: number;
   readonly label: string;
-}
-
-export interface PresentationPatternMetadata {
-  readonly id: string;
-  readonly version: number;
-  readonly supportedTargets: readonly StudioTarget[];
 }
 
 export interface TargetCompositionResult {
@@ -42,18 +39,6 @@ export const presentationTargets: Readonly<Record<StudioTarget, PresentationTarg
   standard: Object.freeze({ id: "standard", width: 720, height: 540, label: "Standard (4:3)" }),
   portrait: Object.freeze({ id: "portrait", width: 540, height: 960, label: "Portrait" }),
 });
-
-export const metricGridPattern: PresentationPatternMetadata = Object.freeze({
-  id: "metric-grid",
-  version: 1,
-  supportedTargets: Object.freeze(["wide", "standard", "portrait"] satisfies StudioTarget[]),
-});
-
-const patternRolePrefix = "pptx-ui.pattern/";
-
-export function patternRole(metadata: Pick<PresentationPatternMetadata, "id" | "version">): string {
-  return `${patternRolePrefix}${metadata.id}@${metadata.version}`;
-}
 
 export function isTargetLayoutId(id: string): boolean {
   return /--layout-(?:wide|standard|portrait)$/u.test(id);
@@ -326,7 +311,7 @@ function enclosingSlide(
 
 function markerOf(node: DeckSpecNode): string | undefined {
   const role = node.props.role;
-  return typeof role === "string" && role.startsWith(patternRolePrefix) ? role : undefined;
+  return typeof role === "string" && role.startsWith("pptx-ui.pattern/") ? role : undefined;
 }
 
 function unsupportedPatternDiagnostic(node: DeckSpecNode, marker: string): Diagnostic {

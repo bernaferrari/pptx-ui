@@ -14,7 +14,7 @@ For deck authoring, target discovery and patch examples, read the [installed age
 6. Never silently drop an unsupported feature. Emit a diagnostic, convert it under an explicit profile, or fail.
 7. Every meaningful slide, region and editable text node should have a stable explicit `id`.
 8. Generated files must be reproducible from source. Do not hand-edit `.pptx` artifacts.
-9. Pixel WYSIWYG — treating the preview iframe, browser layout, or freeform x/y as a document — is out of scope. Experimental Studio may offer this closed verb set, each emitting a revision-checked `DeckPatch` against an explicit id, gated by `survivesCompose`, with a declared write-back class: `select`, `set-text`, `reorder`, `set-gap`, `set-padding`, `return-to-flow`, `place` (already-placed hosts only). New verbs require an ADR 0009 addendum. The kill switch is `localStorage["pptx-ui.studio.semanticCanvas"] === "0"` (default on). Flag-off is inspector-only editing plus a view-only outline (Alternative A), not a restore of implicit drag-to-place. Promotion of Studio past the experimental boundary remains gated by ROADMAP § 1.x. Withdrawal: `pnpm verify` red on compiler packages, `tests/lint-and-patch.test.mjs` + `tests/schema-contracts.test.mjs`, or the compatibility/viewer suite. Owner: Studio maintainers (`website` + `@pptx-ui/components`).
+9. Pixel WYSIWYG is out of scope: the preview iframe, browser layout and freeform x/y are never the document. Studio edits only through its closed, revision-checked verb set; see the [Studio contract](docs/studio/README.md#studio-contract) before touching `website/` or Studio code.
 10. Do not introduce arbitrary CSS as the public layout contract.
 11. A non-empty `className` must be inside `<Tailwind>` (`@pptx-ui/core/tailwind`) and must compile without ignored utilities in production.
 12. Do not invent responsive, hover, dark-mode or browser-only utility variants for a fixed presentation canvas.
@@ -26,6 +26,7 @@ The workspace publishes 6 public packages (see ADR 0020): `@pptx-ui/core`, `@ppt
 - `@pptx-ui/core` has zero external runtime dependencies and imports no renderer, layout, or React implementation (`./jsx`, `./tailwind`, and `./testing` depend only on core IR).
 - `@pptx-ui/react` depends only on `@pptx-ui/core` (peer: React 18/19 + `react-dom`); future framework adapters (`@pptx-ui/vue`, `@pptx-ui/solid`) follow the same shape.
 - Inside `pptx-ui`: `layout` consumes normalized IR and emits layout IR; `text` implements `TextMeasurer`; `render-pptx` and `render-html` consume layout IR only; `components` depends only on `@pptx-ui/core` and `@pptx-ui/core/jsx`, never on renderers.
+- Studio contracts (protocol, target composition, starter deck) live in the internal `pptx-ui/studio-protocol` entry; `@pptx-ui/core` holds none of them (ADR 0030).
 - `tailwind` is an optional source transform (`@pptx-ui/core/tailwind`). It performs no layout and must not make CSS or Tailwind internals part of semantic IR.
 - `registry` (`@pptx-ui/cli/registry`) copies source but does not evaluate it.
 - `@pptx-ui/cli` orchestrates compilation and preview; it contains no layout or rendering logic of its own.
@@ -43,7 +44,7 @@ Prefer typed patch operations over rewriting a whole source file when acting as 
 7. Inspect diagnostics and visual diffs.
 8. Preserve the generated inverse patch for undo.
 
-Do not target generated normalized IDs such as `text-14`; agents should target explicit source IDs.
+Do not target generated normalized IDs such as `intro/text-2`; agents should target explicit source IDs.
 
 ## Component quality
 

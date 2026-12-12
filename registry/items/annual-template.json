@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "annual-template",
+  "title": "A river returns",
+  "description": "Trace a year of watershed restoration through illustrated landscapes and outcomes.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/annual-deck/deck.tsx",
+      "target": "templates/annual.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Annual report",
+    "group": "Stories"
+  }
+}

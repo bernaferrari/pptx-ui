@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "midnight-template",
+  "title": "Night current",
+  "description": "Compare two ferry charging schedules and the cost of peak electricity demand.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/midnight-deck/deck.tsx",
+      "target": "templates/midnight.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Midnight",
+    "group": "Reports"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "../schema.json",
+  "schemaVersion": 1,
+  "name": "editorial-template",
+  "title": "The spare pear",
+  "description": "Follow a neighborhood pear harvest from tree to bottle with illustrated field notes.",
+  "type": "registry:example",
+  "dependencies": ["pptx-ui", "react"],
+  "files": [
+    {
+      "path": "../../examples/gallery/editorial-deck/deck.tsx",
+      "target": "templates/editorial.tsx",
+      "type": "registry:example"
+    }
+  ],
+  "metadata": {
+    "collection": "Editorial",
+    "group": "Stories"
+  }
+}

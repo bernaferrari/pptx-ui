@@ -1,9 +1,9 @@
 import { Box, Chart, Column, Deck, Row, Slide, Text } from "pptx-ui";
 
-const ink = "133F40";
-const teal = "176B68";
-const paper = "F9F7F0";
-const mint = "D8EDE1";
+const ink = "#133F40";
+const teal = "#176B68";
+const paper = "#F9F7F0";
+const mint = "#D8EDE1";
 
 function Label({ id, children, color = teal }: { id: string; children: string; color?: string }) {
   return (

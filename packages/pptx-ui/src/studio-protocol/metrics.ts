@@ -1,4 +1,4 @@
-import type { StudioTarget } from "./studio-protocol.js";
+import type { StudioTarget } from "./protocol.js";
 
 export const STUDIO_METRIC_SCHEMA_VERSION = 1 as const;
 

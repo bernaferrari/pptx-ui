@@ -1,5 +1,5 @@
 import { type DeckSpec } from "@pptx-ui/core";
-import { parseStudioCompileRequest } from "@pptx-ui/core/studio";
+import { parseStudioCompileRequest } from "pptx-ui/studio-protocol";
 
 export function serializeDeckSpec(document: DeckSpec): string {
   return JSON.stringify(document, null, 2);

@@ -26,3 +26,4 @@ export * from "./reveals.js";
 export * from "./shape-geometry.js";
 export * from "./layout-snapshot.js";
 export * from "./line-drift.js";
+export { gridRowStyle } from "./grid.js";

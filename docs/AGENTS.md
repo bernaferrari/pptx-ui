@@ -70,7 +70,7 @@ Only targets `<Text>`.
   type: "set-props",
   targetId: "results-metrics",
   props: {
-    theme: { colors: { primary: "176B68" } },
+    theme: { colors: { primary: "#176B68" } },
   },
   unset: ["role"],
 }

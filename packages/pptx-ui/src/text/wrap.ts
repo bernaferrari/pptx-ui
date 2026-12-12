@@ -178,3 +178,188 @@ export function ellipsize(line: string, maxWidth: number, style: FontMeasureStyl
   }
   return ellipsis;
 }
+
+/** One run of a rich paragraph, with the style its glyphs are measured in. */
+export interface RichRun {
+  text: string;
+  style: FontMeasureStyle;
+}
+
+/** A laid-out line as offsets into the paragraph's concatenated run text. */
+export interface RichLineRange {
+  start: number;
+  end: number;
+  /** True when the line starts its paragraph (a forced "\n" break does not). */
+  first: boolean;
+}
+
+/** Measures `[start, end)` of a rich paragraph by summing each run's slice in its own style. */
+export function richRangeMeasurer(runs: readonly RichRun[], measure: WidthMeasure) {
+  const starts: number[] = [];
+  let offset = 0;
+  for (const run of runs) {
+    starts.push(offset);
+    offset += run.text.length;
+  }
+  const text = runs.map((run) => run.text).join("");
+  const width = (start: number, end: number): number => {
+    let total = 0;
+    for (let index = 0; index < runs.length; index += 1) {
+      const runStart = starts[index]!;
+      const run = runs[index]!;
+      const from = Math.max(start, runStart);
+      const to = Math.min(end, runStart + run.text.length);
+      if (to > from) total += measure(text.slice(from, to), run.style);
+    }
+    return total;
+  };
+  const segments = (start: number, end: number): { run: number; text: string }[] => {
+    const result: { run: number; text: string }[] = [];
+    for (let index = 0; index < runs.length; index += 1) {
+      const runStart = starts[index]!;
+      const from = Math.max(start, runStart);
+      const to = Math.min(end, runStart + runs[index]!.text.length);
+      if (to > from) result.push({ run: index, text: text.slice(from, to) });
+    }
+    return result;
+  };
+  return { text, width, segments };
+}
+
+interface Token {
+  start: number;
+  end: number;
+  space: boolean;
+}
+
+function tokenize(text: string, start: number, end: number): Token[] {
+  const tokens: Token[] = [];
+  const pattern = /[^\S\u00a0\u202f]+|[\S\u00a0\u202f]+/gu;
+  const slice = text.slice(start, end);
+  for (const match of slice.matchAll(pattern)) {
+    const tokenStart = start + (match.index ?? 0);
+    const value = match[0];
+    if (/^[^\S\u00a0\u202f]/u.test(value)) {
+      tokens.push({ start: tokenStart, end: tokenStart + value.length, space: true });
+      continue;
+    }
+    let unitStart = tokenStart;
+    for (const unit of breakUnits(value)) {
+      tokens.push({ start: unitStart, end: unitStart + unit.length, space: false });
+      unitStart += unit.length;
+    }
+  }
+  return tokens;
+}
+
+/** The same greedy algorithm as `wrapParagraph`, over offsets so runs can change style mid-line. */
+function wrapRange(
+  text: string,
+  start: number,
+  end: number,
+  maxWidth: number,
+  width: (start: number, end: number) => number,
+): [number, number][] {
+  if (end <= start) return [[start, start]];
+  if (!Number.isFinite(maxWidth) || maxWidth <= 0) return [[start, end]];
+  const lines: [number, number][] = [];
+  let line: [number, number] | undefined;
+  for (const token of tokenize(text, start, end)) {
+    if (token.space) continue;
+    const candidate: [number, number] = line ? [line[0], token.end] : [token.start, token.end];
+    if (width(candidate[0], candidate[1]) <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) lines.push(line);
+    if (width(token.start, token.end) <= maxWidth) {
+      line = [token.start, token.end];
+      continue;
+    }
+    let pieceStart = token.start;
+    let pieceEnd = token.start;
+    for (const segment of graphemeSegmenter.segment(text.slice(token.start, token.end))) {
+      const next = pieceEnd + segment.segment.length;
+      if (pieceEnd > pieceStart && width(pieceStart, next) > maxWidth) {
+        lines.push([pieceStart, pieceEnd]);
+        pieceStart = pieceEnd;
+      }
+      pieceEnd = next;
+    }
+    line = [pieceStart, pieceEnd];
+  }
+  if (line) lines.push(line);
+  return lines.length > 0 ? lines : [[start, start]];
+}
+
+/**
+ * Wrap one rich paragraph. A "\n" inside the runs is a forced line break that
+ * stays in the same paragraph (a list item keeps one marker).
+ */
+export function wrapRichParagraph(
+  runs: readonly RichRun[],
+  maxWidth: number,
+  measure: WidthMeasure,
+  textWrap: TextWrap = "wrap",
+): RichLineRange[] {
+  const { text, width } = richRangeMeasurer(runs, measure);
+  const wrapWidth = maxWidth + Math.abs(maxWidth) * 2 ** -23;
+  const result: RichLineRange[] = [];
+  let blockStart = 0;
+  const blocks: [number, number][] = [];
+  for (let index = 0; index <= text.length; index += 1) {
+    if (index === text.length || text[index] === "\n") {
+      blocks.push([blockStart, index]);
+      blockStart = index + 1;
+    }
+  }
+  for (const [start, end] of blocks) {
+    let lines = wrapRange(text, start, end, wrapWidth, width);
+    if (textWrap === "balance" && lines.length >= 2) {
+      let low = 0;
+      for (const token of tokenize(text, start, end)) {
+        if (!token.space) low = Math.max(low, width(token.start, token.end));
+      }
+      let high = wrapWidth;
+      for (let step = 0; step < 16 && high - low > 0.1; step++) {
+        const candidateWidth = (low + high) / 2;
+        const candidate = wrapRange(text, start, end, candidateWidth, width);
+        if (candidate.length === lines.length) {
+          lines = candidate;
+          high = candidateWidth;
+        } else {
+          low = candidateWidth;
+        }
+      }
+    }
+    for (const [lineStart, lineEnd] of lines) {
+      result.push({ start: lineStart, end: lineEnd, first: result.length === 0 });
+    }
+  }
+  return result;
+}
+
+/** Shorten a rich line from its end until it and an ellipsis fit; the ellipsis takes the last run's style. */
+export function ellipsizeRange(
+  runs: readonly RichRun[],
+  line: RichLineRange,
+  maxWidth: number,
+  measure: WidthMeasure,
+): { end: number; ellipsisRun: number } {
+  const { text, width, segments } = richRangeMeasurer(runs, measure);
+  const lastRun = (end: number) => segments(line.start, end).at(-1)?.run ?? Math.max(0, runs.length - 1);
+  const ellipsisWidth = (end: number) => measure("…", runs[lastRun(end)]?.style ?? runs[0]!.style);
+  if (width(line.start, line.end) + ellipsisWidth(line.end) <= maxWidth) {
+    return { end: line.end, ellipsisRun: lastRun(line.end) };
+  }
+  const boundaries = [line.start];
+  for (const segment of graphemeSegmenter.segment(text.slice(line.start, line.end))) {
+    boundaries.push(boundaries.at(-1)! + segment.segment.length);
+  }
+  for (let index = boundaries.length - 2; index >= 0; index -= 1) {
+    let end = boundaries[index]!;
+    while (end > line.start && /\s/u.test(text[end - 1] ?? "")) end -= 1;
+    if (width(line.start, end) + ellipsisWidth(end) <= maxWidth) return { end, ellipsisRun: lastRun(end) };
+  }
+  return { end: line.start, ellipsisRun: lastRun(line.start) };
+}

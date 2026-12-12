@@ -1,7 +1,4 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { Box, Column, Deck, Row, Shape, Slide, Text } from "@pptx-ui/core/jsx";
-import { HeroSlide } from "pptx-ui/components";
+import { Box, Column, Deck, HeroSlide, Row, Shape, Slide, Text } from "pptx-ui";
 import { midnightTheme } from "../../themes/midnight.ts";
 
 const changes = [
@@ -34,41 +31,41 @@ export const deck = (
     <Slide
       id="title-deck--divider"
       title="Section 02 — Patient access"
-      background="081423"
+      background="#081423"
       style={{ padding: 56, flexDirection: "row", gap: 56 }}
     >
       <Shape
         id="title-deck--divider--band"
         kind="rect"
-        fill="57D6BE"
+        fill="#57D6BE"
         style={{ position: "absolute", left: 0, top: 0, width: 8, height: 540 }}
       />
       <Column id="title-deck--divider--lead" style={{ width: 300, justifyContent: "center", gap: 10 }}>
         <Text
           id="title-deck--divider--index"
           role="label"
-          style={{ color: "57D6BE", letterSpacing: 2.4, fontSize: 12 }}
+          style={{ color: "#57D6BE", letterSpacing: 2.4, fontSize: 12 }}
         >
           SECTION
         </Text>
         <Text
           id="title-deck--divider--number"
           role="display"
-          style={{ color: "57D6BE", fontSize: 150, minFontSize: 120, lineHeight: 0.9, letterSpacing: -6 }}
+          style={{ color: "#57D6BE", fontSize: 150, minFontSize: 120, lineHeight: 0.9, letterSpacing: -6 }}
         >
           02
         </Text>
         <Text
           id="title-deck--divider--heading"
           role="display"
-          style={{ color: "F3F7FA", fontSize: 44, lineHeight: 1.05 }}
+          style={{ color: "#F3F7FA", fontSize: 44, lineHeight: 1.05 }}
         >
           Patient access
         </Text>
         <Text
           id="title-deck--divider--body"
           role="body"
-          style={{ color: "A9BCCD", fontSize: 16, lineHeight: 1.45, maxLines: 4, overflow: "shrink" }}
+          style={{ color: "#A9BCCD", fontSize: 16, lineHeight: 1.45, maxLines: 4, overflow: "shrink" }}
         >
           Three changes that bring the median wait for a first appointment under four days.
         </Text>
@@ -81,8 +78,8 @@ export const deck = (
               padding: [18, 22],
               gap: 18,
               alignItems: "center",
-              backgroundColor: "102033",
-              borderColor: "21384F",
+              backgroundColor: "#102033",
+              borderColor: "#21384F",
               borderWidth: 1,
               borderRadius: 14,
             }}
@@ -93,7 +90,7 @@ export const deck = (
                 width: 40,
                 height: 40,
                 borderRadius: 20,
-                backgroundColor: "173D45",
+                backgroundColor: "#173D45",
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
@@ -105,7 +102,7 @@ export const deck = (
                 style={{
                   width: 40,
                   height: 40,
-                  color: "57D6BE",
+                  color: "#57D6BE",
                   fontSize: 14,
                   letterSpacing: 0,
                   textAlign: "center",
@@ -117,14 +114,14 @@ export const deck = (
               <Text
                 id={`title-deck--divider--change-${change.id}--title`}
                 role="heading"
-                style={{ color: "F3F7FA", fontSize: 19 }}
+                style={{ color: "#F3F7FA", fontSize: 19 }}
               >
                 {change.title}
               </Text>
               <Text
                 id={`title-deck--divider--change-${change.id}--detail`}
                 role="body"
-                style={{ color: "A9BCCD", fontSize: 14, lineHeight: 1.4 }}
+                style={{ color: "#A9BCCD", fontSize: 14, lineHeight: 1.4 }}
               >
                 {change.detail}
               </Text>
@@ -134,4 +131,4 @@ export const deck = (
       </Column>
     </Slide>
   </Deck>
-) as RawElement;
+);

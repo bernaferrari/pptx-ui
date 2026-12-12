@@ -63,6 +63,61 @@
       "name": "data-table-chart",
       "path": "items/data-table-chart.json",
       "description": "Stat cards, a native table and two chart cards that stay editable Office objects."
+    },
+    {
+      "name": "slide-patterns",
+      "path": "items/slide-patterns.json",
+      "description": "Eight source-owned slide patterns for covers, agendas, sections, lists, columns, image stories, comparisons and quotes."
+    },
+    {
+      "name": "swiss-template",
+      "path": "items/swiss-template.json",
+      "description": "A kitchen timer in six views, from the minute marks on its dial to the finishes on its case."
+    },
+    {
+      "name": "editorial-template",
+      "path": "items/editorial-template.json",
+      "description": "Follow a neighborhood pear harvest from tree to bottle with illustrated field notes."
+    },
+    {
+      "name": "midnight-template",
+      "path": "items/midnight-template.json",
+      "description": "Compare two ferry charging schedules and the cost of peak electricity demand."
+    },
+    {
+      "name": "venture-template",
+      "path": "items/venture-template.json",
+      "description": "Pitch a reusable mailer with pilot shipments, unit economics and a seed funding plan."
+    },
+    {
+      "name": "japanese-template",
+      "path": "items/japanese-template.json",
+      "description": "Walk through a courtyard home with architectural drawings and a restrained palette."
+    },
+    {
+      "name": "studio-template",
+      "path": "items/studio-template.json",
+      "description": "Present a festival identity with bold typography and geometric artwork."
+    },
+    {
+      "name": "executive-template",
+      "path": "items/executive-template.json",
+      "description": "Take a bakery expansion proposal to the board with a financial comparison and a decision."
+    },
+    {
+      "name": "research-template",
+      "path": "items/research-template.json",
+      "description": "Present a reef survey, its method, results and limitations with editable scientific figures."
+    },
+    {
+      "name": "product-template",
+      "path": "items/product-template.json",
+      "description": "Launch a fieldwork planning app with interface mockups you can edit in PowerPoint."
+    },
+    {
+      "name": "annual-template",
+      "path": "items/annual-template.json",
+      "description": "Trace a year of watershed restoration through illustrated landscapes and outcomes."
     }
   ]
 }

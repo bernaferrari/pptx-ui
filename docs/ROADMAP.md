@@ -8,7 +8,7 @@ For the competitive baseline and proposed release benchmarks, see [Where PPTX UI
 
 Delivered:
 
-- semantic JSX plus a React 19.3 synchronous evaluator for supported hooks and context;
+- semantic JSX plus a React evaluator for supported hooks, context and async components;
 - global themes and source-owned patterns;
 - optional presentation-safe Tailwind wrapper, point-based preset and strict utility diagnostics;
 - accessible semantic surface pairs and presentation-specific ink tokens;
@@ -34,7 +34,7 @@ Delivered:
 Delivered since the audit (verified 2026-08-25):
 
 - incremental TypeScript transpilation and emitted-module caching for the CLI preview server;
-- multi-file TSX loading with relative-import bundling, cycle detection and importer-relative ESM resolution for bare specifiers — conditional `exports` beyond Node's resolver, CSS modules and non-TypeScript asset imports remain open;
+- multi-file TSX loading with relative-import bundling, cycle detection and importer-relative ESM resolution for bare specifiers — conditional `exports` beyond Node's resolver remain open; image imports landed later and stylesheets are refused by design;
 - semantic groups whose children export as editable native objects, plus reusable master and placeholder composition;
 - native tables with pagination (`rowsPerPage`, split policy) and continued headers;
 - richer native charts — area, doughnut and scatter kinds plus stacked series and extra-small sizing;
@@ -58,17 +58,20 @@ Delivered on 2026-12-10:
 - Changesets in `beta` pre-release mode and a release workflow that publishes all six packages with npm provenance once an `NPM_TOKEN` secret exists;
 - a generated [Tailwind utility reference](TAILWIND_REFERENCE.md), checked against the compiler in tests;
 - line-break drift measured across all seven gallery decks in Keynote 14.5 (141/145 text nodes exact, every difference in the safe direction), with `pnpm viewers:gallery` wired into the viewer evidence workflow;
-- a `chart/image-in-google-slides` diagnostic for profiles that target Google Slides.
+- a `chart/image-in-google-slides` diagnostic for profiles that target Google Slides;
+- one documented authoring import: examples and guides use `pptx-ui`, and every example deck is type-checked in `pnpm verify` (this caught a `fontWeight: "bold"` that exported as regular weight; non-numeric weights now fail);
+- per-paint alpha (`backgroundOpacity`, `borderOpacity`, `colorOpacity`, Tailwind `/alpha` modifiers) exported as native DrawingML alpha ([ADR 0026](decisions/0026-per-paint-alpha.md));
+- text contrast over images checked against decoded pixels in Node and browsers, and a host-controlled remote image policy with integrity pins ([ADR 0027](decisions/0027-remote-images-and-image-contrast.md));
+- image imports (`import logo from "./logo.png"`) in deck source, and stylesheet imports that fail with guidance;
+- a LibreOffice evidence workflow on GitHub-hosted runners for every package change;
+- per-target text margins: `textMetrics.targets` sets the safety factors for one compatibility profile ([ADR 0028](decisions/0028-target-text-margins-and-tailwind-theme-import.md));
+- a Tailwind v4 `@theme` importer (`importTailwindTheme` in `pptx-ui/shadcn`) that emits a preset for the presentation-safe utility compiler and reports every skipped variable ([ADR 0028](decisions/0028-target-text-margins-and-tailwind-theme-import.md)).
 
 Required:
 
 - publish package scope and naming after availability/trademark review;
 - first npm publish (`0.1.0-beta.0`) after adding the `NPM_TOKEN` secret;
-- optional Tailwind v4 theme-variable importer through public compiler APIs, while retaining the presentation-safe property allowlist;
-- target-aware text margin policies;
-- separate fill/stroke/text transparency from whole-node opacity so color alpha modifiers can remain native;
 - official source registry hosting;
-- image-aware contrast evaluation from rendered target screenshots;
 - record line-break drift and title-placeholder behavior in PowerPoint and Google Slides (Keynote is measured);
 - run the five-pair developer and account-manager study described in VIEWER_VALIDATION.md;
 

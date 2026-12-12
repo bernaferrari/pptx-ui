@@ -87,6 +87,16 @@ Arbitrary values accept `pt`, `px`, `in`, `cm`, `mm`, `%`, for example `w-[240pt
 | `fill-{key}` | [color tokens](#scales) | box, text, image, shape, line, slide | `background (prop)`, `backgroundColor`, `fill (prop)` |
 | `stroke-{key}` | [color tokens](#scales) | shape, line | `color (prop)`, `stroke (prop)` |
 
+## Color alpha
+
+| Utility | Keys | Applies to | Sets |
+| --- | --- | --- | --- |
+| `bg-{key}` | `{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]` | box, text, image, shape, line | `backgroundColor`, `backgroundOpacity` |
+| `text-{key}` | `{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]` | text | `color`, `colorOpacity` |
+| `border-{key}` | `{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]` | box, text, image, shape, line, slide | `borderColor`, `borderOpacity` |
+| `fill-{key}` | `{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]` | box, text, image, shape, line | `backgroundColor`, `backgroundOpacity`, `fill (prop)` |
+| `stroke-{key}` | `{color}/{alpha}`: any [color token](#scales) with an `opacity-{key}` value or `[0–1]` | shape | `borderOpacity`, `stroke (prop)` |
+
 ## Typography
 
 | Utility | Keys | Applies to | Sets |

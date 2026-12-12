@@ -1,6 +1,4 @@
-/** @jsxImportSource @pptx-ui/core */
-import type { RawElement } from "@pptx-ui/core";
-import { Chart, Deck, Image, Slide, Table, Text } from "@pptx-ui/core/jsx";
+import { Chart, Deck, Image, Slide, Table, Text } from "pptx-ui";
 
 export interface Review {
   company: string;
@@ -21,7 +19,7 @@ export const sample: Review = {
   ],
 };
 
-export function buildReview(input: Review, compatibility: "portable" | "native" = "portable"): RawElement {
+export function buildReview(input: Review, compatibility: "portable" | "native" = "portable") {
   const { company, period, regions } = input;
   if (!regions.length) throw new Error("Add at least one region.");
   const accent = input.accent.replace(/^#/u, "");
@@ -33,7 +31,7 @@ export function buildReview(input: Review, compatibility: "portable" | "native" 
   const money = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
   const change = (value: number) => (value > 0 ? "+" : "") + money(value);
   const page = { padding: 48, gap: 16 };
-  const cover = "132D29";
+  const cover = "#132D29";
   const chartRows = [...regions].sort((a, b) => b.current - a.current).slice(0, 5);
   return (
     <Deck id="quarterly-review" title={company + " quarterly review"} company={company} compatibility={compatibility}>
@@ -47,16 +45,16 @@ export function buildReview(input: Review, compatibility: "portable" | "native" 
             style={{ width: 100, height: 48 }}
           />
         )}
-        <Text id="period" role="label" style={{ color: "C8E4C8", fontSize: 15 }}>
+        <Text id="period" role="label" style={{ color: "#C8E4C8", fontSize: 15 }}>
           {period} · QUARTERLY REVIEW
         </Text>
-        <Text id="company" role="title" style={{ color: "FFFFFF", fontSize: 44 }}>
+        <Text id="company" role="title" style={{ color: "#FFFFFF", fontSize: 44 }}>
           {company}
         </Text>
-        <Text id="total" role="display" style={{ color: "FFFFFF", fontSize: 60 }}>
+        <Text id="total" role="display" style={{ color: "#FFFFFF", fontSize: 60 }}>
           ${money(total)}k
         </Text>
-        <Text id="comparison" role="body" style={{ color: "DAE8DE", fontSize: 20 }}>
+        <Text id="comparison" role="body" style={{ color: "#DAE8DE", fontSize: 20 }}>
           Revenue across {regions.length} regions · {change(total - prior)}k versus last quarter
         </Text>
       </Slide>
@@ -77,7 +75,7 @@ export function buildReview(input: Review, compatibility: "portable" | "native" 
           showLegend
           legendPos="b"
           series={[
-            { name: "Previous quarter", values: chartRows.map((r) => r.prior), color: "A6ABA6" },
+            { name: "Previous quarter", values: chartRows.map((r) => r.prior), color: "#A6ABA6" },
             { name: "Current quarter", values: chartRows.map((r) => r.current), color: accent },
           ]}
           style={{ height: 265 }}
@@ -127,7 +125,7 @@ export function buildReview(input: Review, compatibility: "portable" | "native" 
         </Text>
       </Slide>
     </Deck>
-  ) as RawElement;
+  );
 }
 
 export const deck = buildReview(sample);

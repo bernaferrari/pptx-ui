@@ -6,7 +6,7 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
 import { fromDeckSpec, type CompileResult, type DeckSpec } from "@pptx-ui/core";
-import { parseStudioCompileRequest, type StudioTarget } from "@pptx-ui/core/studio";
+import { parseStudioCompileRequest, type StudioTarget } from "./studio-protocol/index.js";
 import {
   PPTX_MEDIA_TYPE,
   readOwnedSourcePackage,

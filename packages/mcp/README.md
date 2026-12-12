@@ -21,7 +21,7 @@ Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui m
 ## A typical loop
 
 1. `open_deck` with `path: "deck.tsx"`, and keep the returned handle and revision.
-2. `inspect_deck` on the slide to edit, and pick explicit source IDs such as `results--finding`. Never target generated IDs like `text-14`.
+2. `inspect_deck` on the slide to edit, and pick explicit source IDs such as `results--finding`. Never target generated IDs like `results/text-2`.
 3. `edit_deck` with that revision and the smallest operation that does the job.
 4. `check_deck`, then `render_slide` to look at the slide.
 5. `save_deck`, or `undo_edit` if the result is wrong. `export_deck` when the user wants the file.

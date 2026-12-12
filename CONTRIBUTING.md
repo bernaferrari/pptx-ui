@@ -51,15 +51,14 @@ The six public packages version together. Below `1.0`, a breaking change is a
 
 Every subpath export has a stability tier in [api/stability.json](api/stability.json)
 (`stable`, `experimental` or `internal`, see
-[ADR 0025](docs/decisions/0025-api-tiers-and-reports.md)). After changing a
-public name, run:
+[ADR 0025](docs/decisions/0025-api-tiers-and-reports.md)). After changing an export, signature or type, run
 
 ```bash
 pnpm build
 pnpm api:report
 ```
 
-and commit the diff under `api/`. `pnpm test` fails when a report is stale or a
+Review the name reports and the stable declarations under `api/` before committing. `pnpm test` fails when a report is stale or a
 new subpath has no tier. Changing a `stable` name needs a changeset that says
 what users must change.
 

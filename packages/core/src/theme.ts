@@ -1,4 +1,12 @@
-import type { DeepPartial, SemanticColors, Shadow, SlideSize, Theme, ThemeOverride } from "./types.js";
+import type {
+  CompatibilityProfile,
+  DeepPartial,
+  SemanticColors,
+  Shadow,
+  SlideSize,
+  Theme,
+  ThemeOverride,
+} from "./types.js";
 import { SLIDE_SIZES } from "./types.js";
 import { token } from "./tokens.js";
 
@@ -196,6 +204,30 @@ export function defineTheme(override: ThemeOverride & Pick<Theme, "name">): Them
 
 export function extendTheme(base: Theme, override?: ThemeOverride): Theme {
   return mergeValue(base, override);
+}
+
+/**
+ * Applies `textMetrics.targets[profile]` to a theme and removes the target
+ * table, so nested scopes inherit the resolved safety factors and a more
+ * specific theme override still wins.
+ */
+export function resolveThemeForProfile(theme: Theme, profile: CompatibilityProfile): Theme {
+  const { targets, ...metrics } = theme.textMetrics;
+  if (targets === undefined) return theme;
+  const factors = targets[profile] ?? {};
+  for (const [key, value] of Object.entries(factors)) {
+    if (value !== undefined && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {
+      throw new Error(`textMetrics.targets.${profile}.${key} must be a finite positive number.`);
+    }
+  }
+  return {
+    ...theme,
+    textMetrics: {
+      ...metrics,
+      ...(factors.horizontalSafety === undefined ? {} : { horizontalSafety: factors.horizontalSafety }),
+      ...(factors.verticalSafety === undefined ? {} : { verticalSafety: factors.verticalSafety }),
+    },
+  };
 }
 
 export function resolveSlideSize(value: Theme["slide"]["size"] | undefined): SlideSize {

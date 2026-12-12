@@ -215,7 +215,7 @@ function HowItWorks() {
           <Terminal
             label="Terminal"
             lines={[
-              { text: "pptx-ui build deck.tsx --out dist --strict", kind: "command" },
+              { text: "pptx-ui build deck.tsx --out dist", kind: "command" },
               { text: "PPTX UI compilation failed with 1 error(s):" },
               {
                 text: 'ERROR text/overflow (deck.tsx:17 <Text id="finding"> slide=results): Text does not fit at 25.0pt.',
@@ -424,7 +424,7 @@ export function App() {
             Agents
           </a>
           <a href="#gallery" onClick={closeMenu}>
-            Examples
+            Templates
           </a>
           <a href="/docs/components/">Components</a>
           <a href="/docs/">Docs</a>

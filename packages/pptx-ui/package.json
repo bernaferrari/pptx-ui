@@ -17,6 +17,7 @@
     "docs",
     "examples",
     "css-raw.d.ts",
+    "assets.d.ts",
     "!dist/.tsbuildinfo"
   ],
   "type": "module",
@@ -48,10 +49,6 @@
       "types": "./dist/components/themes.d.ts",
       "import": "./dist/components/themes.js"
     },
-    "./components/studio-starter": {
-      "types": "./dist/components/studio-starter.d.ts",
-      "import": "./dist/components/studio-starter.js"
-    },
     "./shadcn": {
       "types": "./dist/shadcn/index.d.ts",
       "import": "./dist/shadcn/index.js"
@@ -76,9 +73,16 @@
       "types": "./dist/studio.d.ts",
       "import": "./dist/studio.js"
     },
+    "./studio-protocol": {
+      "types": "./dist/studio-protocol/index.d.ts",
+      "import": "./dist/studio-protocol/index.js"
+    },
     "./guide": {
       "types": "./dist/guide.d.ts",
       "import": "./dist/guide.js"
+    },
+    "./assets": {
+      "types": "./assets.d.ts"
     },
     "./docs/illustration.tsx": "./docs/illustration.tsx",
     "./docs/renderer-conformance.v1.json": "./docs/renderer-conformance.v1.json",
@@ -118,6 +122,6 @@
     "skia-canvas": "^4.0.1"
   },
   "engines": {
-    "node": ">=24.15"
+    "node": ">=22.15"
   }
 }

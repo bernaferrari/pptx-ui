@@ -4,11 +4,11 @@ import { cpus, totalmem } from "node:os";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { startStudioServer } from "@pptx-ui/cli";
-import { studioStarterDeckSpec } from "pptx-ui/components";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import { applyDeckPatch, fromDeckSpec, toDeckSpec } from "@pptx-ui/core";
 
 import type { DeckSpec, RawElement } from "@pptx-ui/core";
-import { isStudioCompileResponse, type StudioTarget } from "@pptx-ui/core/studio";
+import { isStudioCompileResponse, type StudioTarget } from "pptx-ui/studio-protocol";
 type Server = Awaited<ReturnType<typeof startStudioServer>>;
 const origin = "http://studio-benchmark.local";
 const sampleCount = Math.max(5, Number.parseInt(process.env.PPTX_UI_STUDIO_BENCH_RUNS ?? "10", 10));

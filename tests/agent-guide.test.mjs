@@ -43,9 +43,10 @@ test("the installed guides take an author from TSX to a scoped edit, a source sa
   try {
     const index = cli("guide");
     for (const topic of ["authoring", "editing"]) assert.ok(index.includes(`./${topic}.md`));
-    const [source, chart] = [...cli("guide", "authoring").matchAll(/```tsx\n([\s\S]+?)\n```/gu)].map(
-      (match) => match[1],
-    );
+    const blocks = [...cli("guide", "authoring").matchAll(/```tsx\n([\s\S]+?)\n```/gu)].map((match) => match[1]);
+    // Pick the minimal deck and the chart example by content, so new sections can sit anywhere.
+    const source = blocks.find((block) => block.includes("<Deck") && block.includes("MetricGridSlide"));
+    const chart = blocks.find((block) => block.includes("<Chart") && !block.includes("<Deck"));
     const example = JSON.parse(cli("guide", "editing").match(/```json\n([\s\S]+?)\n```/u)?.[1] ?? "null");
     assert.ok(source && chart && example);
     const entry = join(directory, "deck.tsx");
@@ -130,7 +131,7 @@ test("the worked briefing from the CLI builds as a three-slide editable deck", a
     assert.match(cli("guide"), /pptx-ui guide example/u);
     const entry = join(directory, "deck.tsx");
     await writeFile(entry, cli("guide", "example"));
-    cli("build", entry, "--out", directory, "--strict");
+    cli("build", entry, "--out", directory);
     const diagnostics = JSON.parse(await readFile(join(directory, "deck.diagnostics.json"), "utf8"));
     assert.equal(diagnostics.stats.slideCount, 3);
     assert.equal(diagnostics.stats.overflowCount, 0);
@@ -158,7 +159,7 @@ test("CLI, library and MCP share the same drawable illustration example", async 
   try {
     const entry = join(directory, "deck.tsx");
     await writeFile(entry, source);
-    cli("build", entry, "--out", directory, "--strict");
+    cli("build", entry, "--out", directory);
     const diagnostics = JSON.parse(await readFile(join(directory, "deck.diagnostics.json"), "utf8"));
     assert.deepEqual(diagnostics.diagnostics, []);
     const spec = JSON.parse(cli("source", entry));
@@ -184,7 +185,7 @@ test("the installed typography example exports its named roles as editable type"
   assert.ok(source);
   const entry = join(directory, "proof.tsx");
   await writeFile(entry, source);
-  cli("build", entry, "--out", directory, "--name", "proof", "--strict");
+  cli("build", entry, "--out", directory, "--name", "proof");
   const xml = execFileSync("unzip", ["-p", join(directory, "proof.pptx"), "ppt/slides/slide1.xml"], {
     encoding: "utf8",
   });
@@ -207,4 +208,20 @@ test("the installed typography example exports its named roles as editable type"
     lines,
   );
   assert.ok(html.includes(lines.join("\n")));
+});
+
+test("discover components and export the same complete example from CLI and MCP", async () => {
+  const { readGuide } = await import("pptx-ui/guide");
+  const catalog = cli("guide", "components");
+  assert.equal(catalog, await readGuide("components"));
+  for (const name of ["Split", "Kpi", "Gantt", "OrgChart"]) assert.ok(catalog.includes(name + "  "));
+  const example = cli("guide", "components", "kpi");
+  assert.match(example, /export default \(/u);
+  assert.match(example, /<Kpi/u);
+  const host = new McpToolHost();
+  const result = await host.call("read_guide", { topic: "components", component: "Kpi" });
+  assert.equal(result.structuredContent.text, example);
+  await assert.rejects(readGuide("components", "constructor"), /Unknown component/u);
+  await assert.rejects(readGuide("example", "Kpi"), /components topic/u);
+  assert.match(cli("add", "--list"), /swiss-template/u);
 });

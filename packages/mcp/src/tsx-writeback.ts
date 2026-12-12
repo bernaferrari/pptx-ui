@@ -105,6 +105,12 @@ const primitiveByImport = Object.freeze({
   Chart: "chart",
   Group: "group",
   Connector: "connector",
+  Span: "span",
+  Strong: "span",
+  Em: "span",
+  Link: "span",
+  List: "list",
+  ListItem: "item",
 } satisfies Readonly<Record<string, PrimitiveType>>);
 
 function sha256(text: string): string {

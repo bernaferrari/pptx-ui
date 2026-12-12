@@ -4,7 +4,7 @@ import { compile, type CompileInput, type CompileResult, type LayoutDeck } from 
 import { StaticLayoutEngine, YogaLayoutEngine } from "./layout/index.js";
 import { drawHtmlDocument } from "./render-html/drawing.js";
 import { renderBrowserPptx } from "./render-pptx/browser.js";
-import { renderReactDeck } from "@pptx-ui/react";
+import { renderReactDeckAsync } from "@pptx-ui/react";
 import { CanvasTextMeasurer } from "./text/canvas.js";
 import { HeuristicTextMeasurer } from "./text/heuristic.js";
 import type {
@@ -18,16 +18,17 @@ import type {
   ToPptxResponseOptions,
 } from "./options.js";
 import { buildPptxResponse } from "./response.js";
+import { decodeImageInBrowser, finishLint } from "./image-contrast.js";
 
 export * from "./shared.js";
 export type * from "./options.js";
 
 const REACT_ELEMENT_TYPES = new Set([Symbol.for("react.transitional.element"), Symbol.for("react.element")]);
 
-function semanticInput(input: PresentationInput): CompileInput {
+async function semanticInput(input: PresentationInput): Promise<CompileInput> {
   const type = (input as { $$typeof?: symbol }).$$typeof;
   return type !== undefined && REACT_ELEMENT_TYPES.has(type)
-    ? renderReactDeck(input as never)
+    ? renderReactDeckAsync(input as never)
     : (input as CompileInput);
 }
 
@@ -46,12 +47,14 @@ export async function compilePresentation(
   input: PresentationInput,
   options: CompilePresentationOptions = {},
 ): Promise<CompileResult> {
-  return compile(semanticInput(input), {
+  const lint = options.lint ?? true;
+  const result = compile(await semanticInput(input), {
     layoutEngine: await layoutEngine(options.layout),
     textMeasurer: textMeasurer(options.text),
-    strict: options.strict ?? false,
-    lint: options.lint ?? true,
+    strict: false,
+    lint,
   });
+  return finishLint(result, { lint, strict: options.strict ?? false }, (src) => decodeImageInBrowser(src));
 }
 
 /**
@@ -85,10 +88,18 @@ export async function toHtml(input: PresentationInput, options: ToHtmlOptions = 
  * when `{ html: true }` is passed. Mirrors React Email's `render()` ergonomics.
  */
 export function render(input: PresentationInput, options: RenderHtmlPreviewOptions): Promise<string>;
-export function render(input: PresentationInput, options?: ToPptxOptions): Promise<Uint8Array<ArrayBuffer>>;
 export function render(
   input: PresentationInput,
-  options: ToPptxOptions | RenderHtmlPreviewOptions = {},
+  options?: ToPptxOptions & { readonly html?: false },
+): Promise<Uint8Array<ArrayBuffer>>;
+/** A runtime format switch requires checking the result before using it as bytes or text. */
+export function render(
+  input: PresentationInput,
+  options: ToHtmlOptions & { readonly html?: boolean },
+): Promise<Uint8Array<ArrayBuffer> | string>;
+export function render(
+  input: PresentationInput,
+  options: ToHtmlOptions & { readonly html?: boolean } = {},
 ): Promise<Uint8Array<ArrayBuffer> | string> {
   if ("html" in options && options.html === true) return toHtml(input, options);
   return toPptx(input, options);

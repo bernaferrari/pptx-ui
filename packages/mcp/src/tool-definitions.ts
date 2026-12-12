@@ -61,11 +61,14 @@ export const TOOLS: readonly McpToolDefinition[] = Object.freeze([
     name: "read_guide",
     title: "Read the PPTX UI guide",
     description:
-      "Read the guide that ships with this installation. Start with topic index; authoring covers TSX decks, editing covers patches, capabilities is the renderer support catalog (JSON).",
+      "Read the guide that ships with this installation. Use topic components to list examples or supply component for a TSX deck. Start with topic index, authoring covers TSX decks, editing covers patches, capabilities is the renderer support catalog (JSON).",
     inputSchema: {
       type: "object",
       additionalProperties: false,
-      properties: { topic: { type: "string", enum: guideTopics, default: "index" } },
+      properties: {
+        component: { type: "string", description: "Component name, e.g. Kpi, with topic components." },
+        topic: { type: "string", enum: guideTopics, default: "index" },
+      },
     },
     annotations: annotations("Read the PPTX UI guide", true),
   },

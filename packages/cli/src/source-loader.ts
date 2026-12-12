@@ -26,8 +26,35 @@ import {
   type Diagnostic,
 } from "typescript/sync";
 import type { RawElement } from "@pptx-ui/core";
+import { matchesImageMediaType } from "@pptx-ui/core/image-files";
 
 const COMPILED_DECK_EXTENSIONS = new Set([".js", ".mjs", ".cjs"]);
+/** `import logo from "./logo.png"` gives a `data:` URL that works as an `<Image src>` in every renderer. */
+const IMAGE_MEDIA_TYPES = new Map([
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".gif", "image/gif"],
+  [".svg", "image/svg+xml"],
+  [".webp", "image/webp"],
+  [".avif", "image/avif"],
+]);
+const MAX_IMPORTED_IMAGE_BYTES = 25 * 1024 * 1024;
+
+function imageModule(bytes: Buffer, file: string, fileName: string): string {
+  const mediaType = IMAGE_MEDIA_TYPES.get(extname(file).toLowerCase())!;
+  if (bytes.byteLength > MAX_IMPORTED_IMAGE_BYTES)
+    throw new Error(`${fileName} exceeds the ${MAX_IMPORTED_IMAGE_BYTES}-byte image limit.`);
+  if (!matchesImageMediaType(bytes, mediaType)) throw new Error(`${fileName} is not a valid ${mediaType} file.`);
+  return `export default ${JSON.stringify(`data:${mediaType};base64,${bytes.toString("base64")}`)};`;
+}
+
+function unbundledImportMessage(value: string, fileName: string): string {
+  if (/\.(?:css|scss|sass|less)$/iu.test(value)) {
+    return `${fileName} imports the stylesheet ${JSON.stringify(value)}. Slides are not styled with CSS: use style props or className inside <Tailwind>. To read a file as text, import it with "?raw".`;
+  }
+  return `Cannot bundle ${JSON.stringify(value)} imported by ${fileName}. Decks can import TypeScript, JavaScript, JSON, images (.png, .jpg, .gif, .svg, .webp, .avif) and "?raw" CSS text.`;
+}
 const SOURCE_DECK_EXTENSIONS = new Set([".ts", ".tsx", ".jsx"]);
 
 export interface PreviewErrorDiagnostic {
@@ -416,7 +443,9 @@ export class DeckSourceLoader {
       }
       onSource?.(file);
       if (authoredBase !== canonicalBase) onSource?.(resolve(authoredBase, relative(canonicalBase, file)));
-      const source = await readFile(file, "utf8");
+      const isImage = IMAGE_MEDIA_TYPES.has(extname(file).toLowerCase());
+      const bytes = isImage ? await readFile(file) : undefined;
+      const source = bytes === undefined ? await readFile(file, "utf8") : `image:${digest(bytes.toString("base64"))}`;
       const fileName = portableSourceFileName(file, root ?? defaultRoot);
       let compiled = this.compiled.get(file);
       if (
@@ -424,11 +453,13 @@ export class DeckSourceLoader {
         compiled.fileName !== fileName ||
         compiled.jsxImportSource !== jsxImportSource
       ) {
-        const emitted = file.endsWith(".css")
-          ? { code: `export default ${JSON.stringify(source)};`, references: [] }
-          : file.endsWith(".json")
-            ? { code: source, references: [] }
-            : transpileDeckSource(compiler, source, fileName, jsxImportSource);
+        const emitted = bytes
+          ? { code: imageModule(bytes, file, fileName), references: [] }
+          : file.endsWith(".css")
+            ? { code: `export default ${JSON.stringify(source)};`, references: [] }
+            : file.endsWith(".json")
+              ? { code: source, references: [] }
+              : transpileDeckSource(compiler, source, fileName, jsxImportSource);
         compiled = { source, fileName, jsxImportSource, ...emitted };
         transpileCount++;
       }
@@ -448,15 +479,18 @@ export class DeckSourceLoader {
         } else {
           resolved = await relativeDependency(file, value);
         }
+        if (!resolved && /\.(?:css|scss|sass|less)$/iu.test(value))
+          throw new Error(unbundledImportMessage(value, fileName));
         if (!resolved) throw new Error(`Cannot resolve ${JSON.stringify(value)} imported by ${fileName}.`);
         const dependency = resolved.canonical;
         if (resolved.authored !== dependency) onSource?.(resolved.authored);
         if (
           !value.endsWith(".css?raw") &&
           !BUNDLED_DECK_EXTENSIONS.has(extname(dependency).toLowerCase()) &&
+          !IMAGE_MEDIA_TYPES.has(extname(dependency).toLowerCase()) &&
           !dependency.endsWith(".json")
         ) {
-          throw new Error(`Cannot bundle ${JSON.stringify(value)} imported by ${fileName}.`);
+          throw new Error(unbundledImportMessage(value, fileName));
         }
         imports.set(value, dependency);
         await visit(dependency);

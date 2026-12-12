@@ -4,6 +4,8 @@ declare module "virtual:pptx-docs" {
     description?: string;
     html?: string;
     example?: string;
+    /** Compiled HTML of the slide the example produces. */
+    preview?: string;
     props?: Record<string, { type: string; required: boolean; description: string }>;
     toc: { title: string; url: string; depth: number }[];
   }

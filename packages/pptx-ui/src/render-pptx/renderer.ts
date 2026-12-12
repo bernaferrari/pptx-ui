@@ -10,7 +10,8 @@ import {
 } from "@pptx-ui/core";
 import { drawPresentation, strokedLineIds, PPTX_MEDIA_TYPE } from "./drawing.js";
 export { PPTX_MEDIA_TYPE } from "./drawing.js";
-import { prepareImage } from "./assets.js";
+import { imageSourceOptionsFor, prepareImage } from "./assets.js";
+import type { RemoteImagePolicy } from "@pptx-ui/core/image-files";
 import { serializeGeneratedPackage } from "./generated-package.js";
 import {
   OWNED_SOURCE_ENVELOPE_SCHEMA_VERSION,
@@ -27,6 +28,8 @@ export interface EmbeddedPptxSourceOptions extends OwnedSourceMetadata {
 export interface RenderPptxOptions {
   outputPath: string;
   cwd?: string;
+  /** Hosts `https:` images may be downloaded from. Without it, remote images fail the export. */
+  remoteImages?: RemoteImagePolicy;
   compression?: boolean;
   writeManifest?: boolean;
   /** Explicitly opt in to a PPTX UI-owned, recoverable source package. */
@@ -50,7 +53,7 @@ export interface PptxRenderResult {
   }>;
 }
 
-export type PptxBytesOptions = Pick<RenderPptxOptions, "cwd" | "compression" | "embeddedSource">;
+export type PptxBytesOptions = Pick<RenderPptxOptions, "cwd" | "remoteImages" | "compression" | "embeddedSource">;
 export interface PptxBytesResult extends Pick<PptxRenderResult, "convertedAssets" | "embeddedSource"> {
   readonly bytes: Uint8Array<ArrayBuffer>;
   readonly mediaType: typeof PPTX_MEDIA_TYPE;
@@ -59,7 +62,10 @@ export interface PptxBytesResult extends Pick<PptxRenderResult, "convertedAssets
 export async function renderPptxBytes(deck: LayoutDeck, options: PptxBytesOptions = {}): Promise<PptxBytesResult> {
   deck = deck.compatibility === "native" ? deck : revealFrames(deck);
   const cwd = resolve(options.cwd ?? process.cwd());
-  const drawn = await drawPresentation(deck, (src, mode, profile) => prepareImage(src, mode, profile, cwd));
+  const sourceOptions = imageSourceOptionsFor(deck, options.remoteImages);
+  const drawn = await drawPresentation(deck, (src, mode, profile) =>
+    prepareImage(src, mode, profile, cwd, sourceOptions(src)),
+  );
   let bytes = drawn.bytes;
   const { convertedAssets, marker } = drawn;
   let embeddedEnvelope: OwnedSourceEnvelope | undefined;

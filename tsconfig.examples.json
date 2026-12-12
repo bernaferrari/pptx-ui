@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
+  "include": [
+    "examples/readme.tsx",
+    "examples/hello/*.tsx",
+    "examples/hello/*.ts",
+    "examples/semantic-jsx/*.tsx",
+    "examples/gallery/*/deck.tsx",
+    "examples/themes/*.ts"
+  ]
+}

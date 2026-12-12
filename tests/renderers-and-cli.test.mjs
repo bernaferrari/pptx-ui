@@ -338,7 +338,8 @@ test("CLI services load the compiled showcase and validate the registry", async 
 
   const registry = await validateRegistry(resolve(root, "packages/cli/dist/registry/registry.json"));
   assert.equal(registry.name, "pptx-ui-alpha");
-  assert.equal(registry.items, 12);
+  const source = JSON.parse(await readFile(resolve(root, "registry/registry.json"), "utf8"));
+  assert.equal(registry.items, source.items.length);
 });
 
 test("Node convenience API writes PPTX and sidecars in one call", async () => {
