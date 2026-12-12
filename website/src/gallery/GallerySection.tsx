@@ -1,7 +1,8 @@
-import { Download, FileCode2 } from "lucide-react";
-import { useId, useState } from "react";
+import { ArrowLeft, ArrowRight, Download, FileCode2, X } from "lucide-react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import { SourceCode } from "../landing/SourceCode";
 import { galleryDecks } from "./gallery-data";
 import type { GalleryDeck } from "./gallery-data";
 
@@ -12,22 +13,19 @@ import { TemplateLibrary } from "./TemplateLibrary";
 function DeckCard({ deck }: { deck: GalleryDeck }) {
   const [slideIndex, setSlideIndex] = useState(0);
   const [sourceOpen, setSourceOpen] = useState(false);
-  const baseId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
   const slide = deck.slides[Math.min(slideIndex, deck.slides.length - 1)] ?? deck.slides[0];
   if (!slide) return null;
+  const step = (direction: number) =>
+    setSlideIndex((index) => (index + direction + deck.slides.length) % deck.slides.length);
 
   return (
     <article className="gallery-card">
       <header className="gallery-card-heading">
-        <div>
-          <h3>{deck.name}</h3>
-          <p>{deck.blurb}</p>
-          {deck.id === "quarterly-review" && <a href="#quarterly-review">Customize this review</a>}
-        </div>
-        <a className="button button-secondary button-small" href={deck.downloadUrl} download={`${deck.id}.pptx`}>
-          <Download aria-hidden="true" />
-          .pptx
-        </a>
+        <h3>{deck.name}</h3>
+        <p>
+          {deck.blurb} {deck.id === "quarterly-review" && <a href="#quarterly-review">Customize this review</a>}
+        </p>
       </header>
 
       <div
@@ -39,38 +37,78 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
       </div>
 
       {deck.slides.length > 1 && (
-        <div className="gallery-dots" role="group" aria-label={`Slides for ${deck.name}`}>
+        <div
+          className="gallery-dots"
+          role="group"
+          aria-label={`Slides for ${deck.name}`}
+          onKeyDown={(event) => {
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            step(event.key === "ArrowLeft" ? -1 : 1);
+          }}
+        >
+          <button type="button" className="gallery-arrow" aria-label="Previous slide" onClick={() => step(-1)}>
+            <ArrowLeft size={18} aria-hidden="true" />
+          </button>
+          <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+            Slide {slideIndex + 1} of {deck.slides.length}
+          </span>
           {deck.slides.map((entry) => (
             <button
               key={entry.index}
               type="button"
               aria-pressed={entry.index === slide.index}
               aria-label={`Show slide ${entry.index + 1}`}
-              className={entry.index === slide.index ? "is-active" : undefined}
               onClick={() => setSlideIndex(entry.index)}
             >
               {entry.index + 1}
             </button>
           ))}
+          <button type="button" className="gallery-arrow" aria-label="Next slide" onClick={() => step(1)}>
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
         </div>
       )}
 
-      <div className="gallery-source">
+      <div className="gallery-actions">
         <button
           type="button"
-          aria-expanded={sourceOpen}
-          aria-controls={`${baseId}-source`}
-          onClick={() => setSourceOpen((open) => !open)}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setSourceOpen(true);
+            dialog.current?.showModal();
+          }}
         >
           <FileCode2 aria-hidden="true" />
           View source
         </button>
-        <div id={`${baseId}-source`} className="gallery-source-panel" hidden={!sourceOpen}>
-          <pre>
-            <code>{deck.source}</code>
-          </pre>
-        </div>
+        <a href={deck.downloadUrl} download={`${deck.id}.pptx`}>
+          <Download aria-hidden="true" />
+          Download .pptx
+        </a>
       </div>
+      <dialog
+        ref={dialog}
+        className="source-dialog"
+        aria-label={`${deck.name} source`}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        onClose={() => setSourceOpen(false)}
+      >
+        <div>
+          <button
+            type="button"
+            className="source-close"
+            aria-label="Close source"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={18} />
+          </button>
+          {sourceOpen && <SourceCode label={`${deck.id}.tsx`} source={deck.source} />}
+        </div>
+      </dialog>
     </article>
   );
 }

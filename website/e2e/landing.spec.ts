@@ -34,3 +34,40 @@ test("mobile visitors can reach the gallery from the hero and the menu", async (
   await expect(page.locator("#templates-title")).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
+
+test("example arrows wrap within their deck and keep slide shortcuts in sync", async ({ page }) => {
+  await page.goto("/#gallery");
+  const slides = page.getByRole("group", { name: "Slides for Quarterly business review" });
+  const selected = slides.locator('[aria-pressed="true"]');
+  await slides.getByRole("button", { name: "Previous slide" }).click();
+  await expect(selected).toHaveText("6");
+  await slides.getByRole("button", { name: "Next slide" }).click();
+  await expect(selected).toHaveText("1");
+  await slides.getByRole("button", { name: "Show slide 3" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(selected).toHaveText("4");
+  await expect(
+    page.getByRole("group", { name: "Slides for Title and divider" }).locator('[aria-pressed="true"]'),
+  ).toHaveText("1");
+  await page.setViewportSize({ width: 320, height: 730 });
+  expect(await slides.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("source opens without moving the card or losing the current slide", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/#gallery");
+  const card = page.locator(".gallery-card").first();
+  await card.getByRole("button", { name: "Next slide" }).click();
+  const source = card.getByRole("button", { name: "View source" });
+  await source.scrollIntoViewIfNeeded();
+  const before = await source.boundingBox();
+  expect((await card.getByRole("link", { name: "Download .pptx" }).boundingBox())?.y).toBe(before?.y);
+  await source.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("pre")).toContainText("buildReview");
+  await expect(dialog.getByRole("button", { name: "Copy" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(source).toBeFocused();
+  expect(await source.boundingBox()).toEqual(before);
+  await expect(card.locator('[aria-pressed="true"]')).toHaveText("2");
+});

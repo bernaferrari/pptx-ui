@@ -84,8 +84,7 @@ import reviewSource from "../../../examples/gallery/quarterly-review/deck.tsx?ra
 const reviewDeck: GalleryDeck = {
   id: "quarterly-review",
   name: "Quarterly business review",
-  blurb:
-    "Regional revenue, an editable ledger and two discussion reveals. Customize the customer, brand and data in the review playground.",
+  blurb: "Explore regional sales in a chart and an editable ledger.",
   slides: reviewSlides,
   source: reviewSource,
   downloadUrl: "/gallery/quarterly-review/quarterly-review.pptx",
