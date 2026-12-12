@@ -10,13 +10,12 @@ import css from "./globals.css?raw";
 const { theme } = importShadcnTheme(css);
 
 export const deck = (
-  <Deck id="studio" theme={theme}>
-    <Slide id="opening" style={{ backgroundColor: token("colors.background"), padding: 40 }}>
+  <Deck theme={theme}>
+    <Slide style={{ backgroundColor: token("colors.background"), padding: 40 }}>
       <Box
-        id="message"
         style={{ backgroundColor: token("colors.primary"), borderRadius: token("radii.lg"), padding: 24 }}
       >
-        <Text id="headline" role="title" style={{ color: token("colors.primaryForeground") }}>
+        <Text role="title" style={{ color: token("colors.primaryForeground") }}>
           Open studio on Friday
         </Text>
       </Box>
@@ -43,7 +42,7 @@ If you author slides with `<Tailwind>`, wrap the deck with `themeUtilities(theme
 import { Tailwind, themeUtilities } from "pptx-ui";
 
 <Tailwind config={themeUtilities(theme)}>
-  <Deck id="studio">…</Deck>
+  <Deck>…</Deck>
 </Tailwind>;
 ```
 
@@ -61,7 +60,7 @@ import css from "./app.css?raw";
 const { preset, diagnostics } = importTailwindTheme(css);
 
 <Tailwind config={{ presets: [preset] }}>
-  <Deck id="launch">…</Deck>
+  <Deck>…</Deck>
 </Tailwind>;
 ```
 

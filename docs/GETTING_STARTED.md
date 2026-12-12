@@ -45,9 +45,9 @@ the same build. Save this as `report.tsx`:
 import { Deck, Slide, Text } from "pptx-ui";
 
 export default (
-  <Deck id="report">
-    <Slide id="results">
-      <Text id="headline" role="title">
+  <Deck>
+    <Slide>
+      <Text role="title">
         Renewals grew in both regions.
       </Text>
     </Slide>
@@ -59,6 +59,9 @@ export default (
 npm exec -- pptx-ui build report.tsx --out dist
 npm exec -- pptx-ui preview report.tsx
 ```
+
+You can omit `id` on `Deck`, `Slide` and `Text`. Add one when another element
+needs to refer to it or when you want to [edit it by ID](../packages/pptx-ui/docs/editing.md).
 
 Open `dist/report.pptx` and edit the title. In an application server route,
 pass the same element to `await toPptx(report)` from `pptx-ui` and return the

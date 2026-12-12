@@ -112,7 +112,10 @@ test("the installed React example tracks stylesheet edits and exports actual nat
     assert.ok(slide.includes(`<a:srgbClr val="${expected}"`));
     assert.match(slide, /<a:t>Open studio on Friday<\/a:t>/u);
     assert.ok((await readFile(previewPath, "utf8")).includes(`#${expected}`));
-    assert.ok((await readFile(output.manifestPath, "utf8")).includes("headline"));
+    const [page] = JSON.parse(await readFile(output.manifestPath, "utf8")).slides;
+    const title = page.nodes.find((node) => node.id === page.accessibility.titleNodeId);
+    assert.equal(title?.type, "text");
+    assert.ok(slide.includes(`name="${title.id}"`));
   }
   assert.ok(seen.has(stylesheet));
 });

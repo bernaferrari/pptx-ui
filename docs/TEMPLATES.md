@@ -38,12 +38,12 @@ import { Deck, Row, Slide, Text } from "pptx-ui";
 import { Dial } from "./templates/swiss.js";
 
 export default (
-  <Deck id="workshop">
-    <Slide id="timing" style={{ padding: 48, gap: 32 }}>
-      <Text id="timing-heading" role="title">
+  <Deck>
+    <Slide style={{ padding: 48, gap: 32 }}>
+      <Text role="title">
         Ten minutes to sketch, five to share
       </Text>
-      <Row id="timers" style={{ gap: 64, justifyContent: "center" }}>
+      <Row style={{ gap: 64, justifyContent: "center" }}>
         <Dial id="sketch" size={300} minutes={10} />
         <Dial id="share" size={300} minutes={5} />
       </Row>

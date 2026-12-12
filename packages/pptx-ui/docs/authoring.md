@@ -30,7 +30,7 @@ Save this as `deck.tsx`. Both the named `deck` export and a default export are s
 import { Deck, MetricGridSlide } from "pptx-ui";
 
 export const deck = (
-  <Deck id="quarterly-review" layout="wide">
+  <Deck>
     <MetricGridSlide
       id="results"
       eyebrow="QUARTERLY REVIEW"
@@ -44,12 +44,12 @@ export const deck = (
 );
 ```
 
-Give each repeated item a content-owned ID. Moving the West metric to the second position keeps its value at `results--metric-west--value`. The slide title is `results--header--title`.
+This pattern uses the slide ID and each metric’s ID to name its editable parts. Moving the West metric to the second position keeps its value at `results--metric-west--value`. The slide title is `results--header--title`.
 
 ## Choose elements
 
 - Use `Row` and `Column` to arrange content in flow. Numeric lengths and font sizes are in points. Use `style={{ gap: 16 }}` for spacing between children.
-- Give editable `Text` an explicit ID. The built-in roles are `display`, `title`, `heading`, `body`, `caption`, `label` and `mono`. Use `label` for an eyebrow above a title. For a deck-wide type change or a custom role, see [Typography](./typography.md). For a deliberate line break, use a newline string such as `<Text id="hours">Monday{"\n"}10 am</Text>`. If text overflows, shorten it or allocate more room. Keep its declared minimum font size.
+- The built-in `Text` roles are `display`, `title`, `heading`, `body`, `caption`, `label` and `mono`. Use `label` for an eyebrow above a title. For a deck-wide type change or a custom role, see [Typography](./typography.md). For a deliberate line break, use a newline string such as `<Text>Monday{"\n"}10 am</Text>`. If text overflows, shorten it or allocate more room. Keep its declared minimum font size.
 - Use `Table` for cell data and `Chart` for numeric series so the exported PowerPoint objects remain editable. Use `Image` for an actual image: a project-relative path, or `import logo from "./logo.png"` (add `/// <reference types="pptx-ui/assets" />` for the module type). A remote `https:` image downloads only when the build allows its host with `remoteImages` or `--allow-image-host`; pin it with `integrity="sha256-…"`.
 - For a translucent card behind text, set `backgroundOpacity` (or `bg-card/80`) rather than `opacity`, which fades the text too. Text over a photograph is contrast-checked against the photo's pixels; if it fails, put it on such a card.
 - For a reusable React wrapper, import its prop type alongside the component, such as `Surface` and `SurfaceProps`. The installed TypeScript declarations list the supported props and values.
@@ -61,12 +61,12 @@ Put `Strong`, `Em`, `Link` or `Span` inside `Text` to change part of a sentence.
 ```tsx
 import { Link, List, ListItem, Span, Strong, Text } from "pptx-ui";
 
-<Text id="takeaway" role="body">
+<Text role="body">
   Renewals grew <Strong>23%</Strong> in <Span style={{ color: "#2A9D90" }}>EMEA</Span>.
   See the <Link href="https://example.com/q3">Q3 report</Link>.
 </Text>
 
-<List id="next-steps">
+<List>
   <ListItem>Expand the <Strong>Pacific</Strong> team</ListItem>
   <ListItem level={1}>Two account managers by March</ListItem>
   <ListItem>Retire legacy SKUs</ListItem>
@@ -83,7 +83,7 @@ Keep a time or quantity intact with a nonbreaking space, for example `{"10\u00a0
 
 Read `npm exec -- pptx-ui guide illustration` for a runnable visual lesson. Its small React component draws each state from data using editable native shapes. Use a flow layout for the page and local point coordinates for the parts of a drawing. Give the audience a recognizable picture of the subject. Build its silhouette once, then vary the traits that carry meaning. Put the distinguishing feature in the drawing itself. Cover the captions and check whether the difference is still visible. For a centered caption under a drawing, use `alignSelf: "stretch"` and `textAlign: "center"`. The full column width gives PowerPoint and LibreOffice room for different font metrics.
 
-The exact `Shape.kind` values are `rect`, `roundRect`, `ellipse`, `triangle`, `diamond`, `hexagon`, `arc` and `chevron`. For example, `<Shape id="station" kind="diamond" fill="#A84A29" style={{ width: 54, height: 54 }} />` stays editable. Pair symbols with a short name when their meaning needs explaining. Repeat a motif where it helps the audience recognize a relationship.
+The exact `Shape.kind` values are `rect`, `roundRect`, `ellipse`, `triangle`, `diamond`, `hexagon`, `arc` and `chevron`. For example, `<Shape kind="diamond" fill="#A84A29" style={{ width: 54, height: 54 }} />` stays editable. Pair symbols with a short name when their meaning needs explaining. Repeat a motif where it helps the audience recognize a relationship.
 
 ## Build an evidence slide
 
@@ -91,7 +91,7 @@ This slide can go inside the example deck. Add `Chart`, `Slide` and `Text` to th
 
 ```tsx
 <Slide id="requests" title="Service requests" style={{ padding: 42, gap: 14 }}>
-  <Text id="requests-title" role="title">
+  <Text role="title">
     Requests rose each week.
   </Text>
   <Chart
@@ -102,7 +102,7 @@ This slide can go inside the example deck. Add `Chart`, `Slide` and `Text` to th
     showLegend={false}
     style={{ height: 275 }}
   />
-  <Text id="requests-note" role="body">
+  <Text role="body">
     Volume doubled from 24 to 48 requests.
   </Text>
 </Slide>
@@ -120,8 +120,8 @@ A component may be `async`. `toPptx`, `renderPresentation` and `pptx-ui build` w
 async function RevenueSlide() {
   const revenue = await loadRevenue();
   return (
-    <Slide id="revenue" title="Revenue">
-      <Text id="revenue-total" role="title">
+    <Slide title="Revenue">
+      <Text role="title">
         {revenue.total}
       </Text>
     </Slide>
@@ -136,8 +136,8 @@ async function RevenueSlide() {
 `Connector` joins two nodes by ID and exports as one native PowerPoint line. The defaults read well on a slide: a 2 pt line in the theme's muted ink with round caps, an open chevron at the end, and a 4 pt gap between each end and its node. Heads scale with `width`, so `width={3}` gives a bolder line and a bolder head.
 
 ```tsx
-<Connector id="review-to-board" from={{ node: "review" }} to={{ node: "board" }} />
-<Connector id="loop-back" from={{ node: "board", point: "bottom" }} to={{ node: "review", point: "bottom" }} routing="elbow" dash="dash" label="revise" />
+<Connector from={{ node: "review" }} to={{ node: "board" }} />
+<Connector from={{ node: "board", point: "bottom" }} to={{ node: "review", point: "bottom" }} routing="elbow" dash="dash" label="revise" />
 ```
 
 - Leave `point` out and each end attaches to the side that faces the other node. Set `top`, `bottom`, `left` or `right` to choose one.
@@ -172,8 +172,8 @@ Record a viewer as verified only after opening the deck in that viewer.
 Give the objects explicit IDs and list them on the slide in click order.
 
 ```tsx
-<Slide id="forecast" reveals={[["forecast-number", "units"], ["decision"]]}>
-  <Text id="question">What should we budget?</Text>
+<Slide reveals={[["forecast-number", "units"], ["decision"]]}>
+  <Text>What should we budget?</Text>
   <Text id="forecast-number">$720,000</Text>
   <Text id="units">Forecast for Q4</Text>
   <Text id="decision">Approve the hiring plan.</Text>

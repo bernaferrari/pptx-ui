@@ -36,8 +36,8 @@ components, `React.lazy` and components that suspend by throwing a promise:
 async function RevenueSlide() {
   const revenue = await loadRevenue();
   return (
-    <Slide id="revenue" title="Revenue">
-      <Text id="revenue-total" role="title">
+    <Slide title="Revenue">
+      <Text role="title">
         {revenue.total}
       </Text>
     </Slide>

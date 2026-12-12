@@ -52,17 +52,16 @@ import {
 } from "pptx-ui";
 
 export const deck = (
-  <Deck id="store-review" layout="wide">
-    <Slide id="sales" title="Weekly sales" style={{ padding: 44 }}>
-      <Row id="sales--cards" style={{ flexGrow: 1, gap: 16 }}>
-        <Card id="sales--card" style={{ flexGrow: 1, flexBasis: 0 }}>
-          <CardHeader id="sales--header">
-            <CardTitle id="sales--title">Weekly sales by channel</CardTitle>
-            <CardDescription id="sales--description">Thousands of dollars, last four weeks</CardDescription>
+  <Deck>
+    <Slide title="Weekly sales" style={{ padding: 44 }}>
+      <Row style={{ flexGrow: 1, gap: 16 }}>
+        <Card style={{ flexGrow: 1, flexBasis: 0 }}>
+          <CardHeader>
+            <CardTitle>Weekly sales by channel</CardTitle>
+            <CardDescription>Thousands of dollars, last four weeks</CardDescription>
           </CardHeader>
-          <CardContent id="sales--content">
+          <CardContent>
             <Chart
-              id="sales--chart"
               kind="bar"
               stacked
               style={{ flexGrow: 1 }}
@@ -73,8 +72,8 @@ export const deck = (
               ]}
             />
           </CardContent>
-          <CardFooter id="sales--footer">
-            <Badge id="sales--trend" variant="success">
+          <CardFooter>
+            <Badge variant="success">
               Online +37%
             </Badge>
           </CardFooter>
@@ -103,8 +102,8 @@ Every part takes an optional `id`. Give one to anything an edit must find by nam
 import { Deck, Flowchart, Slide } from "pptx-ui";
 
 export const deck = (
-  <Deck id="review-process" layout="wide">
-    <Slide id="process" title="Release process" style={{ padding: 44, justifyContent: "center" }}>
+  <Deck>
+    <Slide title="Release process" style={{ padding: 44, justifyContent: "center" }}>
       <Flowchart
         id="flow"
         width={872}
@@ -156,7 +155,7 @@ Patterns are whole slides with content budgets.
 | `PipelineSlide`                | Three or four numbered steps joined by arrows                     |
 | `EvidenceGapContributionSlide` | Evidence, gap and contribution side by side, for a research talk  |
 
-Every pattern reads theme tokens only, so it follows your theme, and names its editable text `<id>--title`, `<id>--items-1` and so on. The [patterns gallery deck](../examples/gallery/patterns-deck/deck.tsx) uses all of them in one story. List entries in `BulletsSlide`, `ImageTextSlide` and `ComparisonSlide` are strings, or `{ id, level, content }` when an entry needs emphasis, a link or nesting:
+Every pattern reads theme tokens only, so it follows your theme, and names its editable text `<id>--title`, `<id>--items-1` and so on. The [patterns gallery deck](../examples/gallery/patterns-deck/deck.tsx) uses all of them in one story. List entries in `BulletsSlide`, `ImageTextSlide` and `ComparisonSlide` are strings, or `{ level, content }` when an entry needs emphasis, a link or nesting:
 
 ```tsx
 <BulletsSlide
@@ -164,14 +163,13 @@ Every pattern reads theme tokens only, so it follows your theme, and names its e
   title="Covered benches grew every mix faster"
   items={[
     {
-      id: "meadow",
       content: (
         <>
           Meadow mix: <Strong>+30%</Strong> under cover
         </>
       ),
     },
-    { id: "frost", level: 1, content: "Two frost nights took 9% of open benches" },
+    { level: 1, content: "Two frost nights took 9% of open benches" },
     "Coastal mix grew the most",
   ]}
 />
@@ -181,7 +179,7 @@ Every pattern reads theme tokens only, so it follows your theme, and names its e
 import { Deck, HeroSlide, MetricGridSlide } from "pptx-ui";
 
 export const deck = (
-  <Deck id="quarterly" layout="wide">
+  <Deck>
     <HeroSlide
       id="hero"
       eyebrow="QUARTERLY REVIEW"
@@ -272,8 +270,8 @@ function Callout(props: SurfaceProps) {
 }
 
 export const note = (
-  <Callout id="decision">
-    <TextBlock id="decision-text">Open the second location in June.</TextBlock>
+  <Callout>
+    <TextBlock>Open the second location in June.</TextBlock>
   </Callout>
 );
 ```

@@ -1,10 +1,27 @@
 # Edit a deck
 
-Every edit targets an explicit node ID and names the revision it was based on. A stale revision is rejected, so an edit never overwrites a change you didn't read. Every applied edit returns its inverse, so you can always undo it.
+## When to add an ID
+
+You can write a slide without naming every element. PPTX UI generates IDs during compilation. Text, shapes and tables stay editable in PowerPoint either way.
+
+Give an element a stable `id` when a connector, reveal step or automated edit needs to find it. Some components, such as `MetricGridSlide`, require an ID to name their parts. In reusable templates, name the slides, regions and content you expect to update.
+
+```tsx
+<Slide id="results">
+  <Column style={{ gap: 16 }}>
+    <Text role="title">Quarterly results</Text>
+    <Text id="renewal-rate">82% renewed</Text>
+  </Column>
+</Slide>
+```
+
+An agent can now target `renewal-rate` even if you move it or insert another line above it.
+
+Every patch targets an explicit node ID and names the revision it was based on. A stale revision is rejected, so an edit never overwrites a change you didn't read. Every applied edit returns its inverse, so you can always undo it.
 
 ## With MCP
 
-Start the server from the deck project with `pptx-ui mcp`. Every path is relative to that directory, and the server refuses paths outside it.
+The steps below use the [quarterly review deck](./authoring.md#a-minimal-react-deck). Start the server from the deck project with `pptx-ui mcp`. Every path is relative to that directory, and the server refuses paths outside it.
 
 1. `open_deck` with `{ "path": "deck.tsx" }` returns a handle (`deck.tsx`), the current `revision` and an outline of the slides.
 2. `inspect_deck` with `{ "deck": "deck.tsx", "slideId": "results" }` lists that slide's nodes in order with their IDs, roles, text and props. Read the text node’s write-back capability before choosing a target.

@@ -89,8 +89,9 @@ test("one theme button follows the system and remembers an override across pages
   await page.goto("/docs/components/grid/");
   await expect(page.locator("html")).toHaveClass(/dark/);
   const preview = page.frameLocator(".docs-slide-stage iframe");
-  await expect(preview.locator('[data-node-id="heading"]')).toContainText("Swifts at dusk");
-  await expect(preview.locator('[data-node-id$="-count"]')).toHaveCount(4);
+  await expect(preview.getByText("Swifts at dusk")).toBeVisible();
+  await expect(preview.getByText(/^(84|62|48|36)$/)).toHaveCount(4);
+  await expect(page.locator("pre code").first()).not.toContainText("id=");
   await toggle.click();
   await expect(page.locator("html")).toHaveClass(/light/);
   await page.goto("/#top");

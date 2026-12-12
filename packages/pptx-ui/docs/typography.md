@@ -32,18 +32,18 @@ const press = defineTheme({
 });
 
 export const deck = (
-  <Deck id="press" theme={press}>
-    <Slide id="first-proof" style={{ padding: 58, gap: 20 }}>
-      <Text id="section" role="label">
+  <Deck theme={press}>
+    <Slide style={{ padding: 58, gap: 20 }}>
+      <Text role="label">
         Letterpress workshop
       </Text>
-      <Text id="title" role="title">
+      <Text role="title">
         Reading the first proof
       </Text>
-      <Text id="instruction" role="body" style={{ width: 560 }}>
+      <Text role="body" style={{ width: 560 }}>
         Pull one sheet before inking the run. Study the print at reading distance.
       </Text>
-      <Text id="note" role="quote" style={{ width: 660 }}>
+      <Text role="quote" style={{ width: 660 }}>
         “Is the space between the words as even as the ink on the page?”
       </Text>
     </Slide>
@@ -53,7 +53,7 @@ export const deck = (
 
 A new role such as `quote` inherits the current scope’s `body` settings. Here it uses the body’s line height, minimum size and overflow policy. A slide or `ThemeProvider` can override a role for its descendants. An explicit `Text.style` wins last. A misspelled or out-of-scope role fails compilation and the error lists the available names.
 
-In plain JavaScript, import `defineTheme`, `token`, and the constructors from `pptx-ui/export`. Pass the same theme to `Deck({ id: "press", theme: press, children: ... })` and the same role to `Text({ id: "note", role: "quote", children: "…" })`.
+In plain JavaScript, import `defineTheme`, `token`, and the constructors from `pptx-ui/export`. Pass the same theme to `Deck({ theme: press, children: ... })` and the same role to `Text({ role: "quote", children: "…" })`.
 
 ## Size, fit and fonts
 

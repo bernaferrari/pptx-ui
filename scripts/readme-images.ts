@@ -257,7 +257,7 @@ async function chartDemo() {
       const file = `${directory}/frame-${i}.tsx`;
       const data = `[${values.join(", ")}]`;
       await writeFile(file, source.replace(literal, data));
-      const image = await loadImage(Buffer.from(await slideImage(file, "bridge", 1)));
+      const image = await loadImage(Buffer.from(await slideImage(file, null, 1)));
       const frame = new Canvas(width, height);
       const ctx = frame.getContext("2d");
       ctx.drawImage(image, 0, 0);

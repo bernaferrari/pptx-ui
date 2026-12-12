@@ -190,19 +190,25 @@ test("the installed typography example exports its named roles as editable type"
     encoding: "utf8",
   });
   const shapes = xml.match(/<p:sp>[\s\S]*?<\/p:sp>/gu);
-  const quote = shapes.find((shape) => shape.includes('name="note"'));
+  const snapshot = JSON.parse(await readFile(join(directory, "proof.layout.json"), "utf8"));
+  function exportedText(phrase) {
+    const node = snapshot.slides[0].nodes.find((node) => node.text?.lines.join(" ").includes(phrase));
+    assert.ok(node?.id, phrase);
+    const shape = shapes.find((shape) => shape.includes(`name="${node.id}"`));
+    assert.ok(shape, node.id);
+    return { shape, lines: node.text.lines };
+  }
+  const { shape: quote } = exportedText("space between the words");
   assert.match(quote, /typeface="Georgia"/u);
   assert.match(quote, /sz="3200"/u);
   assert.match(quote, /i="1"/u);
   assert.match(quote, /space between the words/u);
-  assert.ok(shapes.find((shape) => shape.includes('name="section"')).includes("LETTERPRESS WORKSHOP"));
+  assert.ok(exportedText("LETTERPRESS WORKSHOP").shape.includes("LETTERPRESS WORKSHOP"));
   const html = await readFile(join(directory, "proof.html"), "utf8");
   assert.match(html, /font-style:italic/u);
-  const snapshot = JSON.parse(await readFile(join(directory, "proof.layout.json"), "utf8"));
-  const { lines } = snapshot.slides[0].nodes.find((node) => node.id === "instruction").text;
+  const { shape: instruction, lines } = exportedText("Pull one sheet");
   assert.equal(lines.length, 2);
   assert.ok(lines[1].split(" ").length > 1, "the last line should carry more than a stranded word");
-  const instruction = shapes.find((shape) => shape.includes('name="instruction"'));
   assert.deepEqual(
     Array.from(instruction.matchAll(/<a:t>([^<]*)<\/a:t>/gu), (match) => match[1]),
     lines,
