@@ -16,7 +16,7 @@ interface Template {
   cover: string;
   description: string;
 }
-const library: Template[] = entries;
+export const library: Template[] = entries;
 const filters = ["All", ...new Set(library.map((item) => item.group))];
 const previews = import.meta.glob<string>("../../../examples/gallery/dist/*/*.slides.json", {
   query: "?url",
@@ -24,7 +24,7 @@ const previews = import.meta.glob<string>("../../../examples/gallery/dist/*/*.sl
   eager: true,
 });
 
-function TemplatePreview({ item, dismiss }: { item: Template; dismiss: () => void }) {
+export function TemplatePreview({ item, dismiss }: { item: Template; dismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
   const [slides, setSlides] = useState<SlideSnapshot[]>();

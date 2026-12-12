@@ -1,9 +1,10 @@
-import { ArrowRight, Check, Copy, Download } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Copy, Download } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { heroDeck } from "./gallery/hero-deck";
 import { SnapshotStage } from "./gallery/SnapshotStage";
-import { SourceCode, Terminal } from "./landing/SourceCode";
+import { DeckReel } from "./landing/DeckReel";
+import { SourceCode } from "./landing/SourceCode";
 import { enterStudioStageIfHosted } from "./studio/stage";
 
 const EditorStudio = lazy(async () => {
@@ -19,19 +20,8 @@ const GallerySection = lazy(async () => {
 const SETUP_COMMANDS = [
   "pnpm install --frozen-lockfile",
   "pnpm build",
-  "cp examples/gallery/hero-deck/deck.tsx seeds.tsx",
-  "pnpm exec pptx-ui preview seeds.tsx",
+  "pnpm exec pptx-ui preview examples/gallery/hero-deck/deck.tsx",
 ] as const;
-
-const EDIT_CALL = `{
-  "deck": "deck.tsx",
-  "baseRevision": "<revision from open_deck>",
-  "reason": "State the covered-bench result",
-  "operations": [
-    { "type": "set-text", "targetId": "finding",
-      "text": "Covering the bench raised every mix." }
-  ]
-}`;
 
 const MCP_CONFIG = `{
   "mcpServers": {
@@ -89,13 +79,13 @@ function ReviewExample() {
   }, []);
   return (
     <section id="quarterly-review" className="section-frame review-example" aria-labelledby="review-title">
-      <h2 id="review-title">Build your quarterly review</h2>
+      <h2 id="review-title">Make the numbers yours</h2>
       <p>
-        Turn regional sales into a branded deck with an editable revenue chart, a ledger and a click-through discussion.
+        Try the quarterly review with your own sales data. Preview the slides here, then download your presentation.
       </p>
       <p>
         <a href="/gallery/quarterly-review/starter.zip" download>
-          Download the quarterly review starter
+          Download starter ZIP
         </a>{" "}
         · Unzip, run <code>npm install</code>, then <code>npm run build</code>.
       </p>
@@ -118,159 +108,71 @@ function BrandMark() {
 
 function Hero() {
   return (
-    <section id="top" className="hero section-frame" aria-labelledby="hero-title">
-      <div className="hero-copy">
-        <p className="eyebrow">Open source · alpha</p>
-        <h1 id="hero-title">Write slides in React. Ship a real PowerPoint file.</h1>
-        <div className="hero-side">
-          <p className="hero-description">
-            PPTX UI compiles TSX into a <code>.pptx</code> made of native text boxes, tables and charts that anyone can
-            edit. Text is measured before export, so a title that doesn’t fit fails the build instead of spilling off
-            the slide.
-          </p>
-          <div className="hero-actions">
-            <a className="button button-primary" href="/docs/">
-              Get started <ArrowRight aria-hidden="true" />
-            </a>
-            <a className="button button-secondary" href="#quarterly-review">
-              Try the quarterly review
-            </a>
-            <a className="button button-secondary" href={heroDeck.downloadUrl} download="hero-deck.pptx">
-              <Download aria-hidden="true" /> Download this slide (.pptx)
-            </a>
-          </div>
-        </div>
+    <section id="top" className="intro" aria-labelledby="hero-title">
+      <h1 id="hero-title">
+        PowerPoint in <em>React.</em>
+      </h1>
+      <p>Build slides with components. Export a PowerPoint file your team can edit, right down to the chart data.</p>
+      <div className="intro-actions">
+        <a className="button button-dark" href="/docs/">
+          Get started <ArrowRight aria-hidden="true" />
+        </a>
+        <a className="button button-secondary" href="#gallery">
+          Browse templates
+        </a>
       </div>
-      <figure className="hero-example">
-        <SourceCode source={heroDeck.source} label="deck.tsx" />
-        <div className="hero-arrow" aria-hidden="true">
-          <ArrowRight />
-        </div>
-        <div className="hero-slide">
-          <div
-            role="img"
-            aria-label="The compiled slide: a label, the title “Every mix grew better under cover.” and a three-column table of seedling counts for three seed mixes"
-          >
-            <SnapshotStage html={heroDeck.slide.html} />
-          </div>
-          <p className="hero-slide-note">
-            <Check aria-hidden="true" /> In PowerPoint the table is a table. Click a cell to change a count.
-          </p>
-        </div>
-        <figcaption>
-          Left: the complete source. Right: the slide it compiles to, drawn from the same measured layout the{" "}
-          <code>.pptx</code> is written from.
-        </figcaption>
-      </figure>
+      <DeckReel />
     </section>
   );
 }
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="how-section section-frame" aria-labelledby="how-title">
+    <section id="how-it-works" className="walkthrough section-frame" aria-labelledby="how-title">
       <div className="section-heading">
         <div>
           <p className="eyebrow">How it works</p>
-          <h2 id="how-title">The compiler checks the slide before PowerPoint opens it.</h2>
+          <h2 id="how-title">
+            From JSX to <em>.pptx</em>
+          </h2>
         </div>
         <p>
-          A deck is a tree of components with stable IDs. The compiler lays it out in points, measures every line of
-          text, reports what doesn’t fit, then writes the file.
+          One array feeds the table and chart. Change the data in React, or open the exported file and edit a cell
+          directly in PowerPoint.
         </p>
       </div>
-      <div className="how-layout">
-        <ol className="how-steps">
-          <li>
-            <b>Write</b>
-            <p>
-              Compose <code>Slide</code>, <code>Text</code>, <code>Table</code>, <code>Chart</code> and <code>Box</code>
-              , or the patterns built from them. Style with flexbox props in points, theme tokens or Tailwind classes.
-            </p>
-          </li>
-          <li>
-            <b>Lay out</b>
-            <p>
-              Yoga computes the flexbox layout. Skia measures text with the deck’s fonts, so the compiler knows where
-              each line breaks and shrinks text only down to the <code>minFontSize</code> you allow.
-            </p>
-          </li>
-          <li>
-            <b>Check</b>
-            <p>
-              Lint runs on the measured layout: <code>text/overflow</code>, <code>text/small-font</code>,{" "}
-              <code>layout/out-of-bounds</code>, <code>a11y/low-contrast</code>, <code>font/missing</code> and more.
-              Each diagnostic names the source line and element ID.
-            </p>
-          </li>
-          <li>
-            <b>Export</b>
-            <p>
-              One build writes the <code>.pptx</code>, an HTML preview, a layout snapshot in points and a manifest of
-              every object. <code>pptx-ui diff</code> compares two snapshots in CI.
-            </p>
-          </li>
-        </ol>
-        <div className="how-proof">
-          <Terminal
-            label="Terminal"
-            lines={[
-              { text: "pptx-ui build deck.tsx --out dist", kind: "command" },
-              { text: "PPTX UI compilation failed with 1 error(s):" },
-              {
-                text: 'ERROR text/overflow (deck.tsx:17 <Text id="finding"> slide=results): Text does not fit at 25.0pt.',
-                kind: "error",
-              },
-            ]}
-          />
-          <p>
-            The same slide with a two-line title in a 44pt-high box. The compiler shrank it from 36pt to the title
-            role’s 25pt floor, it still didn’t fit, and the strict build stopped.
-          </p>
+      <figure className="hero-example">
+        <SourceCode source={heroDeck.source} label="deck.tsx" />
+        <div className="hero-slide">
+          <div role="img" aria-label="Seedling counts in a native table and a paired bar chart">
+            <SnapshotStage html={heroDeck.slide.html} />
+          </div>
+          <a className="slide-download" href={heroDeck.downloadUrl} download="hero-deck.pptx">
+            <Download size={16} aria-hidden="true" /> Download this slide (.pptx)
+          </a>
         </div>
-      </div>
+      </figure>
     </section>
   );
 }
 
 function Agents() {
   return (
-    <section id="agents" className="agents-section section-frame" aria-labelledby="agents-title">
-      <div className="agents-layout">
-        <div className="agents-copy">
-          <p className="eyebrow eyebrow-on-dark">For agents</p>
-          <h2 id="agents-title">Agents edit by ID, against a revision they’ve read.</h2>
-          <p>
-            <code>pptx-ui mcp</code> starts an MCP server over stdio with nine tools: open, inspect, check, edit, undo,
-            render, save and export a deck, plus the authoring guide.
-          </p>
-          <ul className="agents-list">
-            <li>
-              Every edit names its base revision. A stale one is refused, so an agent can’t overwrite a change it hasn’t
-              seen.
-            </li>
-            <li>
-              Edits return diagnostics for the slides they touched, and <code>render_slide</code> returns a PNG the
-              agent can look at.
-            </li>
-            <li>
-              <code>save_deck</code> writes text and prop changes back into your TSX. Run it with <code>dryRun</code>{" "}
-              first to see the diff.
-            </li>
-            <li>
-              The server reads and writes only inside the folder it started in, and won’t replace a file unless asked
-              to.
-            </li>
-          </ul>
-          <a className="button button-light" href="/docs/guides/edit-one-slide/">
-            Read the editing guide <ArrowRight aria-hidden="true" />
-          </a>
-        </div>
-        <div className="agents-code">
-          <SourceCode source={EDIT_CALL} label="edit_deck arguments" />
-          <SourceCode source={MCP_CONFIG} label="MCP client config" />
-        </div>
+    <section id="agents" className="agent-guide section-frame" aria-labelledby="agents-title">
+      <div>
+        <p className="eyebrow">For AI agents</p>
+        <h2 id="agents-title">
+          Edit one slide <em>at a time.</em>
+        </h2>
+        <p>
+          Connect your agent to the MCP server. It can find a chart by ID, update its values, and render the slide for
+          review. Every edit checks the current revision and can be undone.
+        </p>
+        <a className="button button-secondary" href="/docs/guides/agent-guide/">
+          Agent guide <ArrowRight aria-hidden="true" />
+        </a>
       </div>
+      <SourceCode source={MCP_CONFIG} label="MCP client config" />
     </section>
   );
 }
@@ -298,10 +200,10 @@ function GetStarted({ onCopy }: { onCopy: () => void }) {
     <section id="get-started" className="closing-cta section-frame" aria-labelledby="closing-title">
       <div>
         <p className="eyebrow eyebrow-on-dark">Get started</p>
-        <h2 id="closing-title">Run the slide above on your machine.</h2>
+        <h2 id="closing-title">Build your first slide.</h2>
         <p>
-          Packages aren’t on npm yet. Clone the repository with Node.js 24.15+ and pnpm 12, copy the seed-trial deck and
-          open the preview URL it prints. Edit the TSX and the preview updates.
+          From a local checkout, run these commands to open the seed trial example. Save a change to the TSX to see the
+          preview update.
         </p>
         <a className="button button-light" href="/docs/">
           Read the guide <ArrowRight aria-hidden="true" />
@@ -399,7 +301,7 @@ export function App() {
   }
 
   return (
-    <div className="page-shell">
+    <div className="page-shell landing">
       <header className={`site-header ${menuOpen ? "nav-open" : ""}`}>
         <a className="brand" href="#top" aria-label="PPTX UI home">
           <BrandMark />
@@ -417,20 +319,16 @@ export function App() {
           <span />
         </button>
         <nav id="site-nav" className="site-nav" aria-label="Main navigation">
-          <a href="#how-it-works" onClick={closeMenu}>
-            How it works
-          </a>
-          <a href="#agents" onClick={closeMenu}>
-            Agents
-          </a>
           <a href="#gallery" onClick={closeMenu}>
             Templates
           </a>
           <a href="/docs/components/">Components</a>
+          <a href="#agents" onClick={closeMenu}>
+            AI agents
+          </a>
           <a href="/docs/">Docs</a>
-          <a href="https://github.com/bernaferrari/pptx-ui">GitHub</a>
-          <a className="button button-dark button-small nav-cta" href="#get-started" onClick={closeMenu}>
-            Get started
+          <a className="button button-secondary button-small nav-cta" href="https://github.com/bernaferrari/pptx-ui">
+            GitHub <ArrowUpRight aria-hidden="true" />
           </a>
         </nav>
       </header>
@@ -438,8 +336,8 @@ export function App() {
         <Hero />
         <HowItWorks />
         <Agents />
-        <ReviewExample />
         <DeferredGallery />
+        <ReviewExample />
         <StudioNote />
         <GetStarted onCopy={() => void copyCommands()} />
       </main>

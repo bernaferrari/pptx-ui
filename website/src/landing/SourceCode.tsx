@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 // A deliberately small highlighter for the handful of TSX, JSON and shell
 // snippets on the homepage. It emits React text nodes only, never HTML.
@@ -25,6 +26,12 @@ function highlight(source: string): ReactNode[] {
 }
 
 export function SourceCode({ source, label }: { source: string; label: string }) {
+  const [status, setStatus] = useState("Copy");
+  useEffect(() => {
+    if (status === "Copy") return;
+    const timer = setTimeout(() => setStatus("Copy"), 2200);
+    return () => clearTimeout(timer);
+  }, [status]);
   return (
     <div className="code-window">
       <div className="code-window-bar">
@@ -34,41 +41,24 @@ export function SourceCode({ source, label }: { source: string; label: string })
           <i />
         </span>
         <span>{label}</span>
+        <button
+          type="button"
+          aria-live="polite"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(source);
+              setStatus("Copied");
+            } catch {
+              setStatus("Select code to copy");
+            }
+          }}
+        >
+          {status === "Copied" ? <Check size={14} /> : <Copy size={14} />}
+          {status}
+        </button>
       </div>
       <pre tabIndex={0} aria-label={label}>
         <code>{highlight(source)}</code>
-      </pre>
-    </div>
-  );
-}
-
-export function Terminal({
-  lines,
-  label,
-}: {
-  lines: readonly { text: string; kind?: "command" | "error" | "muted" }[];
-  label: string;
-}) {
-  return (
-    <div className="code-window code-window-terminal">
-      <div className="code-window-bar">
-        <span className="code-window-dots" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span>{label}</span>
-      </div>
-      <pre tabIndex={0} aria-label={label}>
-        <code>
-          {lines.map((line, index) => (
-            <span key={index} className={line.kind ? `term-${line.kind}` : undefined}>
-              {line.kind === "command" ? "$ " : ""}
-              {line.text}
-              {"\n"}
-            </span>
-          ))}
-        </code>
       </pre>
     </div>
   );

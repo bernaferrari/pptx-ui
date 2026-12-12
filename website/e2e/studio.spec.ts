@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { studioStarterDeckSpec } from "pptx-ui/components/studio-starter";
+import { studioStarterDeckSpec } from "pptx-ui/studio-protocol";
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 

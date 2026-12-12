@@ -1,5 +1,5 @@
 import { Download, FileCode2 } from "lucide-react";
-import { lazy, Suspense, useId, useState } from "react";
+import { useId, useState } from "react";
 import type { ReactNode } from "react";
 
 import { galleryDecks } from "./gallery-data";
@@ -7,8 +7,7 @@ import type { GalleryDeck } from "./gallery-data";
 
 import { Showcase } from "./Showcase";
 import { SnapshotStage } from "./SnapshotStage";
-
-const TemplateLibrary = lazy(async () => ({ default: (await import("./TemplateLibrary")).TemplateLibrary }));
+import { TemplateLibrary } from "./TemplateLibrary";
 
 function DeckCard({ deck }: { deck: GalleryDeck }) {
   const [slideIndex, setSlideIndex] = useState(0);
@@ -79,15 +78,7 @@ function DeckCard({ deck }: { deck: GalleryDeck }) {
 export function GallerySection(): ReactNode {
   return (
     <section id="gallery" className="gallery-section section-frame" aria-label="Templates and examples">
-      <Suspense
-        fallback={
-          <div className="gallery-loading" role="status">
-            Loading templates…
-          </div>
-        }
-      >
-        <TemplateLibrary />
-      </Suspense>
+      <TemplateLibrary />
       <div className="section-heading">
         <div>
           <p className="eyebrow">Showcase</p>
