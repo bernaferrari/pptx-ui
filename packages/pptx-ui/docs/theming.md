@@ -12,9 +12,7 @@ const { theme } = importShadcnTheme(css);
 export const deck = (
   <Deck theme={theme}>
     <Slide style={{ backgroundColor: token("colors.background"), padding: 40 }}>
-      <Box
-        style={{ backgroundColor: token("colors.primary"), borderRadius: token("radii.lg"), padding: 24 }}
-      >
+      <Box style={{ backgroundColor: token("colors.primary"), borderRadius: token("radii.lg"), padding: 24 }}>
         <Text role="title" style={{ color: token("colors.primaryForeground") }}>
           Open studio on Friday
         </Text>

@@ -37,9 +37,7 @@ async function RevenueSlide() {
   const revenue = await loadRevenue();
   return (
     <Slide title="Revenue">
-      <Text role="title">
-        {revenue.total}
-      </Text>
+      <Text role="title">{revenue.total}</Text>
     </Slide>
   );
 }

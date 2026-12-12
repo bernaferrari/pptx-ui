@@ -34,12 +34,8 @@ const press = defineTheme({
 export const deck = (
   <Deck theme={press}>
     <Slide style={{ padding: 58, gap: 20 }}>
-      <Text role="label">
-        Letterpress workshop
-      </Text>
-      <Text role="title">
-        Reading the first proof
-      </Text>
+      <Text role="label">Letterpress workshop</Text>
+      <Text role="title">Reading the first proof</Text>
       <Text role="body" style={{ width: 560 }}>
         Pull one sheet before inking the run. Study the print at reading distance.
       </Text>

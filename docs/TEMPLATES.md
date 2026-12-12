@@ -40,9 +40,7 @@ import { Dial } from "./templates/swiss.js";
 export default (
   <Deck>
     <Slide style={{ padding: 48, gap: 32 }}>
-      <Text role="title">
-        Ten minutes to sketch, five to share
-      </Text>
+      <Text role="title">Ten minutes to sketch, five to share</Text>
       <Row style={{ gap: 64, justifyContent: "center" }}>
         <Dial id="sketch" size={300} minutes={10} />
         <Dial id="share" size={300} minutes={5} />

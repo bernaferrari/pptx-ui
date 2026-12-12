@@ -73,9 +73,7 @@ export const deck = (
             />
           </CardContent>
           <CardFooter>
-            <Badge variant="success">
-              Online +37%
-            </Badge>
+            <Badge variant="success">Online +37%</Badge>
           </CardFooter>
         </Card>
       </Row>
