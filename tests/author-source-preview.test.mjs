@@ -38,7 +38,7 @@ test("loadDeckModule rejects relative TSX imports instead of silently dropping t
 
 test("pptx-ui preview is an alias of the live artifact server", () => {
   const help = execFileSync(process.execPath, [bin, "--help"], { encoding: "utf8" });
-  assert.match(help, /pptx-ui preview <deck\.(tsx|mjs)>/u);
+  assert.match(help, /pptx-ui preview \[deck\.(tsx|mjs)\]/u);
   assert.match(help, /pptx-ui preview/u);
 });
 

@@ -10,11 +10,30 @@ export interface ScaffoldDeckProjectOptions {
   readonly force?: boolean;
   /** Write workspace:* dependency versions for in-repository scaffolding. */
   readonly workspace?: boolean;
+  /** Bundled template name, e.g. "swiss". Omit for the two-slide starter. */
+  readonly template?: string;
 }
 
 export interface ScaffoldResult {
   /** Absolute paths of every file written by this scaffold run. */
   readonly files: readonly string[];
+  /** Ready-to-run commands for this project's package manager. */
+  readonly nextSteps: string;
+}
+
+interface Starter {
+  description: string;
+  source: string;
+}
+
+async function starters(): Promise<Record<string, Starter>> {
+  return JSON.parse(await readFile(new URL("./starters.json", import.meta.url), "utf8"));
+}
+
+export async function listTemplates(): Promise<string> {
+  return Object.entries(await starters())
+    .map(([name, { description }]) => name.padEnd(14) + description)
+    .join("\n");
 }
 
 const PPTX_UI_DEPENDENCIES = ["@pptx-ui/cli", "pptx-ui"] as const;
@@ -101,8 +120,11 @@ function tsconfigSource(): string {
 `;
 }
 
-function packageJsonSource(name: string, workspace: boolean): string {
-  const version = workspace ? "workspace:*" : "^0.0.0-alpha.3";
+async function packageJsonSource(name: string, workspace: boolean): Promise<string> {
+  const { version: release } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
+    version: string;
+  };
+  const version = workspace ? "workspace:*" : `^${release}`;
   const dependencies = [
     ...PPTX_UI_DEPENDENCIES.map((dependency) => `    "${dependency}": "${version}"`),
     `    "react": "^19.3.1"`,
@@ -110,7 +132,7 @@ function packageJsonSource(name: string, workspace: boolean): string {
   ].join(",\n");
   return `{
   "name": ${JSON.stringify(name)},
-  "version": "0.0.0-alpha.3",
+  "version": "0.0.0",
   "private": true,
   "engines": {
     "node": ">=22.15"
@@ -118,7 +140,10 @@ function packageJsonSource(name: string, workspace: boolean): string {
   "type": "module",
   "scripts": {
     "build": "pptx-ui build deck.tsx --out dist",
+    "dev": "pptx-ui dev deck.tsx",
     "preview": "pptx-ui preview deck.tsx",
+    "lint": "pptx-ui lint deck.tsx",
+    "check": "tsc --noEmit && pptx-ui lint deck.tsx",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -132,7 +157,7 @@ ${dependencies}
 `;
 }
 
-function readmeSource(name: string, workspace: boolean): string {
+function readmeSource(name: string, workspace: boolean, template?: string): string {
   const manager = workspace ? "pnpm" : "npm";
   const installNote = workspace
     ? "Run these commands from this deck’s directory. pnpm links the local PPTX UI packages declared with `workspace:*`."
@@ -154,7 +179,9 @@ Open the local URL printed by the preview server. The browser refreshes when you
 
 ## Try an edit
 
-Change the headline in \`title-headline\` and the six weekly counts in \`visits\`. The last number drives the displayed value, and all six shape the trend line. Change the second \`Split\` ratio from \`55:45\` to \`50:50\` to give both sides equal space.
+${template ? "Open the " + template + " template in `deck.tsx`. Edit a headline, save, and check the live preview. Keep existing IDs so edits and diagnostics still point to the same objects." : `Change the headline in \`title-headline\` and the six weekly counts in \`visits\`. The last number drives the displayed value, and all six shape the trend line. Change the second \`Split\` ratio from \`55:45\` to \`50:50\` to give both sides equal space.`}
+
+Run \`${manager} run check\` for TypeScript and slide diagnostics. Use \`${manager} run dev\` to start the preview again.
 
 ## Export
 
@@ -191,19 +218,30 @@ async function isLocalPackageDirectory(directory: string): Promise<boolean> {
 export async function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): Promise<ScaffoldResult> {
   const root = resolve(options.directory);
   const workspace = options.workspace ?? (await isLocalPackageDirectory(root));
+  const template = options.template
+    ?.trim()
+    .toLowerCase()
+    .replace(/-template$/u, "");
+  let source = deckSource(options.name);
+  if (template !== undefined) {
+    const choices = await starters();
+    if (!Object.hasOwn(choices, template))
+      throw new Error(`Unknown template "${template}". Choose ${Object.keys(choices).join(", ")}.`);
+    source = choices[template]!.source;
+  }
   const files: Array<[string, string]> = [
-    [resolve(root, "package.json"), packageJsonSource(options.name, workspace)],
-    [resolve(root, "deck.tsx"), deckSource(options.name)],
+    [resolve(root, "package.json"), await packageJsonSource(options.name, workspace)],
+    [resolve(root, "deck.tsx"), source],
     [resolve(root, "tsconfig.json"), tsconfigSource()],
-    [resolve(root, ".gitignore"), "dist/\n"],
-    [resolve(root, "README.md"), readmeSource(options.name, workspace)],
+    [resolve(root, ".gitignore"), "dist/\nnode_modules/\n"],
+    [resolve(root, "README.md"), readmeSource(options.name, workspace, template)],
   ];
 
   if (!options.force) {
     const existing = await readdir(root).catch(() => []);
     for (const entry of existing) {
       if (files.some(([path]) => path === resolve(root, entry))) {
-        throw new Error(`Refusing to overwrite existing file ${entry}. Pass force to overwrite.`);
+        throw new Error(`Refusing to overwrite existing file ${entry}. Pass --force to overwrite.`);
       }
     }
   }
@@ -215,13 +253,20 @@ export async function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): 
   }
   const written = files.map(([path]) => path);
   const instructions = resolve(root, "AGENTS.md");
-  const template = await readFile(new URL("../templates/AGENTS.md", import.meta.url), "utf8");
+  const instructionsText = await readFile(new URL("../templates/AGENTS.md", import.meta.url), "utf8");
   try {
-    await writeFile(instructions, template, { flag: "wx" });
+    await writeFile(
+      instructions,
+      workspace ? instructionsText.replaceAll("npm exec --", "pnpm exec") : instructionsText,
+      { flag: "wx" },
+    );
     written.push(instructions);
   } catch (error) {
     // Existing project instructions can describe additional decks and workflows.
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
-  return { files: written };
+  const manager = workspace ? "pnpm" : "npm";
+  const cd = root === process.cwd() ? "" : `cd '${root.replaceAll("'", "'\\''")}'\n`;
+  const nextSteps = `\n${cd}${manager} install\n${manager} run dev\n\nEdit deck.tsx and save to refresh. Run ${manager} run check to validate and ${manager} run build to export dist/deck.pptx.`;
+  return { files: written, nextSteps };
 }

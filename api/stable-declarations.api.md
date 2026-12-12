@@ -2187,10 +2187,13 @@ export interface ScaffoldDeckProjectOptions {
     readonly directory: string;
     readonly force?: boolean;
     readonly workspace?: boolean;
+    readonly template?: string;
 }
 export interface ScaffoldResult {
     readonly files: readonly string[];
+    readonly nextSteps: string;
 }
+export declare function listTemplates(): Promise<string>;
 export declare function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): Promise<ScaffoldResult>;
 ```
 

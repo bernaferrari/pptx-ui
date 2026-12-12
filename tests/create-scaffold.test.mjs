@@ -12,6 +12,7 @@ import { scaffoldDeckProject } from "create-pptx-ui";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
+const release = JSON.parse(await readFile(resolve(root, "packages/create/package.json"), "utf8")).version;
 const EXPECTED_FILES = ["package.json", "deck.tsx", "tsconfig.json", ".gitignore", "README.md", "AGENTS.md"];
 
 test("scaffoldDeckProject creates the full project surface outside the workspace", async () => {
@@ -31,7 +32,7 @@ test("scaffoldDeckProject creates the full project surface outside the workspace
     assert.ok(packageJson.devDependencies.typescript);
     assert.ok(packageJson.devDependencies["@types/react"]);
     for (const dependency of ["@pptx-ui/cli", "pptx-ui"]) {
-      assert.equal(packageJson.dependencies[dependency], "^0.0.0-alpha.3");
+      assert.equal(packageJson.dependencies[dependency], "^" + release);
     }
     assert.equal(packageJson.dependencies.react, "^19.3.1");
     assert.equal(packageJson.dependencies["react-dom"], "^19.3.1");
@@ -157,7 +158,7 @@ test("init chooses package versions from the destination and uses its directory 
   );
   for (const [location, version] of [
     ["examples", "workspace:*"],
-    ["standalone", "^0.0.0-alpha.3"],
+    ["standalone", "^" + release],
   ]) {
     const dest = resolve(parent, location, "spring-review");
     execFileSync(process.execPath, [resolve(root, "packages/cli/bin.mjs"), "init", dest], { cwd: root });
@@ -165,4 +166,66 @@ test("init chooses package versions from the destination and uses its directory 
     assert.equal(manifest.name, "spring-review");
     assert.equal(manifest.dependencies["pptx-ui"], version);
   }
+});
+
+test("both CLIs list the same editable templates and build a selected starter with defaults", async (t) => {
+  const cwd = await mkdtemp(resolve(tmpdir(), "pptx-ui-first-run-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const cli = resolve(root, "packages/cli/bin.mjs");
+  const create = resolve(root, "packages/create/bin.mjs");
+  const run = (...args) => execFileSync(process.execPath, args, { cwd, encoding: "utf8" });
+  const catalog = run(cli, "init", "--list");
+  assert.equal(catalog, run(create, "--list"));
+  assert.match(catalog, /swiss/u);
+  const missing = spawnSync(process.execPath, [cli, "build"], { cwd, encoding: "utf8" });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /No deck\.tsx.*init my-deck/u);
+  const invalid = spawnSync(process.execPath, [cli, "init", "unused", "--template", "typo"], { cwd, encoding: "utf8" });
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /Unknown template.*swiss/u);
+  await assert.rejects(stat(resolve(cwd, "unused")), { code: "ENOENT" });
+  const output = run(cli, "init", ".", "--template", "Swiss");
+  assert.match(output, /npm install\nnpm run dev/u);
+  const manifest = JSON.parse(await readFile(resolve(cwd, "package.json"), "utf8"));
+  assert.match(manifest.scripts.check, /tsc --noEmit && pptx-ui lint/u);
+  assert.doesNotMatch(await readFile(resolve(cwd, "README.md"), "utf8"), /title-headline/u);
+  run(cli, "lint");
+  run(cli, "build");
+  assert.ok((await stat(resolve(cwd, "dist/deck.pptx"))).size > 0);
+  run(create, "other", "--template", "swiss-template");
+  assert.equal(
+    await readFile(resolve(cwd, "other/deck.tsx"), "utf8"),
+    await readFile(resolve(cwd, "deck.tsx"), "utf8"),
+  );
+});
+
+test("each listed template scaffolds a standalone, compilable deck", async (t) => {
+  const cwd = await mkdtemp(resolve(tmpdir(), "pptx-ui-templates-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const { listTemplates } = await import("create-pptx-ui");
+  const names = (await listTemplates()).split("\n").map((line) => line.split(" ")[0]);
+  assert.ok(names.length >= 10);
+  for (const name of names) {
+    const directory = resolve(cwd, name);
+    await scaffoldDeckProject({ name, directory, template: name });
+    const compiled = await compilePresentation(await loadDeckModule(resolve(directory, "deck.tsx")));
+    assert.ok(compiled.deck.slides.length >= 2, name);
+    assert.deepEqual(
+      compiled.diagnostics.filter((d) => d.severity === "error"),
+      [],
+      name,
+    );
+  }
+});
+
+test("command-specific help and missing source errors point to a useful next step", () => {
+  const bin = resolve(root, "packages/cli/bin.mjs");
+  const run = (...args) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+  const help = run("build", "--help");
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /deck\.tsx by default.*dist\//u);
+  assert.doesNotMatch(help.stdout, /pptx-ui patch/u);
+  assert.equal(run("help", "build").stdout, help.stdout);
+  assert.match(run("init", "--help").stdout, /--template swiss/u);
+  assert.match(run("build", "no-such-deck.tsx").stderr, /Cannot find.*no-such-deck.*deck\.tsx/u);
 });

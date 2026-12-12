@@ -10,8 +10,9 @@
 // comparison is strict on the platform that recorded the baselines and
 // tolerant of edge noise everywhere else. Failed slides write
 // `actual.png` and `diff.png` under artifacts/visual-diff/.
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { FontLibrary } from "skia-canvas";
@@ -216,6 +217,23 @@ export async function updateBaselines(decks = VISUAL_DECKS): Promise<BaselineMan
   return manifest;
 }
 
+// A reviewed platform render only applies to its exact canonical PNG. Updating
+// that PNG invalidates the alternate automatically. Never relax a threshold.
+export async function platformBaseline(
+  path: string,
+  canonical: Buffer,
+  platform: NodeJS.Platform,
+): Promise<Buffer | undefined> {
+  const hash = createHash("sha256").update(canonical).digest("hex").slice(0, 12);
+  const file = join(dirname(path), platform, basename(path, ".png") + "-" + hash + ".png");
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 export async function compareBaselines(
   decks = VISUAL_DECKS,
   options: { strict?: boolean } = {},
@@ -245,8 +263,12 @@ export async function compareBaselines(
         results.push({ deck, slideId, mode: "missing-baseline", passed: false, detail: "no approved baseline" });
         continue;
       }
-      const mode = strict ? "strict" : "tolerant";
-      const comparison = await compareImages(expectedPng, png, mode);
+      const alternate =
+        manifest.platform === process.platform
+          ? undefined
+          : await platformBaseline(baselinePath(deck, slideId), expectedPng, process.platform);
+      const mode = strict || alternate ? "strict" : "tolerant";
+      const comparison = await compareImages(alternate ?? expectedPng, png, mode);
       const sizeChanged = comparison.detail.includes("→");
       const result: SlideComparison = {
         deck,
@@ -259,7 +281,7 @@ export async function compareBaselines(
         const directory = join(DIFF_DIRECTORY, deck, slideId);
         await mkdir(directory, { recursive: true });
         await writeFile(join(directory, "actual.png"), png);
-        await writeFile(join(directory, "expected.png"), expectedPng);
+        await writeFile(join(directory, "expected.png"), alternate ?? expectedPng);
         if (comparison.diff) await writeFile(join(directory, "diff.png"), comparison.diff);
       }
       results.push(result);

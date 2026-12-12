@@ -1,42 +1,52 @@
 #!/usr/bin/env node
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { scaffoldDeckProject } from "./index.js";
+import { scaffoldDeckProject, listTemplates } from "./index.js";
 
 function usage(): void {
-  console.log(`create-pptx-ui <directory> [--force]
+  console.log(`create-pptx-ui <directory> [--template <name>] [--force]
 
 Scaffold a new PPTX UI deck project.
 
 Options:
+  --list     List available templates
+  --template Start with a template, e.g. --template swiss
   --force    Overwrite existing files in the target directory
   -h, --help Show this help
 `);
 }
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: { help: { type: "boolean", short: "h" }, force: { type: "boolean", default: false } },
-});
-if (values.help) {
-  usage();
-} else {
-  const directory = positionals[0];
-  if (!directory) {
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      template: { type: "string" },
+      list: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+      force: { type: "boolean", default: false },
+    },
+  });
+  if (values.help) {
     usage();
-    process.exitCode = 1;
+  } else if (values.list) {
+    console.log(await listTemplates());
   } else {
-    try {
+    const directory = positionals[0];
+    if (!directory || positionals.length !== 1) {
+      usage();
+      process.exitCode = 1;
+    } else {
       const result = await scaffoldDeckProject({
         name: basename(resolve(directory)),
         directory,
         force: values.force,
+        ...(values.template === undefined ? {} : { template: values.template }),
       });
       for (const file of result.files) console.log(`created ${file}`);
-      console.log(`Open ${resolve(directory, "README.md")} for install, preview and export commands.`);
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
+      console.log(result.nextSteps);
     }
   }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
 }

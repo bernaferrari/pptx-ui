@@ -2,6 +2,24 @@
 
 Build an editable PowerPoint from a React component or a plain JavaScript function. Start with a working slide, change its content, then open the exported file to check the result.
 
+## Start with a template
+
+During the alpha, scaffold under `examples/` in the checkout so the new project uses the local packages. Use Node 24.15+ (24.x) or 26+ and pnpm 12.25.1.
+
+```sh
+pnpm bootstrap:local
+pnpm build
+pnpm exec pptx-ui init --list
+pnpm exec pptx-ui init examples/my-deck --template swiss
+cd examples/my-deck
+pnpm install
+pnpm run dev
+```
+
+Open the URL in the terminal. Change a headline in `deck.tsx`, save and watch the slide refresh. In another terminal in the same deck directory, run `pnpm run check` and `pnpm run build`. Open `dist/deck.pptx` and try editing the headline in your presentation app.
+
+Omit `--template` to start with the two-slide library report. To add a separate template alongside existing work, use `pnpm exec pptx-ui add swiss-template`. That writes `templates/swiss.tsx` and leaves `deck.tsx` alone.
+
 ## Add slides to an existing React app
 
 Your app needs Node 22.15 or newer and React 18 or 19 (with `react-dom`). Packing the libraries from a checkout needs the repository toolchain: Node 24.15+ (24.x) or 26+, and pnpm 12.25.1.

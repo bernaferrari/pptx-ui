@@ -13,6 +13,21 @@
 
 <br>
 
+## Start a deck
+
+From the checkout, use Node 24.15+ (24.x) or 26+ and pnpm 12.25.1.
+
+```sh
+pnpm bootstrap:local
+pnpm build
+pnpm exec pptx-ui init examples/my-deck --template swiss
+cd examples/my-deck
+pnpm install
+pnpm run dev
+```
+
+Edit `deck.tsx` and save to refresh the preview. Run `pnpm run check` to catch typing and layout problems, then `pnpm run build` to write `dist/deck.pptx`. Browse designs with `pnpm exec pptx-ui init --list` or omit `--template` for a two-slide starter.
+
 ## Explore the library
 
 With the CLI installed, run `pptx-ui guide components` to browse the [component library](docs/COMPONENTS.md) or `pptx-ui add --list` to find a full template.

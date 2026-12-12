@@ -17,15 +17,16 @@ import { renderPresentation } from "pptx-ui/node";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-test("CLI exposes stable help/version output and validates enum flags", () => {
+test("CLI exposes stable help/version output and validates enum flags", async () => {
+  const expected = JSON.parse(await readFile(resolve(root, "packages/cli/package.json"), "utf8")).version;
   const bin = resolve(root, "packages/cli/dist/bin.js");
   const help = execFileSync(process.execPath, [bin, "--help"], { encoding: "utf8" });
-  assert.match(help, /PPTX UI 0\.0\.0-alpha\.3/u);
+  assert.ok(help.startsWith("PPTX UI " + expected));
   assert.match(help, /pptx-ui snapshot/u);
   assert.match(help, /--version/u);
 
   const version = execFileSync(process.execPath, [bin, "--version"], { encoding: "utf8" }).trim();
-  assert.equal(version, "0.0.0-alpha.3");
+  assert.equal(version, expected);
 
   const invalid = spawnSync(
     process.execPath,

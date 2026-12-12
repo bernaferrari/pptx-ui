@@ -8,6 +8,7 @@ const catalog = resolve(root, "registry/registry.json");
 const destination = resolve(root, "packages/cli/dist/registry");
 const index: RegistryIndex = JSON.parse(await readFile(catalog, "utf8"));
 await mkdir(destination, { recursive: true });
+const starters: Record<string, { description: string; source: string }> = {};
 for (const entry of index.items) {
   const itemFile = resolve(dirname(catalog), entry.path);
   const item: RegistryItem = JSON.parse(await readFile(itemFile, "utf8"));
@@ -33,7 +34,18 @@ for (const entry of index.items) {
       return { ...file, path: `files/${name}` };
     }),
   );
+  if (entry.name.endsWith("-template")) {
+    const [file] = files;
+    if (files.length !== 1 || !file?.target.endsWith(".tsx"))
+      throw new Error(`Expected a single TSX deck for ${entry.name}.`);
+    starters[entry.name.slice(0, -"-template".length)] = {
+      description: item.description ?? entry.name,
+      source: await readFile(resolve(dirname(output), file.path), "utf8"),
+    };
+  }
   await writeFile(output, JSON.stringify({ ...item, files }, null, 2) + "\n");
 }
 await copyFile(catalog, resolve(destination, "registry.json"));
 await copyFile(resolve(root, "registry/schema.json"), resolve(destination, "schema.json"));
+
+await writeFile(resolve(root, "packages/create/dist/starters.json"), JSON.stringify(starters) + "\n");

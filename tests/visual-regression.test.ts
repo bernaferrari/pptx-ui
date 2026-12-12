@@ -63,3 +63,14 @@ test("tolerant comparison ignores edge anti-aliasing but catches moved and recol
     assert.equal(result.passed, false, `${JSON.stringify(change)}: ${result.detail}`);
   }
 });
+
+test("reviewed Linux render only applies to its approved canonical slide", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { BASELINE_DIRECTORY, platformBaseline } = await import("../scripts/visual-regression.ts");
+  const path = join(BASELINE_DIRECTORY, "metrics-deck", "metrics-deck--adoption.png");
+  const canonical = await readFile(path);
+  const alternate = await platformBaseline(path, canonical, "linux");
+  assert.ok(alternate);
+  assert.equal(await platformBaseline(path, Buffer.from("changed"), "linux"), undefined);
+});

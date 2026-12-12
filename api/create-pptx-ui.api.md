@@ -10,6 +10,7 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `listTemplates` | function |
 | `scaffoldDeckProject` | function |
 | `ScaffoldDeckProjectOptions` | interface |
 | `ScaffoldResult` | interface |

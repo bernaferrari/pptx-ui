@@ -4,7 +4,9 @@ import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const CLI_VERSION = "0.0.0-alpha.3";
+const { version: CLI_VERSION } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
+  version: string;
+};
 
 interface ParsedArgs {
   command?: string;
@@ -21,6 +23,7 @@ function parse(argv: readonly string[]): ParsedArgs {
     allowPositionals: true,
     options: {
       help: { type: "boolean", short: "h" },
+      template: { type: "string" },
       list: { type: "boolean" },
       verbose: { type: "boolean" },
       strict: { type: "boolean" },
@@ -92,18 +95,77 @@ function numberFlag(
   return value;
 }
 
-function help(): void {
-  console.log(
-    `PPTX UI ${CLI_VERSION}\n\nUsage:\n  pptx-ui preview <deck.tsx> [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]\n  pptx-ui dev <deck.tsx>     (alias of preview)\n  pptx-ui build <deck.tsx> --out <directory> [--name deck] [--layout static|yoga] [--text skia|heuristic] [--allow-errors] [--frames] [--cwd <asset-root>] [--allow-image-host <host,...>]\n  pptx-ui lint <deck.tsx> [--layout static|yoga] [--text skia|heuristic] [--allow-image-host <host,...>]\n  pptx-ui inspect <deck.manifest.json>\n  pptx-ui source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec\n  pptx-ui patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON\n  pptx-ui guide [components|authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide\n  pptx-ui guide components [name]    List components or print a TSX deck\n  pptx-ui add --list    List source templates and themes\n  pptx-ui snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]\n  pptx-ui diff <before.layout.json> <after.layout.json> [--tolerance 0.5]\n  pptx-ui add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]\n  pptx-ui registry validate <registry.json>\n  pptx-ui init <directory> [--force]\n  pptx-ui mcp\n\nGlobal options:\n  -h, --help       Show this help\n  -v, --version    Print the CLI version\n`,
+const usage = [
+  "preview [deck.tsx] [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]",
+  "dev [deck.tsx]     (alias of preview)",
+  "build [deck.tsx] [--out <directory>] [--name deck] [--layout static|yoga] [--text skia|heuristic] [--allow-errors] [--frames] [--cwd <asset-root>] [--allow-image-host <host,...>]",
+  "lint [deck.tsx] [--layout static|yoga] [--text skia|heuristic] [--allow-image-host <host,...>]",
+  "inspect <deck.manifest.json>",
+  "source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec",
+  "patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON",
+  "guide [components|authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide",
+  "guide components [name]    List components or print a TSX deck",
+  "add --list    List source templates and themes",
+  "snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]",
+  "diff <before.layout.json> <after.layout.json> [--tolerance 0.5]",
+  "add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]",
+  "registry validate <registry.json>",
+  "init [directory] [--template <name>] [--force]",
+  "init --list    Browse the bundled deck templates",
+  "mcp",
+];
+
+function help(command?: string): void {
+  const selected = usage.filter(
+    (line) => !command || line.split(" ")[0] === command || (command === "dev" && line.startsWith("preview ")),
   );
+  if (!selected.length) throw new Error(`Unknown command "${command}". Run pptx-ui --help to see all commands.`);
+  const lines = [`PPTX UI ${CLI_VERSION}`, ""];
+  if (!command || command === "init")
+    lines.push(
+      "Start a project",
+      "  pptx-ui init my-deck --template swiss",
+      "  Omit --template for a two-slide starter.",
+      "",
+    );
+  if (!command || ["build", "preview", "dev", "lint"].includes(command))
+    lines.push("In a project, dev, lint and build use deck.tsx by default. Build writes to dist/.", "");
+  lines.push("Usage", ...selected.map((line) => "  pptx-ui " + line));
+  if (!command)
+    lines.push(
+      "",
+      "Global options",
+      "  -h, --help       Show help for a command",
+      "  -v, --version    Print the CLI version",
+      "  --verbose        Include stack traces on failure",
+    );
+  console.log(lines.join("\n"));
+}
+
+async function deckPath(args: ParsedArgs): Promise<string> {
+  if (args.positional.length > 1) throw new Error(`Expected one deck. Example: pptx-ui ${args.command} deck.tsx`);
+  if (args.positional[0]) return args.positional[0];
+  try {
+    await access("deck.tsx");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    throw new Error(
+      `No deck.tsx in ${process.cwd()}. Pass a file with pptx-ui ${args.command} slides.tsx or start with pptx-ui init my-deck.`,
+    );
+  }
+  return "deck.tsx";
 }
 
 async function main(): Promise<void> {
   const args = parse(process.argv.slice(2));
   if (!args.command || args.flags.has("help") || args.command === "help") {
-    help();
+    help(args.command === "help" ? args.positional[0] : args.command);
     return;
   }
+  if (args.flags.has("template") && args.command !== "init")
+    throw new Error("Use --template with pptx-ui init <directory>.");
+  if (args.flags.has("list") && args.command !== "init" && args.command !== "add")
+    throw new Error("Use pptx-ui init --list or pptx-ui add --list.");
   if (args.command === "version") {
     console.log(CLI_VERSION);
     return;
@@ -178,8 +240,7 @@ async function main(): Promise<void> {
     validateRegistry,
   } = await import("./index.js");
   if (args.command === "preview" || args.command === "dev") {
-    const modulePath = args.positional[0];
-    if (!modulePath) throw new Error("preview requires <deck.tsx>.");
+    const modulePath = await deckPath(args);
     const layout = enumFlag(args, "layout", ["static", "yoga"] as const);
     const text = enumFlag(args, "text", ["skia", "heuristic"] as const);
     const port = numberFlag(args, "port", 4141, { integer: true, minimum: 0 });
@@ -216,9 +277,9 @@ async function main(): Promise<void> {
   }
 
   if (args.command === "build") {
-    const modulePath = args.positional[0];
-    const outputDirectory = stringFlag(args, "out");
-    if (!modulePath || !outputDirectory) throw new Error("build requires <deck.tsx> and --out <directory>.");
+    const modulePath = await deckPath(args);
+    const outputDirectory = stringFlag(args, "out") ?? "dist";
+    if (!outputDirectory.trim()) throw new Error("--out requires a directory.");
     const name = stringFlag(args, "name");
     const layout = enumFlag(args, "layout", ["static", "yoga"] as const);
     const text = enumFlag(args, "text", ["skia", "heuristic"] as const);
@@ -254,8 +315,7 @@ async function main(): Promise<void> {
   }
 
   if (args.command === "lint") {
-    const modulePath = args.positional[0];
-    if (!modulePath) throw new Error("lint requires <deck.tsx>.");
+    const modulePath = await deckPath(args);
     const layout = enumFlag(args, "layout", ["static", "yoga"] as const);
     const text = enumFlag(args, "text", ["skia", "heuristic"] as const);
     const remoteImages = remoteImagesFlag(args);
@@ -341,18 +401,25 @@ async function main(): Promise<void> {
   }
   if (args.command === "init") {
     const directory = args.positional[0] ?? "my-deck";
-    const { scaffoldDeckProject } = await import("create-pptx-ui");
+    const { scaffoldDeckProject, listTemplates } = await import("create-pptx-ui");
+    if (args.flags.has("list")) {
+      console.log(await listTemplates());
+      return;
+    }
+    if (args.positional.length > 1) throw new Error("Usage: pptx-ui init <directory> [--template <name>]");
+    const template = stringFlag(args, "template");
     const result = await scaffoldDeckProject({
       name: basename(resolve(directory)),
+      ...(template === undefined ? {} : { template }),
       directory,
       ...(args.flags.has("force") ? { force: true } : {}),
     });
     for (const file of result.files) console.log(`created ${file}`);
-    console.log(`Open ${resolve(directory, "README.md")} for install, preview and export commands.`);
+    console.log(result.nextSteps);
     return;
   }
 
-  throw new Error(`Unknown command: ${args.command}`);
+  throw new Error(`Unknown command "${args.command}". Run pptx-ui --help to see all commands.`);
 }
 
 async function printFailure(error: unknown): Promise<void> {
@@ -368,7 +435,16 @@ async function printFailure(error: unknown): Promise<void> {
       ? (await import("./index.js")).previewErrorDiagnostics(error)
       : undefined;
   if (diagnostics === undefined) {
-    const message = error instanceof Error ? error.message : String(error);
+    const failure = error as NodeJS.ErrnoException | undefined;
+    const message =
+      failure?.code === "ENOENT" &&
+      failure.path &&
+      ["build", "lint", "preview", "dev"].includes(process.argv[2] ?? "") &&
+      process.argv.slice(3).some((arg) => resolve(arg) === failure.path)
+        ? `Cannot find "${failure.path}". Check the source path or run pptx-ui ${process.argv[2]} from the directory containing deck.tsx.`
+        : error instanceof Error
+          ? error.message
+          : String(error);
     console.error(preview ? message.split("\n", 1)[0] : message);
   } else {
     for (const entry of diagnostics.slice(0, 10)) {

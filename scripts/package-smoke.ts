@@ -371,6 +371,13 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
     installedReactVersions.size === 1 && installedReactVersions.has(supportedReactVersions[0]),
     `Packed consumer resolved unexpected React versions: ${[...installedReactVersions].join(", ")}.`,
   );
+  const starterDir = resolve(consumerDirectory, "starter");
+  await run("npm", ["exec", "--offline", "--", "pptx-ui", "init", "starter", "--template", "swiss"], {
+    cwd: consumerDirectory,
+  });
+  await run("npm", ["run", "check"], { cwd: starterDir });
+  await run("npm", ["run", "build"], { cwd: starterDir });
+  invariant((await stat(resolve(starterDir, "dist/deck.pptx"))).size > 0, "The packed Swiss starter did not export.");
   const guide = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide"], { cwd: consumerDirectory });
   invariant(guide.stdout.includes("pptx-ui guide authoring"), "The installed CLI bin did not print its guide.");
   const sample = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "components", "Kpi"], {
