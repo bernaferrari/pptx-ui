@@ -7,3 +7,5 @@ artifacts/*
 website/test-results/
 website/playwright-report/
 website/blob-report/
+.vercel
+.env*

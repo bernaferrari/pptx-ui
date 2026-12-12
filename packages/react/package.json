@@ -2,7 +2,7 @@
   "name": "@pptx-ui/react",
   "version": "0.0.0-alpha.3",
   "description": "A lightweight React element-tree adapter for PPTX UI primitives.",
-  "homepage": "https://github.com/bernaferrari/pptx-ui#readme",
+  "homepage": "https://pptx-ui.vercel.app/",
   "bugs": {
     "url": "https://github.com/bernaferrari/pptx-ui/issues"
   },

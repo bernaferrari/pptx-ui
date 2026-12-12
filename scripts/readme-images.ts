@@ -244,14 +244,16 @@ async function chartDemo() {
   const literal = /const rides = (\[[\d, ]+\]);/u.exec(source)?.[1];
   if (!literal) throw new Error("Expected the README rides array");
   const rides: number[] = JSON.parse(literal);
+  // Saturday and Sunday peak in the same 150–200 interval, keeping the axis fixed.
+  const steps = 36;
   const directory = await mkdtemp("examples/.readme-");
   const frames: Buffer[] = [];
   const width = 960;
   const height = 620;
   try {
-    for (let i = 0; i <= 12; i++) {
+    for (let i = 0; i <= steps; i++) {
       const values = [...rides];
-      values[6] = Math.round(rides[6]! + 40 * (1 - Math.cos((Math.PI * i) / 12)));
+      values[6] = Math.round(rides[6]! + 40 * (1 - Math.cos((Math.PI * i) / steps)));
       const file = `${directory}/frame-${i}.tsx`;
       const data = `[${values.join(", ")}]`;
       await writeFile(file, source.replace(literal, data));
@@ -280,7 +282,7 @@ async function chartDemo() {
   await sharp(Buffer.concat(sequence), {
     raw: { width, height: height * sequence.length, channels: 3, pageHeight: height },
   })
-    .gif({ delay: sequence.map((_, i) => (i % 12 === 0 ? 2200 : 70)), loop: 0, dither: 0 })
+    .gif({ delay: sequence.map((_, i) => (i % steps === 0 ? 1500 : 40)), loop: 0, dither: 0 })
     .toFile(`${out}/rides.gif`);
 }
 await chartDemo();

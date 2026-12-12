@@ -1,11 +1,13 @@
 <p align="center">
-  <img src="docs/images/readme/cover.png" width="100%" alt="PPTX UI — six presentation covers made with React">
+  <a href="https://pptx-ui.vercel.app/"><img src="docs/images/readme/cover.png" width="100%" alt="PPTX UI — six presentation covers made with React"></a>
 </p>
 
 <h1 align="center">Write slides in React. Edit them in PowerPoint.</h1>
 
 <p align="center">
-  <a href="docs/COMPONENTS.md">Components</a> ·
+  <a href="https://pptx-ui.vercel.app/">Website</a> ·
+  <a href="https://pptx-ui.vercel.app/docs/">Docs</a> ·
+  <a href="https://pptx-ui.vercel.app/docs/components/">Components</a> ·
   <a href="#showcase">Showcase</a> ·
   <a href="packages/mcp/README.md">AI agents</a> ·
   <a href="https://www.npmjs.com/package/pptx-ui">npm</a>
@@ -20,12 +22,12 @@ npm install pptx-ui react react-dom
 npm install -D @pptx-ui/cli
 ```
 
-With Node.js 22.15 or later, save this as `deck.tsx` and run `npx pptx-ui build`.
+Save this as `deck.tsx` and run `npx pptx-ui build`.
 
 ```tsx
 import { Chart, Deck, Slide, Text } from "pptx-ui";
 
-const rides = [42, 65, 58, 82, 74, 120, 96];
+const rides = [42, 65, 58, 82, 74, 158, 104];
 
 export default (
   <Deck id="city">
@@ -45,10 +47,10 @@ export default (
 );
 ```
 
-Open **`dist/deck.pptx`** in PowerPoint. Select the chart, choose **Edit Data**, and change Sunday’s count from 96 to 176. Or run `npx pptx-ui dev` and change the last value in `rides` to see it update in your browser.
+Open **`dist/deck.pptx`** in PowerPoint. Select the chart, choose **Edit Data**, and change Sunday’s count from 104 to 184. Or run `npx pptx-ui dev` and change the last value in `rides` to see it update in your browser.
 
 <p align="center">
-  <img src="docs/images/readme/rides.gif" width="640" alt="Changing Sunday’s count from 96 to 176 makes it the busiest day on the bridge.">
+  <img src="docs/images/readme/rides.gif" width="640" alt="Changing Sunday’s count from 104 to 184 makes it the busiest day on the bridge.">
 </p>
 
 ## Showcase
@@ -82,7 +84,7 @@ Each slide below opens a complete PowerPoint deck. Try moving the hand on a time
   </tr>
 </table>
 
-[Explore all 10 templates](docs/TEMPLATES.md) · [Download ZIP](website/public/gallery/templates.zip?raw=true)
+[Live gallery](https://pptx-ui.vercel.app/#gallery) · [Explore all 10 templates](docs/TEMPLATES.md) · [Download ZIP](website/public/gallery/templates.zip?raw=true)
 
 ## Put an export button in your app
 

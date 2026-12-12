@@ -428,6 +428,7 @@ export function App() {
           </a>
           <a href="/docs/components/">Components</a>
           <a href="/docs/">Docs</a>
+          <a href="https://github.com/bernaferrari/pptx-ui">GitHub</a>
           <a className="button button-dark button-small nav-cta" href="#get-started" onClick={closeMenu}>
             Get started
           </a>
@@ -449,6 +450,7 @@ export function App() {
         </a>
         <p>Alpha software. Check exported decks in the apps your audience uses.</p>
         <div>
+          <a href="https://github.com/bernaferrari/pptx-ui">GitHub</a>
           <a href="/docs/">Getting started</a>
           <a href="/docs/components/">Components</a>
           <a href="/docs/guides/agent-guide/">Agent guide</a>

@@ -1,6 +1,6 @@
 import { Chart, Deck, Slide, Text } from "pptx-ui";
 
-const rides = [42, 65, 58, 82, 74, 120, 96];
+const rides = [42, 65, 58, 82, 74, 158, 104];
 
 export default (
   <Deck id="city">

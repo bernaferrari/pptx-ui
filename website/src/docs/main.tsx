@@ -110,7 +110,10 @@ function Documentation() {
         tree={tree}
         nav={{ title: "PPTX UI", url: "/docs/" }}
         themeSwitch={{ enabled: false }}
-        links={[{ text: "Slide gallery", url: "/#gallery", external: true }]}
+        links={[
+          { text: "Slide gallery", url: "/#gallery", external: true },
+          { text: "GitHub", url: "https://github.com/bernaferrari/pptx-ui", external: true },
+        ]}
       >
         <DocsPage key={page?.title} toc={page?.toc ?? []}>
           <title>{page ? page.title + " · PPTX UI" : "Page not found · PPTX UI"}</title>
