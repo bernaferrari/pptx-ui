@@ -13,7 +13,7 @@
   "scripts": {
     "bootstrap:local": "pnpm install --frozen-lockfile",
     "clean": "node scripts/clean.ts",
-    "build": "tsc -b && node scripts/bundle-registry.ts",
+    "build": "tsc -b && node scripts/bundle-registry.ts && node scripts/build-authoring.ts",
     "studio": "pnpm --dir website dev",
     "website:dev": "pnpm --dir website dev",
     "website:build": "pnpm --dir website build",
@@ -30,6 +30,7 @@
     "release:publish": "pnpm build && changeset publish",
     "gallery": "node examples/gallery/build.ts",
     "benchmark": "node scripts/benchmark.ts",
+    "benchmark:authoring": "pnpm build && node scripts/benchmark-authoring.mjs",
     "benchmark:agent": "pnpm build && node scripts/benchmark-agent.mjs",
     "benchmark:studio": "pnpm build && pnpm website:build && node scripts/studio-benchmark.ts",
     "security:audit": "node scripts/audit-production.ts",

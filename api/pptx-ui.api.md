@@ -213,11 +213,17 @@ Tier: stable
 | Export | Kind |
 | --- | --- |
 | `checkImageContrast` | function |
+| `DeckReview` | interface |
+| `DeckReviewFinding` | interface |
+| `DeckReviewMode` | type |
+| `DeckReviewOptions` | interface |
+| `DeckReviewSlide` | interface |
 | `GuideTopic` | type |
 | `readGuide` | function |
 | `renderPresentation` | function |
 | `RenderPresentationOptions` | interface |
 | `RenderPresentationResult` | interface |
+| `reviewDeck` | function |
 
 ## `pptx-ui/export`
 
@@ -673,10 +679,15 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `AuthoringDetail` | type |
+| `component` | function |
 | `GuideTopic` | type |
 | `guideTopics` | const |
 | `isGuideTopic` | function |
+| `listComponents` | function |
+| `plan` | function |
 | `readGuide` | function |
+| `search` | function |
 
 ## `pptx-ui/assets`
 

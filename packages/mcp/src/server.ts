@@ -1,12 +1,16 @@
+import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { McpToolHost, isMcpToolName, type McpToolHostOptions } from "./tools.js";
 
 /** Newest first. The server answers with the client's version when it is listed here. */
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(["2025-06-18", "2025-03-26", "2024-11-05"]);
-export const MCP_SERVER_VERSION = "0.0.0-alpha.3";
+export const MCP_SERVER_VERSION: string = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+).version;
 
 const INSTRUCTIONS = [
   "PPTX UI edits PowerPoint decks as semantic trees with stable IDs.",
+  "For a new deck, start with plan_deck or search_library. Use component_reference and read_template for examples or create_from_template for a new TSX file. Use review_deck and contact_sheet before export.",
   "Workflow: open_deck → inspect_deck (get IDs and the revision) → edit_deck with that baseRevision → render_slide (look at the PNG) and check_deck → save_deck to write the source file, or export_deck for a .pptx.",
   "Every path is relative to the workspace root; files outside it are refused. read_guide explains authoring and the patch format.",
 ].join(" ");

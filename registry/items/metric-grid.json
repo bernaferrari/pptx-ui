@@ -23,8 +23,12 @@
     "component": "MetricGridSlide",
     "contentBudget": {
       "title": {
-        "maxCharacters": 70,
-        "maxWords": 11
+        "maxCharacters": 82,
+        "maxWords": 13
+      },
+      "description": {
+        "maxCharacters": 180,
+        "maxWords": 28
       },
       "items": {
         "min": 2,

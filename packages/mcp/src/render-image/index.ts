@@ -693,3 +693,73 @@ export async function renderSlideImage(
     approximations: Object.freeze([...painter.approximations]),
   });
 }
+
+export interface ContactSheet {
+  readonly page: number;
+  readonly pages: number;
+  readonly width: number;
+  readonly height: number;
+  readonly total: number;
+  readonly slides: readonly { id: string; number: number; approximations: SlideImage["approximations"] }[];
+  readonly bytes: Uint8Array;
+}
+
+/** Bounded contact sheet of visible slides, with one-based page numbers. */
+export async function renderContactSheet(
+  deck: LayoutDeck,
+  options: { cwd?: string; page?: number; showFrames?: boolean } = {},
+): Promise<ContactSheet> {
+  deck = revealFrames(deck);
+  const visible = deck.slides.filter((s) => !s.hidden);
+  if (!visible.length) throw new Error("There are no visible slides to preview.");
+  const page = options.page ?? 1;
+  const pages = Math.ceil(visible.length / 12);
+  if (!Number.isInteger(page) || page < 1 || page > pages)
+    throw new Error(`Choose a contact sheet page from 1 to ${pages}.`);
+  const offset = (page - 1) * 12;
+  const batch = visible.slice(offset, offset + 12);
+  const columns = batch.length < 3 ? batch.length : batch.length === 4 ? 2 : 3;
+  const tileWidth = 448,
+    tileHeight = 280,
+    gap = 24,
+    caption = 32;
+  const width = gap + columns * (tileWidth + gap);
+  const height = gap + Math.ceil(batch.length / columns) * (tileHeight + caption + gap);
+  const { Canvas } = require("skia-canvas") as typeof import("skia-canvas");
+  const canvas = new Canvas(width, height);
+  (canvas as unknown as { gpu: boolean }).gpu = false;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#E9EDF2";
+  ctx.fillRect(0, 0, width, height);
+  const slides = [];
+  for (const [index, slide] of batch.entries()) {
+    const scale = Math.min(tileWidth / slide.size.width, tileHeight / slide.size.height);
+    const x = gap + (index % columns) * (tileWidth + gap);
+    const y = gap + Math.floor(index / columns) * (tileHeight + caption + gap);
+    const number = offset + index + 1;
+    ctx.save();
+    ctx.translate(x + (tileWidth - slide.size.width * scale) / 2, y + (tileHeight - slide.size.height * scale) / 2);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.rect(0, 0, slide.size.width, slide.size.height);
+    ctx.clip();
+    ctx.fillStyle = hex(slide.background, "F7F8FA");
+    ctx.fillRect(0, 0, slide.size.width, slide.size.height);
+    const painter = new Painter(ctx, deck, slide, resolve(options.cwd ?? process.cwd()), options.showFrames ?? false);
+    await painter.paintNodes(slide.nodes);
+    ctx.restore();
+    ctx.fillStyle = "#263247";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(`${String(number).padStart(2, "0")}    ${slide.id}`, x, y + tileHeight + 20, tileWidth);
+    slides.push({ number, id: slide.id, approximations: painter.approximations });
+  }
+  return {
+    width,
+    height,
+    page,
+    pages,
+    total: visible.length,
+    slides,
+    bytes: new Uint8Array(await canvas.toBuffer("png")),
+  };
+}

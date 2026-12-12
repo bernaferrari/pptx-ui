@@ -67,6 +67,7 @@ try {
       ]) {
         invariant(listing.includes(`package/docs/${file}`), `Missing installed agent guide ${file}.`);
       }
+      invariant(listing.includes("package/dist/authoring.json"), "Missing installed offline component index.");
       invariant(listing.includes("package/css-raw.d.ts"), "Packed CSS import declarations are missing.");
     }
     if (packageJson.name === "create-pptx-ui")
@@ -378,6 +379,19 @@ if ((await createLayoutEngine("static")).name !== "static-flex-alpha") throw new
   await run("npm", ["run", "check"], { cwd: starterDir });
   await run("npm", ["run", "build"], { cwd: starterDir });
   invariant((await stat(resolve(starterDir, "dist/deck.pptx"))).size > 0, "The packed Swiss starter did not export.");
+  for (const args of [
+    ["plan", "quarterly board review"],
+    ["component", "Kpi", "--detail", "full"],
+    ["review"],
+    ["preview", "--contact-sheet"],
+  ]) {
+    const response = await run("npm", ["exec", "--offline", "--", "pptx-ui", ...args, "--json"], { cwd: starterDir });
+    const payload = JSON.parse(response.stdout);
+    invariant(
+      payload.apiVersion === 1 && payload.type === args[0] && payload.data,
+      "Invalid packed CLI result for " + args[0],
+    );
+  }
   const guide = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide"], { cwd: consumerDirectory });
   invariant(guide.stdout.includes("pptx-ui guide authoring"), "The installed CLI bin did not print its guide.");
   const sample = await run("npm", ["exec", "--offline", "--", "pptx-ui", "guide", "components", "Kpi"], {

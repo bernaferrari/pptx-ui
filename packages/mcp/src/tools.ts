@@ -1,5 +1,5 @@
-import { readFile, realpath } from "node:fs/promises";
-import { relative, sep } from "node:path";
+import { readFile, realpath, writeFile, mkdir } from "node:fs/promises";
+import { dirname, relative, sep } from "node:path";
 import { guideTopics, isGuideTopic, readGuide } from "pptx-ui/guide";
 import {
   applyDeckPatch,
@@ -132,6 +132,82 @@ export class McpToolHost {
     try {
       if (!record(args)) input("Tool arguments must be an object.");
       switch (name) {
+        case "search_library": {
+          rejectUnknownArguments(args, ["query", "limit"]);
+          const { search } = await import("pptx-ui/guide");
+          const limit = args.limit ?? 8;
+          if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100)
+            input("limit must be an integer from 1 to 100.");
+          return ok({ ...search(string(args.query, "query"), limit) });
+        }
+        case "plan_deck": {
+          rejectUnknownArguments(args, ["query"]);
+          const { plan } = await import("pptx-ui/guide");
+          return ok({ ...plan(string(args.query, "query")) });
+        }
+        case "component_reference": {
+          rejectUnknownArguments(args, ["name", "detail"]);
+          const { component, listComponents } = await import("pptx-ui/guide");
+          const detail = optionalEnum(args.detail, "detail", ["brief", "compact", "full"] as const);
+          return ok({
+            ...(args.name === undefined ? listComponents(detail) : component(string(args.name, "name"), detail)),
+          });
+        }
+        case "read_template": {
+          rejectUnknownArguments(args, ["name"]);
+          const { templateSource, templateCatalog } = await import("create-pptx-ui");
+          return ok(
+            args.name === undefined
+              ? { templates: await templateCatalog() }
+              : { name: args.name, source: await templateSource(string(args.name, "name")) },
+          );
+        }
+        case "create_from_template": {
+          rejectUnknownArguments(args, ["name", "path"]);
+          const path = await this.workspace.resolve(args.path, "path", [".tsx"]);
+          const name = string(args.name, "name");
+          const { templateSource } = await import("create-pptx-ui");
+          const source = await templateSource(name);
+          if (await this.workspace.exists(path)) input("Choose a new .tsx path. This file already exists.");
+          await mkdir(dirname(path), { recursive: true });
+          await writeFile(path, source, { flag: "wx" });
+          return ok({ name, path: this.workspace.display(path), next: "Call open_deck with this path." });
+        }
+        case "doctor": {
+          rejectUnknownArguments(args, ["agentsOnly"]);
+          const { doctor } = await import("create-pptx-ui");
+          return ok({ ...(await doctor(this.workspace.root, optionalBoolean(args.agentsOnly, "agentsOnly"))) });
+        }
+        case "review_deck": {
+          rejectUnknownArguments(args, ["deck", "mode", "slideId", "nodeId", "layout", "text"]);
+          const deck = this.#deck(args);
+          const mode =
+            optionalEnum(args.mode, "mode", ["review", "audit", "explain", "suggest", "fix"] as const) ?? "review";
+          const { reviewDeck } = await import("pptx-ui/node");
+          return ok({
+            ...reviewDeck(await this.#compile(deck, this.#engines(args)), mode, {
+              source: fromDeckSpec(deck.document),
+              ...(args.slideId === undefined ? {} : { slide: string(args.slideId, "slideId") }),
+              ...(args.nodeId === undefined ? {} : { node: string(args.nodeId, "nodeId") }),
+            }),
+          });
+        }
+        case "contact_sheet": {
+          rejectUnknownArguments(args, ["deck", "page", "layout", "text", "showFrames"]);
+          const deck = this.#deck(args);
+          const page = args.page ?? 1;
+          if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
+            input("page must be a positive integer.");
+          const { renderContactSheet } = await import("./render-image/index.js");
+          const { bytes, ...info } = await renderContactSheet((await this.#compile(deck, this.#engines(args))).deck, {
+            page,
+            cwd: this.workspace.root,
+            showFrames: optionalBoolean(args.showFrames, "showFrames") ?? false,
+          });
+          return ok({ ...info, revision: deck.document.provenance.revision }, [
+            { type: "image", data: Buffer.from(bytes).toString("base64"), mimeType: "image/png" },
+          ]);
+        }
         case "read_guide":
           return await this.#readGuide(args);
         case "open_deck":

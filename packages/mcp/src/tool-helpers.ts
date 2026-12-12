@@ -1,4 +1,5 @@
 // Argument validation and deck inspection helpers shared by the MCP tool host.
+import { search } from "pptx-ui/guide";
 import type { DeckOperation, DeckSpec, Diagnostic, LayoutNode } from "@pptx-ui/core";
 import type { McpContent, McpToolResult } from "./tool-definitions.js";
 
@@ -10,11 +11,19 @@ export function ok(payload: Record<string, unknown>, extra: readonly McpContent[
 
 export function fail(error: unknown): McpToolResult {
   const message = error instanceof Error ? error.message : String(error);
-  return {
-    content: [{ type: "text", text: JSON.stringify({ error: message }) }],
-    structuredContent: { error: message },
-    isError: true,
-  };
+  const unknown = /^Unknown (component|template) "([^"]+)"/u.exec(message);
+  const code = unknown
+    ? "UNKNOWN_" + unknown[1]!.toUpperCase()
+    : error instanceof McpToolInputError
+      ? "INVALID_INPUT"
+      : "TOOL_FAILED";
+  const suggestions =
+    unknown && unknown[2]?.trim()
+      ? search(unknown[2], 8)
+          .results.filter((hit) => hit.kind === unknown[1])
+          .map((hit) => hit.name)
+      : [];
+  return { ...ok({ error: message, code, suggestions }), isError: true };
 }
 
 export function input(message: string): never {

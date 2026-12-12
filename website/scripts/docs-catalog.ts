@@ -46,7 +46,7 @@ const guides: Record<string, readonly [string, string?]> = {
   Compatibility: ["docs/COMPATIBILITY.md"],
 };
 
-function componentPages(): CatalogPage[] {
+export function componentPages(): CatalogPage[] {
   const file = join(root, "packages/pptx-ui/dist/index.d.ts");
   const exampleFile = join(root, "website", "docs-examples.tsx");
   const examples =

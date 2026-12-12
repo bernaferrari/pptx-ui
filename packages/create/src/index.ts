@@ -1,5 +1,14 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
+import { scaffoldInstructions } from "./agents.js";
+export {
+  doctor,
+  setupAgents,
+  type AgentSetupOptions,
+  type AgentSetupResult,
+  type DoctorCheck,
+  type DoctorResult,
+} from "./agents.js";
 
 export interface ScaffoldDeckProjectOptions {
   /** Project name written into the generated package.json. */
@@ -30,10 +39,27 @@ async function starters(): Promise<Record<string, Starter>> {
   return JSON.parse(await readFile(new URL("./starters.json", import.meta.url), "utf8"));
 }
 
+export async function templateCatalog(): Promise<{ name: string; description: string }[]> {
+  return Object.entries(await starters()).map(([name, { description }]) => ({ name, description }));
+}
+
+function templateName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/-template$/u, "");
+}
+
+export async function templateSource(name: string): Promise<string> {
+  const key = templateName(name);
+  const choices = await starters();
+  if (!Object.hasOwn(choices, key))
+    throw new Error(`Unknown template "${key}". Choose ${Object.keys(choices).join(", ")}.`);
+  return choices[key]!.source;
+}
+
 export async function listTemplates(): Promise<string> {
-  return Object.entries(await starters())
-    .map(([name, { description }]) => name.padEnd(14) + description)
-    .join("\n");
+  return (await templateCatalog()).map(({ name, description }) => name.padEnd(14) + description).join("\n");
 }
 
 const PPTX_UI_DEPENDENCIES = ["@pptx-ui/cli", "pptx-ui"] as const;
@@ -194,6 +220,8 @@ Open \`dist/deck.pptx\` in your presentation app. The HTML preview shares compil
 
 ## Authoring and edits
 
+Run \`${manager === "pnpm" ? "pnpm exec" : "npm exec --"} pptx-ui doctor\` to check this project. Use \`pptx-ui setup --agents --skill\` through the same local CLI to add or update the project instructions and skill. Use \`--dry-run\` to preview changes.
+
 Run \`${manager === "pnpm" ? "pnpm exec" : "npm exec --"} pptx-ui guide\` for the guide shipped with this installation. The editing topic shows how to change one value by ID and undo the change.
 `;
 }
@@ -218,17 +246,8 @@ async function isLocalPackageDirectory(directory: string): Promise<boolean> {
 export async function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): Promise<ScaffoldResult> {
   const root = resolve(options.directory);
   const workspace = options.workspace ?? (await isLocalPackageDirectory(root));
-  const template = options.template
-    ?.trim()
-    .toLowerCase()
-    .replace(/-template$/u, "");
-  let source = deckSource(options.name);
-  if (template !== undefined) {
-    const choices = await starters();
-    if (!Object.hasOwn(choices, template))
-      throw new Error(`Unknown template "${template}". Choose ${Object.keys(choices).join(", ")}.`);
-    source = choices[template]!.source;
-  }
+  const template = options.template === undefined ? undefined : templateName(options.template);
+  const source = options.template === undefined ? deckSource(options.name) : await templateSource(options.template);
   const files: Array<[string, string]> = [
     [resolve(root, "package.json"), await packageJsonSource(options.name, workspace)],
     [resolve(root, "deck.tsx"), source],
@@ -253,13 +272,8 @@ export async function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): 
   }
   const written = files.map(([path]) => path);
   const instructions = resolve(root, "AGENTS.md");
-  const instructionsText = await readFile(new URL("../templates/AGENTS.md", import.meta.url), "utf8");
   try {
-    await writeFile(
-      instructions,
-      workspace ? instructionsText.replaceAll("npm exec --", "pnpm exec") : instructionsText,
-      { flag: "wx" },
-    );
+    await writeFile(instructions, await scaffoldInstructions(workspace), { flag: "wx" });
     written.push(instructions);
   } catch (error) {
     // Existing project instructions can describe additional decks and workflows.

@@ -3,6 +3,14 @@ import { guideTopics } from "pptx-ui/guide";
 import { deckHandle, elementDefs, layoutEngine, operationSchema, textEngine } from "./schemas.js";
 
 export type McpToolName =
+  | "search_library"
+  | "plan_deck"
+  | "component_reference"
+  | "create_from_template"
+  | "read_template"
+  | "doctor"
+  | "review_deck"
+  | "contact_sheet"
   | "read_guide"
   | "open_deck"
   | "inspect_deck"
@@ -53,6 +61,23 @@ export function annotations(
     destructiveHint: destructive,
     idempotentHint: idempotent,
     openWorldHint: false,
+  };
+}
+
+const phrase = { type: "string", minLength: 1 };
+function referenceTool(
+  name: McpToolName,
+  title: string,
+  description: string,
+  properties: Record<string, unknown>,
+  required: string[] = [],
+): McpToolDefinition {
+  return {
+    name,
+    title,
+    description,
+    inputSchema: { type: "object", additionalProperties: false, properties, required },
+    annotations: annotations(title, true),
   };
 }
 
@@ -218,6 +243,81 @@ export const TOOLS: readonly McpToolDefinition[] = Object.freeze([
     },
     annotations: annotations("Export an editable PowerPoint", false, true, true),
   },
+  referenceTool(
+    "search_library",
+    "Search the library",
+    "Rank installed components, templates, guides and themes by a short description of what you want to show.",
+    { query: phrase, limit: { type: "integer", minimum: 1, maximum: 100 } },
+    ["query"],
+  ),
+  referenceTool(
+    "plan_deck",
+    "Plan a deck",
+    "Turn a brief into a starting template, slide outline and authoring checks without writing files.",
+    { query: phrase },
+    ["query"],
+  ),
+  referenceTool(
+    "component_reference",
+    "Read a component reference",
+    "Get typed props, constraints and examples. Omit name for the catalog.",
+    { name: phrase, detail: { type: "string", enum: ["brief", "compact", "full"] } },
+  ),
+  referenceTool(
+    "read_template",
+    "Read a template",
+    "List installed templates or request a complete editable TSX source by name.",
+    { name: phrase },
+  ),
+  {
+    name: "create_from_template",
+    title: "Create a deck from a template",
+    description:
+      "Copy a bundled template into a new workspace .tsx file. Never replaces an existing file. Use open_deck on the returned path.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        name: phrase,
+        path: { type: "string", description: "New workspace-relative TSX file, e.g. deck.tsx" },
+      },
+      required: ["name", "path"],
+    },
+    annotations: annotations("Create a deck from a template", false),
+  },
+  referenceTool(
+    "doctor",
+    "Check project setup",
+    "Check the workspace and agent instructions without installing anything.",
+    { agentsOnly: { type: "boolean" } },
+  ),
+  referenceTool(
+    "review_deck",
+    "Review a deck",
+    "Review design, audit accessibility and compatibility, explain layout or suggest improvements. Mode fix returns proposed revision-checked patches without applying edits.",
+    {
+      deck: deckHandle,
+      mode: { type: "string", enum: ["review", "audit", "explain", "suggest", "fix"] },
+      slideId: phrase,
+      nodeId: phrase,
+      text: textEngine,
+      layout: layoutEngine,
+    },
+    ["deck"],
+  ),
+  referenceTool(
+    "contact_sheet",
+    "Preview visible slides",
+    "Inspect up to twelve labeled slides at once. Request further pages by number. Use render_slide for details.",
+    {
+      deck: deckHandle,
+      page: { type: "integer", minimum: 1 },
+      showFrames: { type: "boolean" },
+      text: textEngine,
+      layout: layoutEngine,
+    },
+    ["deck"],
+  ),
 ] satisfies McpToolDefinition[]);
 
 export function listMcpTools(): readonly McpToolDefinition[] {

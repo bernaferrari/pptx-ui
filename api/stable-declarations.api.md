@@ -2179,9 +2179,46 @@ export declare function resolveEdges(value: EdgeValue | undefined): ResolvedEdge
 export declare function toInches(pointsValue: number): number;
 ```
 
+## `packages/create/dist/agents.d.ts`
+
+```ts
+export interface AgentSetupOptions {
+    agents?: boolean;
+    skill?: boolean;
+    remove?: boolean;
+    dryRun?: boolean;
+    user?: boolean;
+}
+export interface AgentSetupResult {
+    root: string;
+    version: string;
+    dryRun: boolean;
+    files: {
+        path: string;
+        action: "create" | "update" | "remove" | "unchanged";
+    }[];
+}
+export interface DoctorCheck {
+    id: string;
+    status: "ok" | "warning" | "error";
+    message: string;
+    fix?: string;
+}
+export interface DoctorResult {
+    root: string;
+    version: string;
+    ok: boolean;
+    checks: DoctorCheck[];
+}
+export declare function scaffoldInstructions(workspace: boolean): Promise<string>;
+export declare function setupAgents(root: string, options?: AgentSetupOptions): Promise<AgentSetupResult>;
+export declare function doctor(root: string, agentsOnly?: boolean): Promise<DoctorResult>;
+```
+
 ## `packages/create/dist/index.d.ts`
 
 ```ts
+export { doctor, setupAgents, type AgentSetupOptions, type AgentSetupResult, type DoctorCheck, type DoctorResult, } from "./agents.js";
 export interface ScaffoldDeckProjectOptions {
     readonly name: string;
     readonly directory: string;
@@ -2193,6 +2230,11 @@ export interface ScaffoldResult {
     readonly files: readonly string[];
     readonly nextSteps: string;
 }
+export declare function templateCatalog(): Promise<{
+    name: string;
+    description: string;
+}[]>;
+export declare function templateSource(name: string): Promise<string>;
 export declare function listTemplates(): Promise<string>;
 export declare function scaffoldDeckProject(options: ScaffoldDeckProjectOptions): Promise<ScaffoldResult>;
 ```
@@ -2210,7 +2252,7 @@ export { Workspace } from "./workspace.js";
 ```ts
 import { McpToolHost, type McpToolHostOptions } from "./tools.js";
 export declare const SUPPORTED_PROTOCOL_VERSIONS: readonly string[];
-export declare const MCP_SERVER_VERSION = "0.0.0-alpha.3";
+export declare const MCP_SERVER_VERSION: string;
 type JsonRpcResponse = Record<string, unknown>;
 export interface McpServer {
     handle(message: unknown): Promise<JsonRpcResponse | JsonRpcResponse[] | undefined>;
@@ -2232,7 +2274,7 @@ export {};
 ## `packages/mcp/dist/tool-definitions.d.ts`
 
 ```ts
-export type McpToolName = "read_guide" | "open_deck" | "inspect_deck" | "check_deck" | "edit_deck" | "undo_edit" | "render_slide" | "save_deck" | "export_deck";
+export type McpToolName = "search_library" | "plan_deck" | "component_reference" | "create_from_template" | "read_template" | "doctor" | "review_deck" | "contact_sheet" | "read_guide" | "open_deck" | "inspect_deck" | "check_deck" | "edit_deck" | "undo_edit" | "render_slide" | "save_deck" | "export_deck";
 export type McpContent = {
     readonly type: "text";
     readonly text: string;
@@ -2433,6 +2475,87 @@ declare module "*.avif" {
   const src: string;
   export default src;
 }
+```
+
+## `packages/pptx-ui/dist/authoring.d.ts`
+
+```ts
+export type AuthoringDetail = "brief" | "compact" | "full";
+interface Prop {
+    type: string;
+    required: boolean;
+    description?: string;
+    typeDescription?: string;
+}
+export type AuthoringBudget = Record<string, {
+    min?: number;
+    max?: number;
+    maxCharacters?: number;
+    maxWords?: number;
+    maxLines?: number;
+}>;
+interface Summary {
+    name: string;
+    description: string;
+    command: string;
+}
+export interface ComponentReference extends Summary {
+    intent: string;
+    required: string[];
+    props?: Record<string, Prop>;
+    budget?: AuthoringBudget;
+    constraints?: string[];
+    alternatives?: string[];
+    import?: string;
+    exportBehavior?: string;
+    example?: string;
+    source?: string;
+}
+interface Resource extends Summary {
+    kind: "component" | "template" | "theme" | "guide";
+    keywords: string;
+}
+export interface AuthoringCatalog {
+    components: ComponentReference[];
+    resources: Resource[];
+}
+export declare function component(name: string, detail?: AuthoringDetail): ComponentReference;
+export declare function listComponents(detail?: AuthoringDetail): {
+    total: number;
+    components: ComponentReference[];
+};
+export declare function search(query: string, limit?: number): {
+    query: string;
+    total: number;
+    results: {
+        kind: "component" | "guide" | "template" | "theme";
+        name: string;
+        description: string;
+        command: string;
+    }[];
+};
+export declare function plan(query: string): {
+    query: string;
+    template: {
+        kind: "component" | "guide" | "template" | "theme";
+        name: string;
+        description: string;
+        command: string;
+    };
+    slides: {
+        id: string;
+        intent: string;
+        component: string;
+        placement: string;
+        required: string[];
+        budget: AuthoringBudget | undefined;
+        alternatives: string[] | undefined;
+        constraints: string[] | undefined;
+        command: string;
+    }[];
+    checks: string[];
+};
+export {};
 ```
 
 ## `packages/pptx-ui/dist/components-react.d.ts`
@@ -3207,6 +3330,103 @@ export declare function createBrandTheme(options: BrandThemeOptions): Theme;
 export declare function themeContrastSummary(theme: Theme): Record<string, number>;
 ```
 
+## `packages/pptx-ui/dist/deck-review.d.ts`
+
+```ts
+import { type CompileResult, type DeckPatch, type Diagnostic, type LayoutNode, type RawElement, type SlideAccessibility } from "@pptx-ui/core";
+export type DeckReviewMode = "review" | "audit" | "explain" | "suggest" | "fix";
+export interface DeckReviewOptions {
+    slide?: string;
+    node?: string;
+    source?: RawElement;
+}
+export interface DeckReviewFinding {
+    category: "hierarchy" | "density" | "typography" | "consistency" | "accessibility" | "compatibility" | "editability" | "layout";
+    code: string;
+    severity: Diagnostic["severity"];
+    message: string;
+    suggestion: string;
+    slideId?: string;
+    nodeId?: string;
+}
+declare function explainNode(node: LayoutNode): {
+    id: string;
+    type: "box" | "chart" | "connector" | "group" | "image" | "item" | "line" | "list" | "shape" | "span" | "table" | "text";
+    role: string | undefined;
+    frame: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    typography?: {
+        font: string;
+        size: number;
+        weight: number;
+        lines: number;
+        overflowed: boolean;
+        truncated: boolean;
+    };
+    image?: {
+        decorative: boolean;
+        hasAlt: boolean;
+        exportAs: "native" | "safe-raster";
+    };
+    chart?: {
+        kind: "area" | "bar" | "doughnut" | "line" | "pie" | "scatter";
+        series: number;
+        categories: number;
+    };
+    table?: {
+        rows: number;
+        columns: number;
+        header: boolean;
+    };
+};
+export interface DeckReviewSlide extends Omit<SlideAccessibility, "title" | "slideId"> {
+    id: string;
+    wordCount: number;
+    nodeCount: number;
+    editable: {
+        text: number;
+        tables: number;
+        charts: number;
+    };
+    fonts: string[];
+    sizes: number[];
+    nodes?: ReturnType<typeof explainNode>[];
+}
+export interface DeckReview {
+    format: "pptx-ui/deck-review/v1";
+    mode: DeckReviewMode;
+    deckId: string;
+    revision: string;
+    profile: CompileResult["deck"]["compatibility"];
+    viewerTargets: readonly string[];
+    viewerVerification: "unverified";
+    summary: {
+        slideCount: number;
+        nodeCount: number;
+        wordCount: number;
+        errors: number;
+        warnings: number;
+        info: number;
+    };
+    slides: DeckReviewSlide[];
+    findings: DeckReviewFinding[];
+    suggestions?: {
+        action: string;
+        code: string;
+        slideId?: string;
+        nodeId?: string;
+    }[];
+    patches: DeckPatch[];
+    fixNote?: string;
+}
+export declare function reviewDeck(compiled: CompileResult, mode: DeckReviewMode, options?: DeckReviewOptions): DeckReview;
+export {};
+```
+
 ## `packages/pptx-ui/dist/export/index.d.ts`
 
 ```ts
@@ -3258,7 +3478,7 @@ export type GuideTopic = keyof typeof guideFiles;
 export declare const guideTopics: readonly ("authoring" | "capabilities" | "components" | "editing" | "example" | "illustration" | "index" | "theming" | "typography")[];
 export declare function isGuideTopic(topic: unknown): topic is GuideTopic;
 export declare function readGuide(topic?: GuideTopic, component?: string): Promise<string>;
-export {};
+export { search, plan, component, listComponents, type AuthoringDetail } from "./authoring.js";
 ```
 
 ## `packages/pptx-ui/dist/index.d.ts`
@@ -3327,6 +3547,7 @@ export declare function checkImageContrast(result: CompileResult, options?: {
     readonly strict?: boolean;
     readonly remoteImages?: RemoteImagePolicy;
 }): Promise<CompileResult>;
+export * from "./deck-review.js";
 ```
 
 ## `packages/pptx-ui/dist/options.d.ts`

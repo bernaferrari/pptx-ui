@@ -138,3 +138,4 @@ export async function checkImageContrast(
     readImagePixels(src, options.cwd, sourceOptions(src)),
   );
 }
+export * from "./deck-review.js";

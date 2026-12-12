@@ -2,6 +2,9 @@
 
 > Build editable PowerPoint slides from semantic React or JSX. This guide ships with the installed package.
 
+- Start with `pptx-ui plan "quarterly board review"` for a suggested outline, or `pptx-ui search "change over time"` for individual parts. Use `pptx-ui component Kpi --detail full` to check supported props, constraints, export behavior and source.
+- Run `pptx-ui manifest --json` for commands, arguments and tool schemas. Use `--json` on one-shot commands to read structured results. Check the project with `pptx-ui doctor`.
+- Run `pptx-ui review`, `pptx-ui audit` and `pptx-ui preview --contact-sheet`. Inspect individual slides using their IDs. `pptx-ui explain --node <id>` shows measured layout. `pptx-ui fix --dry-run` only proposes changes. Keep the inverse of any patch you apply.
 - Run `pptx-ui guide components` to find a component by purpose. Run `pptx-ui guide components Kpi` for a complete TSX deck. With MCP, call `read_guide` with `{"topic":"components","component":"Kpi"}`. Omit `component` to browse.
 - Run `pptx-ui add --list` for templates and themes you can copy into a project.
 - [Style slide text](./typography.md) shows the seven built-in roles, custom brand styles, font measurement and overflow. Run `pptx-ui guide typography`.
@@ -17,6 +20,8 @@ In a scaffolded project, start with `deck.tsx`. Run the installed CLI with `npm 
 For an application download, call `render(deck)` or `toPptx(deck)` from `pptx-ui` for editable `.pptx` bytes, `render(deck, { html: true })` / `toHtml(deck)` for a standalone HTML preview, or `toPptxResponse(deck, { filename: "review.pptx" })` for a ready-to-return Web `Response`. All work in Node, server routes and the browser. `pptx-ui/export` offers `renderToPptx` for plain functions and DeckSpec when you also need diagnostics and the media type (see `examples/weekly-report.mjs`). React, Vue, Angular and Solid clients can link to that route.
 
 ## Starting with MCP
+
+For a new deck use `plan_deck`, `search_library`, `component_reference` and `read_template`. To start with editable source, call `create_from_template` with `{"name":"executive","path":"deck.tsx"}`. It only creates new files. Open the returned path with `open_deck`. Review with `review_deck` and `contact_sheet`, then inspect individual slides with `render_slide`.
 
 Run `pptx-ui mcp` from the deck project. The server can only read and write files inside that directory. Its tools work on open decks by handle, so you never resend the whole document:
 

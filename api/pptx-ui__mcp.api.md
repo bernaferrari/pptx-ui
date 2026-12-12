@@ -52,6 +52,8 @@ Tier: experimental
 
 | Export | Kind |
 | --- | --- |
+| `ContactSheet` | interface |
+| `renderContactSheet` | function |
 | `renderSlideImage` | function |
 | `RenderSlideImageOptions` | interface |
 | `SlideImage` | interface |

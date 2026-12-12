@@ -40,3 +40,5 @@ export async function readGuide(topic: GuideTopic = "index", component?: string)
   if (component !== undefined) throw new Error("Use the components topic to request an example by name.");
   return readFile(new URL(`../docs/${guideFiles[topic]}`, import.meta.url), "utf8");
 }
+
+export { search, plan, component, listComponents, type AuthoringDetail } from "./authoring.js";

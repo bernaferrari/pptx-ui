@@ -3,6 +3,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { flagDefinitions, usage, commandSpecs } from "./commands.js";
 
 const { version: CLI_VERSION } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -15,36 +16,15 @@ interface ParsedArgs {
 }
 
 function parse(argv: readonly string[]): ParsedArgs {
-  const [command, ...rest] = argv;
-  if (command === "--help" || command === "-h") return { command: "help", positional: [], flags: new Map() };
-  if (command === "--version" || command === "-v") return { command: "version", positional: [], flags: new Map() };
+  const [command, ...rest] = argv[0] === "--json" ? [argv[1] ?? "help", "--json", ...argv.slice(2)] : argv;
+  if (command === "--help" || command === "-h")
+    return { command: "help", positional: [], flags: new Map(rest.includes("--json") ? [["json", true]] : []) };
+  if (command === "--version" || command === "-v")
+    return { command: "version", positional: [], flags: new Map(rest.includes("--json") ? [["json", true]] : []) };
   const { values, positionals } = parseArgs({
     args: rest,
     allowPositionals: true,
-    options: {
-      help: { type: "boolean", short: "h" },
-      template: { type: "string" },
-      list: { type: "boolean" },
-      verbose: { type: "boolean" },
-      strict: { type: "boolean" },
-      "allow-errors": { type: "boolean" },
-      frames: { type: "boolean" },
-      force: { type: "boolean" },
-      overwrite: { type: "boolean" },
-      "dry-run": { type: "boolean" },
-      out: { type: "string" },
-      name: { type: "string" },
-      layout: { type: "string" },
-      text: { type: "string" },
-      port: { type: "string" },
-      host: { type: "string" },
-      cwd: { type: "string" },
-      "allow-image-host": { type: "string" },
-      precision: { type: "string" },
-      tolerance: { type: "string" },
-      registry: { type: "string" },
-      root: { type: "string" },
-    },
+    options: flagDefinitions,
   });
   const flags = new Map<string, string | boolean>();
   for (const [name, value] of Object.entries(values)) {
@@ -85,7 +65,7 @@ function numberFlag(
 ): number {
   const raw = stringFlag(args, name);
   if (raw === undefined) return fallback;
-  const value = options.integer ? Number.parseInt(raw, 10) : Number.parseFloat(raw);
+  const value = raw.trim() ? Number(raw) : NaN;
   if (!Number.isFinite(value) || (options.integer && !Number.isInteger(value))) {
     throw new Error(`--${name} must be ${options.integer ? "an integer" : "a number"}. Received: ${raw}`);
   }
@@ -95,26 +75,11 @@ function numberFlag(
   return value;
 }
 
-const usage = [
-  "preview [deck.tsx] [--port 4141] [--host 127.0.0.1] [--layout static|yoga] [--text skia|heuristic] [--cwd <asset-root>]",
-  "dev [deck.tsx]     (alias of preview)",
-  "build [deck.tsx] [--out <directory>] [--name deck] [--layout static|yoga] [--text skia|heuristic] [--allow-errors] [--frames] [--cwd <asset-root>] [--allow-image-host <host,...>]",
-  "lint [deck.tsx] [--layout static|yoga] [--text skia|heuristic] [--allow-image-host <host,...>]",
-  "inspect <deck.manifest.json>",
-  "source <deck.tsx> [--out deckspec.json]    Export the canonical DeckSpec",
-  "patch <deckspec.json> <patch.json>    Print the revised document and inverse as JSON",
-  "guide [components|authoring|editing|theming|typography|example|illustration|capabilities]    Read the installed agent guide",
-  "guide components [name]    List components or print a TSX deck",
-  "add --list    List source templates and themes",
-  "snapshot <deck.tsx> --out <deck.layout.json> [--precision 2]",
-  "diff <before.layout.json> <after.layout.json> [--tolerance 0.5]",
-  "add <item> [--registry registry/registry.json] [--root .] [--overwrite] [--dry-run]",
-  "registry validate <registry.json>",
-  "init [directory] [--template <name>] [--force]",
-  "init --list    Browse the bundled deck templates",
-  "mcp",
-];
-
+let jsonMode = process.argv.slice(2).includes("--json");
+function output(type: string, data: unknown, plain?: string): void {
+  if (jsonMode) console.log(JSON.stringify({ apiVersion: 1, type, data }));
+  else console.log(plain ?? JSON.stringify(data, null, 2));
+}
 function help(command?: string): void {
   const selected = usage.filter(
     (line) => !command || line.split(" ")[0] === command || (command === "dev" && line.startsWith("preview ")),
@@ -138,7 +103,9 @@ function help(command?: string): void {
       "  -h, --help       Show help for a command",
       "  -v, --version    Print the CLI version",
       "  --verbose        Include stack traces on failure",
+      "  --json           Return a versioned response for one-shot commands",
     );
+  if (jsonMode) return output("help", { lines });
   console.log(lines.join("\n"));
 }
 
@@ -156,17 +123,228 @@ async function deckPath(args: ParsedArgs): Promise<string> {
   return "deck.tsx";
 }
 
+async function authoring(args: ParsedArgs): Promise<boolean> {
+  const command = args.command!;
+  const flag = (key: string) => args.flags.has(key);
+  const value = (key: string) => stringFlag(args, key);
+  const [first] = args.positional;
+  const show = (data: unknown, plain?: string) => {
+    output(command, data, plain);
+    return true;
+  };
+  if (command === "search" || command === "plan") {
+    const query = args.positional.join(" ").trim();
+    if (!query) throw new Error(`Describe the task. Try pptx-ui ${command} "quarterly board review".`);
+    const { search, plan } = await import("pptx-ui/guide");
+    if (command === "search") {
+      const result = search(query, numberFlag(args, "limit", 8, { integer: true, minimum: 1 }));
+      return show(
+        result,
+        result.results.map((r) => `${r.name} (${r.kind})  ${r.description}\n  ${r.command}`).join("\n\n") ||
+          "No matches. Try a shorter phrase or pptx-ui component --list.",
+      );
+    }
+    const result = plan(query);
+    return show(
+      result,
+      [
+        result.template.command,
+        "",
+        ...result.slides.map((s, i) => `${i + 1}. ${s.component}  ${s.intent}`),
+        "",
+        ...result.checks,
+      ].join("\n"),
+    );
+  }
+  if (command === "template" || command === "component") {
+    if (args.positional.length > 1 || (first && flag("list")))
+      throw new Error(`Usage: pptx-ui ${command} [name] or --list`);
+    if (command === "template") {
+      const { templateCatalog, templateSource } = await import("create-pptx-ui");
+      if (first) {
+        const source = await templateSource(first);
+        return show({ name: first, source }, source.trimEnd());
+      }
+      const templates = await templateCatalog();
+      return show({ templates }, templates.map((t) => t.name.padEnd(14) + t.description).join("\n"));
+    }
+    const { component, listComponents } = await import("pptx-ui/guide");
+    const detail = enumFlag(args, "detail", ["brief", "compact", "full"] as const);
+    if (!first) {
+      const list = listComponents(detail);
+      return show(
+        list,
+        !detail || detail === "brief"
+          ? list.components.map((c) => c.name.padEnd(24) + c.description).join("\n")
+          : undefined,
+      );
+    }
+    const item = component(first, detail);
+    return show(
+      item,
+      [
+        item.description,
+        item.import ?? `import { ${item.name} } from "pptx-ui";`,
+        item.exportBehavior,
+        item.required.length ? "Required props  " + item.required.join(", ") : "",
+        ...Object.entries(item.props ?? {}).map(
+          ([name, prop]) =>
+            `  ${name}${prop.required ? "" : "?"}  ${prop.type}${prop.description ? "  " + prop.description : ""}`,
+        ),
+        ...(item.constraints ?? []),
+        item.budget ? "Content budget  " + JSON.stringify(item.budget) : "",
+        item.alternatives?.length ? "See also  " + item.alternatives.join(", ") : "",
+        item.source ?? item.example ?? "",
+        item.command,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+  if (command === "doctor") {
+    if (args.positional.length > 1 || (first && first !== "agents")) throw new Error("Usage: pptx-ui doctor [agents]");
+    const { doctor } = await import("create-pptx-ui");
+    const result = await doctor(resolve(value("root") ?? "."), first === "agents");
+    if (!result.ok) process.exitCode = 1;
+    return show(
+      result,
+      result.checks.map((c) => `[${c.status}] ${c.message}${c.fix ? "\n  " + c.fix : ""}`).join("\n"),
+    );
+  }
+  // A template and a destination explicitly request a new deck with agent files.
+  if (
+    command === "init" &&
+    first &&
+    flag("template") &&
+    (flag("agents") || flag("skill")) &&
+    !["dry-run", "user", "remove", "list"].some(flag)
+  )
+    return false;
+  if (command === "setup" || (command === "init" && ["agents", "skill", "user", "remove", "dry-run"].some(flag))) {
+    if (
+      args.positional.length > 1 ||
+      (command === "setup" && first) ||
+      flag("force") ||
+      flag("list") ||
+      flag("template") ||
+      (flag("user") && (first || value("root")))
+    )
+      throw new Error("Choose one setup location. Use pptx-ui setup --root <directory> or --user.");
+    if (command === "init" && !flag("agents") && !flag("skill"))
+      throw new Error("Use pptx-ui setup --dry-run to preview instruction changes.");
+    const { setupAgents } = await import("create-pptx-ui");
+    const result = await setupAgents(resolve(value("root") ?? first ?? "."), {
+      ...(flag("agents") ? { agents: true } : {}),
+      ...(flag("skill") ? { skill: true } : {}),
+      dryRun: flag("dry-run"),
+      user: flag("user"),
+      remove: flag("remove"),
+    });
+    return show(
+      result,
+      [result.dryRun ? "Dry run" : result.root, ...result.files.map((f) => f.action.padEnd(12) + f.path)].join("\n"),
+    );
+  }
+  const sheet = (command === "preview" || command === "dev") && flag("contact-sheet");
+  if (sheet && ["host", "port", "strict"].some(flag))
+    throw new Error("Server options cannot be combined with --contact-sheet.");
+  if (!sheet && ["dev", "preview"].includes(command) && (flag("page") || flag("out") || flag("frames")))
+    throw new Error("Use --contact-sheet for a PNG preview.");
+  if (
+    !sheet &&
+    command !== "review" &&
+    command !== "suggest" &&
+    command !== "audit" &&
+    command !== "explain" &&
+    command !== "fix"
+  )
+    return false;
+  if (command === "fix" && !flag("dry-run"))
+    throw new Error("Use pptx-ui fix --dry-run to propose semantic patches without changing source.");
+  const path = await deckPath(args);
+  const { loadDeckModule } = await import("./source-loader.js");
+  const { compilePresentation } = await import("pptx-ui");
+  const source = await loadDeckModule(path);
+  const cwd = resolve(value("cwd") ?? dirname(path));
+  const compiled = await compilePresentation(source, {
+    cwd,
+    layout: enumFlag(args, "layout", ["static", "yoga"] as const) ?? "yoga",
+    text: enumFlag(args, "text", ["skia", "heuristic"] as const) ?? "skia",
+  });
+  if (sheet) {
+    const { renderContactSheet } = await import("@pptx-ui/mcp/render-image");
+    const page = numberFlag(args, "page", 1, { minimum: 1, integer: true });
+    const target = resolve(value("out") ?? `dist/contact-sheet${page === 1 ? "" : "-" + page}.png`);
+    if (!target.toLowerCase().endsWith(".png")) throw new Error("Contact sheets require a .png output path.");
+    const { bytes, ...meta } = await renderContactSheet(compiled.deck, { cwd, page, showFrames: flag("frames") });
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+    const approximations = meta.slides.flatMap((s) => s.approximations.map((a) => `${s.id}/${a.nodeId}  ${a.reason}`));
+    return show(
+      { ...meta, path: target, diagnostics: compiled.diagnostics },
+      [`${target}  Page ${page} of ${meta.pages} · ${meta.total} visible slides`, ...approximations].join("\n"),
+    );
+  }
+  const { reviewDeck } = await import("pptx-ui/node");
+  const slide = value("slide"),
+    node = value("node");
+  const report = reviewDeck(compiled, command as import("pptx-ui/node").DeckReviewMode, {
+    source,
+    ...(slide ? { slide } : {}),
+    ...(node ? { node } : {}),
+  });
+  return show(
+    report,
+    command === "fix" || command === "explain" || command === "audit"
+      ? undefined
+      : [
+          `${report.summary.slideCount} slides · ${report.summary.errors} errors · ${report.summary.warnings} warnings`,
+          ...report.findings.map(
+            (f) =>
+              `[${f.code}] ${f.slideId ?? "deck"}${f.nodeId ? "/" + f.nodeId : ""}  ${f.message}\n  ${f.suggestion}`,
+          ),
+        ].join("\n"),
+  );
+}
+
 async function main(): Promise<void> {
   const args = parse(process.argv.slice(2));
+  jsonMode = args.flags.delete("json");
   if (!args.command || args.flags.has("help") || args.command === "help") {
     help(args.command === "help" ? args.positional[0] : args.command);
     return;
   }
   if (args.flags.has("template") && args.command !== "init")
     throw new Error("Use --template with pptx-ui init <directory>.");
-  if (args.flags.has("list") && args.command !== "init" && args.command !== "add")
-    throw new Error("Use pptx-ui init --list or pptx-ui add --list.");
+  const spec = commandSpecs().find((c) => c.name === args.command);
+  if (!spec) throw new Error(`Unknown command "${args.command}". Run pptx-ui --help to see all commands.`);
+
+  for (const key of args.flags.keys())
+    if (!spec.flags.includes(key))
+      throw new Error(`Unexpected --${key} for ${args.command}. Run pptx-ui ${args.command} --help.`);
+  if (
+    jsonMode &&
+    (args.command === "mcp" || (["preview", "dev"].includes(args.command) && !args.flags.has("contact-sheet")))
+  )
+    throw new Error("Use --json with a one-shot command. For a preview use --contact-sheet.");
+  if (await authoring(args)) return;
+  if (args.command === "manifest") {
+    const { listMcpTools } = await import("@pptx-ui/mcp");
+    const manifest = {
+      version: CLI_VERSION,
+      commands: commandSpecs(),
+      tools: listMcpTools().map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      })),
+      envelope: { success: ["apiVersion", "type", "data"], failure: ["apiVersion", "error", "code", "suggestions"] },
+      exitCodes: { 0: "success", 1: "error or failed check", 2: "layout differences" },
+    };
+    return output("manifest", manifest);
+  }
   if (args.command === "version") {
+    if (jsonMode) return output("version", { version: CLI_VERSION });
     console.log(CLI_VERSION);
     return;
   }
@@ -177,7 +355,13 @@ async function main(): Promise<void> {
     if (args.positional.length > (topic === "components" ? 2 : 1) || !isGuideTopic(topic)) {
       throw new Error(`Usage: pptx-ui guide [${guideTopics.join("|")}]`);
     }
-    process.stdout.write(await readGuide(topic, component));
+    const content = await readGuide(topic, component);
+    if (jsonMode)
+      return output(
+        "guide",
+        topic === "capabilities" ? { topic, catalog: JSON.parse(content) } : { topic, text: content },
+      );
+    process.stdout.write(content);
     return;
   }
 
@@ -194,6 +378,7 @@ async function main(): Promise<void> {
       throw new Error("Set patch.baseRevision to the revision from the inspected DeckSpec.");
     }
     const { document, inverse } = applyDeckPatch(spec, patch);
+    if (jsonMode) return output("patch", { document, inverse });
     process.stdout.write(JSON.stringify({ document, inverse }, null, 2) + "\n");
     return;
   }
@@ -209,10 +394,12 @@ async function main(): Promise<void> {
     const { loadDeckModule } = await import("./source-loader.js");
     const { toDeckSpec } = await import("@pptx-ui/core");
     const json = JSON.stringify(toDeckSpec(await loadDeckModule(path)), null, 2) + "\n";
+    if (out === undefined && jsonMode) return output("source", JSON.parse(json));
     if (out === undefined) process.stdout.write(json);
     else {
       await mkdir(dirname(resolve(out)), { recursive: true });
       await writeFile(out, json, "utf8");
+      if (jsonMode) return output("source", { path: out });
     }
     return;
   }
@@ -300,12 +487,17 @@ async function main(): Promise<void> {
       });
     } catch (error) {
       if (!(error instanceof DeckBuildError)) throw error;
+      if (jsonMode) throw error;
       printDiagnostics(error.compile);
       console.error(
         `Build stopped on errors; no .pptx was written.\nHTML: ${error.htmlPath}\nDiagnostics: ${error.diagnosticsPath}\nFix the errors, or pass --allow-errors to write the .pptx anyway.`,
       );
       process.exitCode = 1;
       return;
+    }
+    if (jsonMode) {
+      const { compile, ...paths } = result;
+      return output("build", { ...paths, stats: compile.stats, diagnostics: compile.diagnostics });
     }
     printDiagnostics(result.compile);
     console.log(
@@ -324,7 +516,8 @@ async function main(): Promise<void> {
       ...(layout === undefined ? {} : { layout }),
       ...(text === undefined ? {} : { text }),
     });
-    printDiagnostics(result);
+    if (!jsonMode) printDiagnostics(result);
+    else output("lint", { stats: result.stats, diagnostics: result.diagnostics });
     if (result.diagnostics.some((diagnostic) => diagnostic.severity === "error")) process.exitCode = 1;
     return;
   }
@@ -332,8 +525,7 @@ async function main(): Promise<void> {
   if (args.command === "inspect") {
     const path = args.positional[0];
     if (!path) throw new Error("inspect requires <deck.manifest.json>.");
-    console.log(JSON.stringify(await inspectManifest(path), null, 2));
-    return;
+    return output("inspect", await inspectManifest(path));
   }
 
   if (args.command === "snapshot") {
@@ -348,6 +540,7 @@ async function main(): Promise<void> {
       ...(text === undefined ? {} : { text }),
       precision,
     });
+    if (jsonMode) return output("snapshot", { outputPath, slides: snapshot.slides.length });
     console.log(`${snapshot.slides.length} slides → ${outputPath}`);
     return;
   }
@@ -358,6 +551,10 @@ async function main(): Promise<void> {
     if (!beforePath || !afterPath) throw new Error("diff requires <before.layout.json> <after.layout.json>.");
     const tolerance = numberFlag(args, "tolerance", 0.5, { minimum: 0 });
     const differences = await diffSnapshotFiles(beforePath, afterPath, tolerance);
+    if (jsonMode) {
+      if (differences.length) process.exitCode = 2;
+      return output("diff", { differences });
+    }
     for (const difference of differences)
       console.log(
         `${difference.kind.padEnd(20)} ${difference.slideId ?? "deck"}${difference.nodeId ? `/${difference.nodeId}` : ""} · ${difference.message}`,
@@ -373,6 +570,7 @@ async function main(): Promise<void> {
       if (itemName) throw new Error("Use pptx-ui add --list without an item name.");
       const { loadRegistryIndex } = await import("./registry/index.js");
       const registry = await loadRegistryIndex(stringFlag(args, "registry") ?? (await defaultRegistryPath()));
+      if (jsonMode) return output("add", { items: registry.items });
       for (const item of registry.items) console.log(item.name, item.description ?? "");
       return;
     }
@@ -384,6 +582,7 @@ async function main(): Promise<void> {
       overwrite: args.flags.has("overwrite"),
       dryRun: args.flags.has("dry-run"),
     });
+    if (jsonMode) return output("add", result);
     for (const file of result.files) console.log(`${file.status.padEnd(9)} ${file.target}`);
     if (result.dependencies.length > 0) console.log(`dependencies: ${result.dependencies.join(", ")}`);
     if (result.devDependencies.length > 0) console.log(`devDependencies: ${result.devDependencies.join(", ")}`);
@@ -396,13 +595,17 @@ async function main(): Promise<void> {
     const path = args.positional[1];
     if (action !== "validate" || !path) throw new Error("registry usage: pptx-ui registry validate <registry.json>.");
     const result = await validateRegistry(path);
+    if (jsonMode) return output("registry", result);
     console.log(`${result.name}: ${result.items} valid items · ${result.files} source files`);
     return;
   }
   if (args.command === "init") {
     const directory = args.positional[0] ?? "my-deck";
-    const { scaffoldDeckProject, listTemplates } = await import("create-pptx-ui");
+    const { scaffoldDeckProject, listTemplates, templateCatalog } = await import("create-pptx-ui");
     if (args.flags.has("list")) {
+      if (args.positional.length || args.flags.has("force") || args.flags.has("template"))
+        throw new Error("Use pptx-ui init --list on its own.");
+      if (jsonMode) return output("init", { templates: await templateCatalog() });
       console.log(await listTemplates());
       return;
     }
@@ -414,6 +617,14 @@ async function main(): Promise<void> {
       directory,
       ...(args.flags.has("force") ? { force: true } : {}),
     });
+    const setup =
+      args.flags.has("agents") || args.flags.has("skill")
+        ? await (
+            await import("create-pptx-ui")
+          ).setupAgents(directory, { agents: args.flags.has("agents"), skill: args.flags.has("skill") })
+        : undefined;
+    if (jsonMode) return output("init", setup ? { ...result, setup } : result);
+    for (const item of setup?.files ?? []) if (item.action !== "unchanged") console.log(item.action, item.path);
     for (const file of result.files) console.log(`created ${file}`);
     console.log(result.nextSteps);
     return;
@@ -423,6 +634,48 @@ async function main(): Promise<void> {
 }
 
 async function printFailure(error: unknown): Promise<void> {
+  if (jsonMode) {
+    const message = error instanceof Error ? error.message : String(error);
+    const command = process.argv[2] === "--json" ? process.argv[3] : process.argv[2];
+    const code = message.startsWith("Unknown component")
+      ? "UNKNOWN_COMPONENT"
+      : message.startsWith("Unknown template")
+        ? "UNKNOWN_TEMPLATE"
+        : message.startsWith("Unknown command")
+          ? "UNKNOWN_COMMAND"
+          : error instanceof Error && "compile" in error
+            ? "BUILD_FAILED"
+            : ((error as NodeJS.ErrnoException)?.code ?? "INVALID_INPUT");
+    const suggestions =
+      code === "UNKNOWN_COMPONENT"
+        ? (await import("pptx-ui/guide"))
+            .search(message.match(/Unknown component "([^"]+)"/u)?.[1] ?? "component", 5)
+            .results.filter((r) => r.kind === "component")
+            .map((r) => r.name)
+        : [
+            code === "UNKNOWN_TEMPLATE"
+              ? "pptx-ui init --list"
+              : code === "BUILD_FAILED"
+                ? "pptx-ui lint"
+                : code === "UNKNOWN_COMMAND"
+                  ? "pptx-ui --help"
+                  : `pptx-ui ${command} --help`,
+          ];
+    const compile =
+      error instanceof Error && "compile" in error
+        ? (error.compile as import("@pptx-ui/core").CompileResult)
+        : undefined;
+    console.log(
+      JSON.stringify({
+        apiVersion: 1,
+        code,
+        error: message,
+        suggestions: suggestions.length ? suggestions : ["pptx-ui component --list"],
+        diagnostics: compile?.diagnostics ?? (error as { diagnostics?: unknown })?.diagnostics,
+      }),
+    );
+    return;
+  }
   const verbose = process.env.NODE_PPTX_UI_DEBUG !== undefined || process.argv.includes("--verbose");
   if (verbose) {
     console.error(error instanceof Error ? (error.stack ?? error.message) : String(error));

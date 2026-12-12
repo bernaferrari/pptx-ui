@@ -58,6 +58,14 @@ test("tools advertise titles, safety annotations and typed patch operations", ()
       "render_slide",
       "save_deck",
       "export_deck",
+      "search_library",
+      "plan_deck",
+      "component_reference",
+      "read_template",
+      "create_from_template",
+      "doctor",
+      "review_deck",
+      "contact_sheet",
     ],
   );
   for (const tool of tools) {
@@ -469,7 +477,7 @@ export const deck = <Deck id="stdio"><Slide id="only"><Text id="t" role="title">
   await done;
   child.stdin.end();
   assert.equal(responses.get(1).result.protocolVersion, "2025-06-18");
-  assert.equal(responses.get(2).result.tools.length, 9);
+  assert.equal(responses.get(2).result.tools.length, listMcpTools().length);
   assert.equal(
     responses.get(3).result.structuredContent.slides[0].title,
     "Over stdio",

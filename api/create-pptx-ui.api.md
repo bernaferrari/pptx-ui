@@ -10,7 +10,15 @@ Tier: stable
 
 | Export | Kind |
 | --- | --- |
+| `AgentSetupOptions` | interface |
+| `AgentSetupResult` | interface |
+| `doctor` | function |
+| `DoctorCheck` | interface |
+| `DoctorResult` | interface |
 | `listTemplates` | function |
 | `scaffoldDeckProject` | function |
 | `ScaffoldDeckProjectOptions` | interface |
 | `ScaffoldResult` | interface |
+| `setupAgents` | function |
+| `templateCatalog` | function |
+| `templateSource` | function |
