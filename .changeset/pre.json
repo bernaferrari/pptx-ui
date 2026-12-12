@@ -10,5 +10,15 @@
     "pptx-ui": "0.0.0-alpha.3",
     "@pptx-ui/react": "0.0.0-alpha.3"
   },
-  "changesets": []
+  "changesets": [
+    "agent-authoring",
+    "compiler-trust",
+    "familiar-authoring",
+    "nine-out-of-ten",
+    "render-format-contract",
+    "rich-text-async-patterns",
+    "target-text-and-tailwind-theme",
+    "template-first-run",
+    "template-library"
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "@pptx-ui/cli",
-  "version": "0.0.0-alpha.3",
+  "version": "0.0.0-beta.4",
   "description": "Preview, build, lint, add registry components, and inspect semantic presentation modules.",
   "homepage": "https://pptx-ui.vercel.app/",
   "bugs": {

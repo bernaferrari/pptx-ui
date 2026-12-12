@@ -1,6 +1,6 @@
 {
   "name": "@pptx-ui/core",
-  "version": "0.0.0-alpha.3",
+  "version": "0.0.0-beta.4",
   "description": "Zero-dependency semantic presentation IR, JSX runtime, Tailwind utility compiler, themes, diagnostics, and testing helpers for PPTX UI.",
   "homepage": "https://pptx-ui.vercel.app/",
   "bugs": {
