@@ -477,3 +477,8 @@
 .landing .gallery-snapshot {
   color-scheme: light;
 }
+
+.landing .closing-commands pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

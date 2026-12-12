@@ -68,3 +68,29 @@ test("guide and component syntax colors follow the theme without altering copied
     .click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
 });
+
+test("mobile setup commands and component code stay inside their panels", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/docs/");
+  await expect(page.locator("pre").first()).toContainText("npm create pptx-ui my-deck");
+  await expect(page.locator(".docs-guide")).not.toContainText(/checkout|bootstrap:local|vendor\/pptx-ui/);
+  for (const path of ["/docs/", "/docs/components/grid/"]) {
+    if (path !== "/docs/") await page.goto(path);
+    await expect(page.locator("pre code").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(
+        await page
+          .locator("pre, pre > code")
+          .evaluateAll((nodes) =>
+            nodes
+              .filter((node) => node.scrollWidth > node.clientWidth + 1)
+              .map((node) => node.textContent?.slice(0, 40)),
+          ),
+      ).toEqual([]);
+    }
+  }
+});

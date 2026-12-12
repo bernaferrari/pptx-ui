@@ -16,6 +16,35 @@ body {
   tab-size: 2;
 }
 
+/* The scroll viewport owns the surface so the border stays put as code moves. */
+#docs-root .docs-guide pre {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  background: var(--color-fd-card);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+#docs-root .docs-guide pre > code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--font-mono, monospace);
+}
+
+@media (max-width: 640px) {
+  #docs-root .prose pre > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #docs-root .prose :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+}
+
 #docs-root .prose table {
   display: block;
   overflow-x: auto;

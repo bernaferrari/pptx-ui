@@ -2,7 +2,7 @@
 
 An MCP server that lets an agent open a deck, read its IDs, make revision-checked edits, look at the result and save or export it.
 
-Start the stdio server with `pptx-ui mcp` (from a checkout, `pnpm exec pptx-ui mcp`). Run it from the deck project so relative paths and assets resolve against that workspace.
+Start the stdio server with `npx pptx-ui mcp`. Run it from the deck project so relative paths and assets resolve against that workspace.
 
 ## Tools
 

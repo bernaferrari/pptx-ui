@@ -128,7 +128,7 @@ function Documentation() {
           <DocsTitle>{page?.title ?? "Page not found"}</DocsTitle>
           {page?.description && <DocsDescription>{page.description}</DocsDescription>}
           <DocsBody>
-            {page?.html && <div dangerouslySetInnerHTML={{ __html: page.html }} />}
+            {page?.html && <div className="docs-guide" dangerouslySetInnerHTML={{ __html: page.html }} />}
             {page?.example && (
               <>
                 <h2 id="example">Example</h2>

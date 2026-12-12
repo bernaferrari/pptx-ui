@@ -18,15 +18,11 @@ const GallerySection = lazy(async () => {
   return { default: module.GallerySection };
 });
 
-const SETUP_COMMANDS = [
-  "pnpm install --frozen-lockfile",
-  "pnpm build",
-  "pnpm exec pptx-ui preview examples/gallery/hero-deck/deck.tsx",
-] as const;
+const SETUP_COMMANDS = ["npm create pptx-ui my-deck", "cd my-deck", "npm install", "npm run dev"] as const;
 
 const MCP_CONFIG = `{
   "mcpServers": {
-    "pptx-ui": { "command": "pnpm", "args": ["exec", "pptx-ui", "mcp"] }
+    "pptx-ui": { "command": "npx", "args": ["pptx-ui", "mcp"] }
   }
 }`;
 
@@ -187,7 +183,7 @@ function StudioNote() {
       </div>
       <p>
         Studio connects to the compiler on your machine. Select an element, change its text or spacing, and each change
-        becomes a patch on the deck, never a pixel move. Start it from a checkout with <code>pnpm studio</code>.
+        updates the deck. See the <a href="/docs/guides/studio/">Studio setup guide</a> for local development.
       </p>
       <a className="button button-secondary" href="#editor">
         Open Studio <ArrowRight aria-hidden="true" />
@@ -203,8 +199,7 @@ function GetStarted({ onCopy }: { onCopy: () => void }) {
         <p className="eyebrow eyebrow-on-dark">Get started</p>
         <h2 id="closing-title">Build your first slide.</h2>
         <p>
-          From a local checkout, run these commands to open the seed trial example. Save a change to the TSX to see the
-          preview update.
+          Create a deck and open the local preview. Edit <code>deck.tsx</code> and save to see your changes.
         </p>
         <a className="button button-light" href="/docs/">
           Read the guide <ArrowRight aria-hidden="true" />

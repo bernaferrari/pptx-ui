@@ -1,21 +1,24 @@
 # create-pptx-ui
 
-Scaffold ready-to-edit PPTX UI deck projects.
-
-## Usage
+Create a PowerPoint project with a two-slide starter deck.
 
 ```sh
-# Standalone scaffold (after publication, uses the installed release)
 npm create pptx-ui my-deck
-
-# Inside the pptx-ui workspace (writes workspace:* versions)
-pnpm exec pptx-ui init --list
-pnpm exec pptx-ui init examples/my-deck --template swiss
+cd my-deck
+npm install
+npm run dev
 ```
 
-Both CLIs accept `--list` and `--template <name>`. Without a template you get a two-slide starter. Use `npm run dev` for live preview, `npm run check` for TypeScript and slide diagnostics, and `npm run build` for PowerPoint. Inside the checkout use pnpm.
+Edit `deck.tsx` and save to refresh the preview. Run `npm run check` to validate the slides and `npm run build` to export `dist/deck.pptx`.
 
-Both commands generate `package.json`, `deck.tsx`, `tsconfig.json`, `.gitignore`, a `README.md`, and an `AGENTS.md` pointing to the installed guides in the target directory. Existing agent instructions are preserved even with `--force`.
+## Choose a template
+
+```sh
+npx create-pptx-ui@latest --list
+npx create-pptx-ui@latest workshop --template swiss
+```
+
+The generator writes `package.json`, `deck.tsx`, `tsconfig.json`, `.gitignore`, a README and an `AGENTS.md` pointing to the installed guides. Existing agent instructions are preserved even with `--force`.
 
 ## Library API
 
@@ -25,7 +28,6 @@ import { scaffoldDeckProject } from "create-pptx-ui";
 const result = await scaffoldDeckProject({
   name: "my-deck",
   directory: "my-deck",
-  workspace: true, // write workspace:* dependency versions
   template: "swiss",
   force: false,
 });
@@ -33,5 +35,3 @@ const result = await scaffoldDeckProject({
 console.log(result.nextSteps);
 result.files; // absolute paths of every created file
 ```
-
-> Note: PPTX UI packages are not yet published to npm — npm publishing lands in ROADMAP 0.1. From the checkout root, build the packages, then run `pnpm exec pptx-ui init examples/my-deck`.
