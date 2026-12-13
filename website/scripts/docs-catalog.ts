@@ -159,7 +159,7 @@ export function docsCatalog(): CatalogPage[] {
   for (const [file, entry] of entries) {
     const content = readFileSync(file, "utf8");
     if (!/\.(md|txt)$/.test(file)) {
-      pages.push({ ...entry, toc: [], blocks: [{ code: true, html: markdown.utils.escapeHtml(content) }] });
+      pages.push({ ...entry, toc: [], blocks: [{ code: true, html: highlight(content, extname(file).slice(1)) }] });
       continue;
     }
     const tokens = markdown.parse(content, {});

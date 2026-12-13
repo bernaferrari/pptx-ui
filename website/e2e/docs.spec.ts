@@ -119,3 +119,36 @@ test("guide copy buttons target only their own block on mobile", async ({ page }
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
   }
 });
+
+test("agent examples retain indentation, syntax colors and copyable JSON on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/docs/guides/agent-guide/");
+  await mockClipboard(page);
+  const code = page.locator(".docs-guide pre code").first();
+  await expect(code).toContainText("Welcome!");
+  await page.evaluate(() => document.fonts.ready);
+  const lines = await code.evaluate(
+    (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect(Math.round(lines)).toBe((await code.textContent())!.trimEnd().split("\n").length);
+  const source = await code.textContent();
+  expect(source).toContain('\n  "tree": {\n    "type": "deck"');
+  await page
+    .getByRole("button", { name: /copy text/i })
+    .first()
+    .click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source);
+  expect(JSON.parse(source!).tree.props.id).toBe("workshop");
+  for (const name of ["Illustrated lesson", "Renderer capabilities"]) {
+    await page.locator(".docs-guide").getByRole("link", { name }).click();
+    await expect(page).toHaveURL(/\/docs\/reference\//);
+    await expect(code.locator("span").first()).toBeAttached();
+    expect(
+      await code.evaluate(
+        (element) => new Set([...element.querySelectorAll("span")].map((span) => getComputedStyle(span).color)).size,
+      ),
+    ).toBeGreaterThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.goBack();
+  }
+});

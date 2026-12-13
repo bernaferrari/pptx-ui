@@ -32,6 +32,8 @@ function IndexLine({ id, page, section, color = ink }: { id: string; page: strin
   );
 }
 
+const coverMinutes = 8;
+
 export type DialProps = { id: string; size: number; minutes: number; finish?: string };
 export function Dial({ id, size, minutes, finish = paper }: DialProps) {
   const mark = finish === ink ? paper : ink;
@@ -62,7 +64,8 @@ export function Dial({ id, size, minutes, finish = paper }: DialProps) {
       {disc("face", 0.978, finish, -0.005)}
       {Array.from({ length: 60 }, (_, i) => {
         const major = i % 5 === 0;
-        const width = size * (major ? 0.011 : 0.0045);
+        const active = i === minutes;
+        const width = size * (major || active ? 0.011 : 0.0045);
         const height = size * (major ? 0.066 : 0.031);
         const { x, y } = polar(i, 0.449 - height / (2 * size));
         return (
@@ -70,7 +73,7 @@ export function Dial({ id, size, minutes, finish = paper }: DialProps) {
             key={i}
             id={`${id}-tick-${i}`}
             kind="rect"
-            fill={i === 0 ? accent : mark}
+            fill={active ? accent : mark}
             style={{ ...absolute, left: x - width / 2, top: y - height / 2, width, height, rotate: 6 * i }}
           />
         );
@@ -157,7 +160,7 @@ export const deck = (
           Mechanical kitchen timer
         </Text>
       </Column>
-      <Dial id="takt-dial" size={460} minutes={8} />
+      <Dial id="takt-dial" size={460} minutes={coverMinutes} />
     </Slide>
 
     <Slide id="sequence" background={paper} style={page}>
@@ -188,7 +191,7 @@ export const deck = (
           {"A mark for\nevery minute."}
         </Text>
         <Text id="scale-description" role="body" style={{ ...body, color: paper, width: 320 }}>
-          Long strokes mark five minutes. The red stroke shows where the timer stops.
+          Long ticks mark five minutes. Red shows {coverMinutes} minutes left.
         </Text>
       </Row>
       <Row id="scale-detail" style={{ width: 880, justifyContent: "space-between", alignItems: "start" }}>
@@ -197,8 +200,8 @@ export const deck = (
             <Shape
               id={`scale-tick-${i}`}
               kind="rect"
-              fill={i === 0 ? signal : paper}
-              style={{ width: i % 5 === 0 ? 14 : 5, height: i % 5 === 0 ? 132 : 62 }}
+              fill={i === coverMinutes ? signal : paper}
+              style={{ width: i % 5 === 0 || i === coverMinutes ? 14 : 5, height: i % 5 === 0 ? 132 : 62 }}
             />
             {i % 5 === 0 && (
               <Text
@@ -208,7 +211,7 @@ export const deck = (
                   ...type,
                   fontSize: 28,
                   letterSpacing: -1,
-                  color: i === 0 ? signal : paper,
+                  color: paper,
                   width: 40,
                   textAlign: "center",
                 }}
@@ -292,7 +295,7 @@ export const deck = (
       <Row id="finishes-options" style={{ gap: 20 }}>
         {finishes.map(([id, label, color]) => (
           <Column key={id} id={`finishes-${id}`} style={{ width: 280, gap: 20, alignItems: "center" }}>
-            <Dial id={`finishes-${id}-dial`} minutes={8} size={264} finish={color} />
+            <Dial id={`finishes-${id}-dial`} minutes={coverMinutes} size={264} finish={color} />
             <Text
               id={`finishes-${id}-label`}
               role="heading"

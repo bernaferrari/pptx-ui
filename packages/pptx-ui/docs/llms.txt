@@ -35,7 +35,34 @@ Run `pptx-ui mcp` from the deck project. The server can only read and write file
 To start a deck from nothing, pass a tree to `open_deck`. Every node needs a unique `props.id`:
 
 ```json
-{"tree":{"type":"deck","props":{"id":"workshop"},"children":[{"type":"slide","props":{"id":"welcome"},"children":[{"type":"box","props":{"id":"intro","style":{"gap":12}},"children":[{"type":"text","props":{"id":"headline","role":"title"},"children":["Welcome to the workshop."]}]}]}]}}
+{
+  "tree": {
+    "type": "deck",
+    "props": {
+      "id": "workshop"
+    },
+    "children": [
+      {
+        "type": "slide",
+        "props": {
+          "id": "welcome"
+        },
+        "children": [
+          {
+            "type": "text",
+            "props": {
+              "id": "headline",
+              "role": "title"
+            },
+            "children": [
+              "Welcome!"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
 ```
 
 The handle is `deck:workshop`. Render `welcome` to see it, then `save_deck` with `path: "workshop.json"` to keep it or `export_deck` to write the PowerPoint. In plain JavaScript, `createDeckSpec(tree)` from `@pptx-ui/core` accepts the same tree. [Edit a deck](./editing.md) walks through a full edit.

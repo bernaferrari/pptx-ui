@@ -176,7 +176,7 @@ function renderShape(node: LayoutNode, frame: readonly string[], debug: string):
     ? `filter:drop-shadow(${Math.cos((shadow.angle * Math.PI) / 180) * shadow.distance}px ${Math.sin((shadow.angle * Math.PI) / 180) * shadow.distance}px ${shadow.blur}px ${alphaHex(shadow.color, shadow.opacity)})`
     : "";
   const declarations = [...frame.filter((value) => !value.startsWith("box-shadow:")), shadowFilter];
-  return `<div class="node node-shape" data-shape-kind="${escapeHtml(shape.kind)}" ${attributes(node, declarations)}><svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" style="overflow:visible" aria-hidden="true">${mark}</svg>${debug}</div>`;
+  return `<div class="node node-shape" data-shape-kind="${escapeHtml(shape.kind)}" ${attributes(node, declarations)}><svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" style="display:block;overflow:visible" aria-hidden="true">${mark}</svg>${debug}</div>`;
 }
 
 function approximationReasons(node: LayoutNode): string[] {

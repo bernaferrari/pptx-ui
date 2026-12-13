@@ -12,6 +12,11 @@ test("templates filter, open, navigate, and provide editable files", async ({ pa
   await cover.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Slide 1 of 6")).toBeVisible();
+  const dial = dialog.frameLocator("iframe");
+  const fill = (part: string) => dial.locator(`[data-node-id="takt-dial-${part}"] rect`).getAttribute("fill");
+  const accent = await fill("hand");
+  expect(await fill("tick-8")).toBe(accent);
+  expect(await fill("tick-0")).not.toBe(accent);
   await page.keyboard.press("ArrowLeft");
   await expect(dialog.getByText("Slide 6 of 6")).toBeVisible();
   await expect(dialog.frameLocator("iframe").locator(".slide")).toContainText("One bell");
@@ -37,5 +42,24 @@ test("templates filter, open, navigate, and provide editable files", async ({ pa
       expect((await request.head(link!)).ok()).toBe(true);
     }
     await dialog.getByRole("button", { name: "Close preview" }).click();
+  }
+});
+
+test("Shoal markers stay centered on the map and in the site list", async ({ page }) => {
+  await page.goto("/#gallery");
+  await page.locator(".template-library").getByRole("button", { name: "Preview Shoal" }).click();
+  const slide = page.getByRole("dialog").frameLocator("iframe");
+  for (const site of ["west", "reef", "east"]) {
+    for (const [container, mark] of [
+      [`row-${site}`, `dot-${site}`],
+      [`map-site-${site}-0`, `map-site-${site}-2`],
+    ]) {
+      const center = (id: string) =>
+        slide.locator(`[data-node-id="shoal-route-${id}"]`).evaluate((e) => {
+          const box = (e.querySelector("ellipse") ?? e).getBoundingClientRect();
+          return box.y + box.height / 2;
+        });
+      expect(await center(mark)).toBeCloseTo(await center(container), 1);
+    }
   }
 });

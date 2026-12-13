@@ -29,6 +29,11 @@ body {
 }
 
 @media (max-width: 640px) {
+  #docs-root .docs-guide pre {
+    font-size: 0.8125rem;
+    padding-inline: 0.75rem 2.5rem;
+  }
+
   #docs-root .prose pre > code {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

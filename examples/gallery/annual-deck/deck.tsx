@@ -76,7 +76,7 @@ export function Watershed({ id, twilight = false }: { id: string; twilight?: boo
         ["reflection-a", "rect", air, 181, 313, 129, 7],
         ["reflection-b", "rect", air, 198, 329, 78, 6],
         ["reflection-c", "rect", air, 214, 344, 46, 5],
-        ["reflection-d", "rect", air, 166, 365, 109, 5],
+        ["reflection-d", "rect", air, 166, 365, 85, 5],
         ["reflection-e", "rect", air, 148, 385, 78, 4],
         ["reflection-f", "rect", air, 211, 413, 38, 4],
         ["west-bank", "ellipse", fir, 0, 293, 192, 46],
@@ -86,11 +86,14 @@ export function Watershed({ id, twilight = false }: { id: string; twilight?: boo
         ...spruce("pine-c", 150, 316, 97, fir),
         ...spruce("pine-d", 406, 357, 255, fir),
         ...spruce("pine-e", 342, 357, 168, fir),
-        ["hill-a", "ellipse", fern, 0, 404, 348, 136],
-        ["hill-b", "ellipse", fir, 146, 451, 334, 89],
-        ["bed", "rect", fir, 0, 506, 480, 34],
-        ...spruce("pine-f", 64, 516, 237, fir),
-        ...spruce("pine-g", 132, 526, 150, fir),
+        ["hill-a", "ellipse", fern, 0, 412, 254, 128],
+        ["hill-b", "ellipse", fern, 314, 438, 166, 70],
+        ...spruce("pine-h", 385, 458, 105, fir),
+        ...spruce("pine-i", 434, 472, 76, fir),
+        ["reflection-g", "rect", air, 274, 469, 24, 4],
+        ["reflection-h", "rect", air, 254, 498, 55, 5],
+        ...spruce("pine-f", 55, 508, 152, fir),
+        ...spruce("pine-g", 136, 520, 123, fir),
       ]}
     />
   );
