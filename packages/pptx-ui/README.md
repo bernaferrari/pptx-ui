@@ -5,12 +5,7 @@
 <h1 align="center">Write slides in React. Edit them in PowerPoint.</h1>
 
 <p align="center">
-  <a href="https://pptx-ui.vercel.app/">Website</a> ·
-  <a href="https://pptx-ui.vercel.app/docs/">Docs</a> ·
-  <a href="https://pptx-ui.vercel.app/docs/components/">Components</a> ·
-  <a href="#showcase">Showcase</a> ·
-  <a href="https://github.com/bernaferrari/pptx-ui/blob/main/packages/mcp/README.md">AI agents</a> ·
-  <a href="https://github.com/bernaferrari/pptx-ui">GitHub</a>
+  <a href="https://pptx-ui.vercel.app/">Website</a>
 </p>
 
 PPTX UI turns React components into `.pptx` files. Your team can edit the text, change the chart data, and rearrange the shapes in PowerPoint.
